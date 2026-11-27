@@ -3,6 +3,20 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.9.0 (Umbau 2026, Zweig `umbau`, noch nicht veröffentlicht)
+- **GENRA CHOP ist jetzt ein ganzes Paket** im Überordner `Genra-for-Vcv` (`chop/`), mit dem gemeinsamen Code der
+  GENRA-Familie (`shared/`). Alte Patches laden für diesen Umbau nicht mehr vollständig (Regel ausgesetzt).
+- **Seite SONG im Hauptmodul:** Tasten MAIN | SONG oben neben PLAY. ABLAUF ist kein eigenes Modul mehr: auf SONG werden
+  die 16 Pads zu Pattern-Pads (Bank A–D), das LCD zeigt den Song, rechts Songliste, INSERT/DELETE/CLEAR/CLR ALL/UNDO/MIDI
+  und VARIATION mit MAKE SONG. PLAY/STOP spielen auf SONG den Song. Pads und Songzeile per MIDI-MAP lernbar. Neue
+  Buchsen ROW CV, PAD CV, NEXT, PREV, END, ROW.
+- **GRID (52 HP):** Spur RATCHET unter VEL und CHANCE, SOLO, NEW TRACK, Schloss bei festen Spuren, Bereich STEP mit
+  ACCENT, SLIDE und Regler RATCHET, SAVE TO PAD (auf das nächste freie Pad der Seite SONG).
+- **FX (46 HP):** Bereiche HALL (TYPE, FREEZE, PRE, DAMP, WIDTH, SHIMMER) und ECHO (TIME, PING-PONG, TONE, TAPE, DUCK,
+  WIDTH) aus GENRA FX, für den Bus mit Hall bzw. Echo. SCHLAGs SEND A/B ohne Kabel auf Bus 1/2. Tempo vom Hauptmodul.
+- **Neu im Paket (Retro-Look, Spurfarben):** SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ, MAP-X (mit fertiger Belegung
+  für GENRA CHOP: MIDImix, MPD218 Bank A, B = SCHLEIFE, C = SONG-Pads), KRATZ und SCHLEIFE.
+
 ### GENRA CHOP 2.8.0
 - **Rack-MIDI-MAP für alle Tasten und Felder** in allen fünf Modulen (CHOP, ABLAUF, BREAK, FX, GRID): in MIDI-MAP auf
   die Taste oder das Feld klicken, dann den Controller bewegen. Ein Knopf drückt die Taste (wie ein Klick), ein Regler

@@ -39,3 +39,24 @@ Kein Release aus den neuen Abläufen; Release erst auf Bastians „Release“.
 - 2e: `core/Palette.hpp`: Farben pro Paket über `GENRA_LOOK` im Makefile (0 TECHNO, 1 RETRO; CHOP setzt 1).
   Bildschirm, Hervorhebung und Spurfarben je Look; Felder und Knöpfe bleiben in beiden dunkel.
 - **Schritt 2 erledigt.** Weiter mit Schritt 3 (GENRA CHOP).
+
+## Schritt 3: GENRA CHOP (27. Nov. 2026)
+Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/` (von Bastian freigegeben).
+- 3a: SCHLAG, DRUM-X, MONO, FUNKE, SCHMELZ in GENRA CHOP (`chop/src/shared_*.cpp` binden `shared/src` ein). Retro-Panels
+  aus den dunklen Vorlagen in `res/` mit `tools/panels/retro.py` (schreibt `chop/res/*.svg` und `chop/res/knob/`):
+  gleiche Positionen, also gelten die Layout-Header weiter. **Ändert sich ein Panel der Vorlage, retro.py neu laufen lassen.**
+  Farben im Code über `core/Palette.hpp` (Bildschirm, Spurfarben, `palette::onScreen`, `palette::inLook` für Lichter).
+  DRUM-X-Kern (`drumcore`) baut das CHOP-Makefile wie GENRA Instruments.
+- 3b: KRATZ und SCHLEIFE nach `chop/src/kratz`, `chop/src/schleife` (nur CHOP); MAP-X nach `shared/src/mapx` (beide Pakete).
+  Dunkle Vorlagen `res/Kratz.svg`, `res/Schleife.svg`, `res/MapX.svg`, Skripte in `tools/panels/`.
+- 3c: Seite SONG im Hauptmodul: `ChopAblauf.cpp` ist nur noch die Engine (gehört GENRA CHOP: `songNew` …) und baut die Seite
+  (`buildSongPage`). Parameter ab `PAGE_PARAM` (Seite, SONG-Tasten, Feld, PATT/SONG, 16 Pattern-Pads, Songzeile, GO).
+  ABLAUF als Modul, `res/ChopAblauf.svg`, `tools/ablauf_panel.py` entfernt.
+- 3d: GRID (52 HP): RATCHET-Spur, SOLO (`GenraChop::solo`), NEW TRACK (feste Spur: „gesperrt“, GEN gibt frei), Schloss,
+  STEP (ACCENT, SLIDE, RATCHET), SAVE TO PAD (`songSaveToPad`). GRID bleibt vorerst in `chop/src`; nach `shared/` zieht es
+  mit Schritt 4, wenn TECHNO dazukommt.
+- 3e: FX (46 HP): HALL/ECHO (`fx::SpaceDetail`, Standardwerte klingen wie vorher; Test in `test/fx_test.cpp`), SCHLAGs
+  Sends ohne Kabel, Tempo standardmässig vom Hauptmodul. Wie GRID: nach `shared/` mit Schritt 4.
+- 3f: MAP-X: fertige Belegung für GENRA CHOP (`chopTable`), mit `GENRA_LOOK == 1` automatisch; IDs mit `static_assert`
+  in `GenraChop.cpp` abgesichert.
+- Version 2.9.0. Erster Build: Push ohne `[skip ci]` (Ablauf `build-chop.yml`).
