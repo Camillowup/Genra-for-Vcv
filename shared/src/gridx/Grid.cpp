@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA CHOP GRID: the grid editor for GENRA CHOP (52 HP). Drum raster, chop raster (16 pads), piano roll for bass,
-// melody and pads, VEL / CHANCE / RATCHET lanes; everything GENRA GRID has: selection, copy / paste, nudge, own length and swing
-// per track and drum voice, track tools, SNAP, CHORD FOLLOW, ALL / SCALE / USED rows, ONE / GHOST / ALL 5 views,
-// UNDO / REDO, REC MIDI, MIDI export and import. Umbau 2026: SOLO, NEW TRACK, the lock of fixed tracks (TECHNO GRID), STEP:
-// ACCENT, SLIDE, RATCHET, and SAVE TO PAD (GENRA GRID: onto the SONG page of GENRA CHOP).
+// GRID (Umbau 2026): the grid editor of GENRA CHOP and GENRA TECHNO (52 HP), one code for both (base: GENRA CHOP
+// GRID; what each package's tracks are and how it talks to its main module: GridX.hpp, the package's GridHost.cpp).
+// Drum raster, chop raster (GENRA CHOP), piano roll for the note tracks, VEL / CHANCE / RATCHET lanes; selection,
+// copy / paste, nudge, own length and swing per track and drum voice, track tools, SNAP, CHORD FOLLOW, ALL / SCALE /
+// USED rows, ONE / GHOST / ALL 5 views, UNDO / REDO, REC MIDI, MIDI export and import, SOLO, NEW TRACK, the lock of
+// fixed tracks, STEP: ACCENT, SLIDE, RATCHET, and SAVE TO PAD (onto the SONG page of the main module).
 //
-// How it talks to GENRA CHOP: the module publishes its pattern into `shared` (under shareM); the grid copies it,
-// edits its copy on the UI thread and hands it back with putFromGrid(). The first edit of a track "bakes" it: what
-// DENS shows becomes fixed notes (prio 0), the rest goes, the track counts as edited (NEW ALL keeps it, GEN TRACK
-// makes it generative again).
-#include "GenraChopModule.hpp"
-#include "ChopUI.hpp"
-#include "ChopGridLayout.hpp"
+// How it talks to the main module: pull() copies its pattern into the grid's (gx::Pattern), the grid edits its copy on
+// the UI thread and hands it back with push(). With a density (GENRA CHOP) the first edit of a track "bakes" it: what
+// DENS shows becomes fixed notes (prio 0), the rest goes; an edited track is fixed (the lock: NEW TRACK leaves it).
+#include "GridX.hpp"
+#include "../ui/ChopUI.hpp"
+#include "../ui/MidiLearn.hpp"
+#include "GridLayout.hpp"
 #include <algorithm>
 #include <cstring>
 
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
+
+using namespace gx;
+
 static const MapCtl MAP_BTNS[] = {
     {ghl::TRK0, "TRACK 1"},
     {ghl::TRK1, "TRACK 2"},
@@ -42,15 +46,21 @@ static const MapCtl MAP_BTNS[] = {
 static const MapCtl* const MAP_FLDS = nullptr;
 static const int NUM_MAP_FLDS = 0;
 
-using namespace hh;
-
-static const NVGcolor TRACK_COL[NUM_TRACKS] = {nvgRGB(0x8a, 0x8f, 0xb8), nvgRGB(0x9f, 0xbf, 0x5a), nvgRGB(0x5f, 0xb7, 0xb0),
-                                               nvgRGB(0xd5, 0x8a, 0xa6), nvgRGB(0xd9, 0x56, 0x3f)};
-static const char* const TRACK_NAME[NUM_TRACKS] = {"DRUMS", "BASS", "MELODY", "PADS", "CHOP"};
-static const char* const DRUM_NAME[DRUMS] = {"KICK", "SNARE", "CLAP", "RIM", "C.HAT", "O.HAT", "TOM", "PERC"};
-static const int GM_DRUM[DRUMS] = {36, 38, 39, 37, 42, 46, 45, 56};
-
-static bool isPiano(int t) { return t == T_BASS || t == T_MEL || t == T_PAD; }
+#define TRACK_NAME (gx::pack().track)
+#define DRUM_NAME (gx::pack().drum)
+#define GM_DRUM (gx::pack().gmDrum)
+#define DRUM_AT (gx::pack().drumAt)
+static NVGcolor trackCol(int t) { return LK(gx::pack().col[t]); }
+static Kind kindOf(int t) { return gx::pack().kind[clamp(t, 0, NUM_TRACKS - 1)]; }
+static bool isPiano(int t) { return kindOf(t) == K_MONO || kindOf(t) == K_POLY; }
+static bool hasRatchet(int t) { return kindOf(t) == K_DRUM || kindOf(t) == K_SLOT || gx::pack().noteRatchet; }
+static int drumPos(int voice) {
+	for (int i = 0; i < DRUMS; i++)
+		if (DRUM_AT[i] == voice)
+			return i;
+	return 0;
+}
+static const int PADS = SLOTS;
 
 // ================================================================ the items of a track (one model for every track)
 struct Ref {
@@ -90,24 +100,20 @@ static void padSort(PadEv& e) {
 static void items(const Pattern& P, int t, std::vector<Ref>& out) {
 	out.clear();
 	for (int s = 0; s < LEN; s++) {
-		switch (t) {
-			case T_DRUMS:
+		switch (kindOf(t)) {
+			case K_DRUM:
 				for (int v = 0; v < DRUMS; v++)
 					if (P.drum[v][s].vel > 0.f)
 						out.push_back({s, v});
 				break;
-			case T_BASS:
-				if (P.bass[s].pitch >= 0)
-					out.push_back({s, P.bass[s].pitch});
+			case K_MONO:
+				if (P.note[t][s].pitch >= 0)
+					out.push_back({s, P.note[t][s].pitch});
 				break;
-			case T_MEL:
-				if (P.mel[s].pitch >= 0)
-					out.push_back({s, P.mel[s].pitch});
-				break;
-			case T_PAD:
+			case K_POLY:
 				for (int k = 0; k < PAD_VOICES; k++)
-					if (P.pad[s].pitch[k] >= 0)
-						out.push_back({s, P.pad[s].pitch[k]});
+					if (P.poly[t][s].pitch[k] >= 0)
+						out.push_back({s, P.poly[t][s].pitch[k]});
 				break;
 			default:
 				if (P.chop[s].pad >= 0)
@@ -120,11 +126,10 @@ static void items(const Pattern& P, int t, std::vector<Ref>& out) {
 static bool has(const Pattern& P, int t, const Ref& r) {
 	if (r.s < 0 || r.s >= LEN)
 		return false;
-	switch (t) {
-		case T_DRUMS: return r.row >= 0 && r.row < DRUMS && P.drum[r.row][r.s].vel > 0.f;
-		case T_BASS: return P.bass[r.s].pitch == r.row;
-		case T_MEL: return P.mel[r.s].pitch == r.row;
-		case T_PAD: return padVoice(P.pad[r.s], r.row) >= 0;
+	switch (kindOf(t)) {
+		case K_DRUM: return r.row >= 0 && r.row < DRUMS && P.drum[r.row][r.s].vel > 0.f;
+		case K_MONO: return P.note[t][r.s].pitch == r.row;
+		case K_POLY: return padVoice(P.poly[t][r.s], r.row) >= 0;
 		default: return P.chop[r.s].pad == r.row;
 	}
 }
@@ -132,22 +137,22 @@ static bool has(const Pattern& P, int t, const Ref& r) {
 static Item getItem(const Pattern& P, int t, const Ref& r) {
 	Item it;
 	it.s = r.s, it.row = r.row;
-	switch (t) {
-		case T_DRUMS: {
+	switch (kindOf(t)) {
+		case K_DRUM: {
 			const Hit& h = P.drum[r.row][r.s];
 			it.vel = h.vel, it.chance = h.chance, it.off = h.off, it.cond = h.cond, it.ratchet = h.ratchet, it.prio = h.prio;
 			break;
 		}
-		case T_BASS:
-		case T_MEL: {
-			const Note& n = (t == T_BASS ? P.bass : P.mel)[r.s];
+		case K_MONO: {
+			const Note& n = P.note[t][r.s];
 			it.vel = n.vel, it.len = n.len, it.chance = n.chance, it.off = n.off, it.cond = n.cond, it.acc = n.acc;
-			it.slide = n.slide, it.prio = n.prio;
+			it.slide = n.slide, it.prio = n.prio, it.ratchet = n.ratchet;
 			break;
 		}
-		case T_PAD: {
-			const PadEv& e = P.pad[r.s];
+		case K_POLY: {
+			const PadEv& e = P.poly[t][r.s];
 			it.vel = e.vel, it.len = e.len, it.chance = e.chance, it.off = e.off, it.cond = e.cond, it.prio = e.prio;
+			it.ratchet = e.ratchet;
 			break;
 		}
 		default: {
@@ -163,21 +168,17 @@ static Item getItem(const Pattern& P, int t, const Ref& r) {
 static void erase(Pattern& P, int t, const Ref& r) {
 	if (r.s < 0 || r.s >= LEN)
 		return;
-	switch (t) {
-		case T_DRUMS:
+	switch (kindOf(t)) {
+		case K_DRUM:
 			if (r.row >= 0 && r.row < DRUMS)
 				P.drum[r.row][r.s] = Hit();
 			break;
-		case T_BASS:
-			if (P.bass[r.s].pitch == r.row)
-				P.bass[r.s] = Note();
+		case K_MONO:
+			if (P.note[t][r.s].pitch == r.row)
+				P.note[t][r.s] = Note();
 			break;
-		case T_MEL:
-			if (P.mel[r.s].pitch == r.row)
-				P.mel[r.s] = Note();
-			break;
-		case T_PAD: {
-			PadEv& e = P.pad[r.s];
+		case K_POLY: {
+			PadEv& e = P.poly[t][r.s];
 			int k = padVoice(e, r.row);
 			if (k >= 0) {
 				e.pitch[k] = -1;
@@ -194,32 +195,32 @@ static void erase(Pattern& P, int t, const Ref& r) {
 	}
 }
 
-/** Put an item at (s, row): replaces what is there (one note per step on bass / melody / chop, one hit per voice). */
+/** Put an item at (s, row): replaces what is there (one note per step on a mono track / the chops, one hit per voice). */
 static Ref putItem(Pattern& P, int t, int s, int row, const Item& it) {
 	s = ((s % LEN) + LEN) % LEN;
-	switch (t) {
-		case T_DRUMS: {
+	switch (kindOf(t)) {
+		case K_DRUM: {
 			row = clamp(row, 0, DRUMS - 1);
 			Hit& h = P.drum[row][s];
 			h.vel = std::max(0.05f, it.vel), h.chance = it.chance, h.off = it.off, h.cond = it.cond;
 			h.ratchet = std::max<uint8_t>(1, it.ratchet), h.prio = 0.f;
 			break;
 		}
-		case T_BASS:
-		case T_MEL: {
+		case K_MONO: {
 			row = clamp(row, 0, 127);
-			Note& n = (t == T_BASS ? P.bass : P.mel)[s];
+			Note& n = P.note[t][s];
 			n.pitch = (int8_t) row, n.vel = std::max(0.05f, it.vel), n.len = std::max(0.25f, it.len);
 			n.chance = it.chance, n.off = it.off, n.cond = it.cond, n.acc = it.acc, n.slide = it.slide, n.prio = 0.f;
+			n.ratchet = std::max<uint8_t>(1, it.ratchet);
 			break;
 		}
-		case T_PAD: {
+		case K_POLY: {
 			row = clamp(row, 0, 127);
-			PadEv& e = P.pad[s];
+			PadEv& e = P.poly[t][s];
 			if (e.pitch[0] < 0) {
 				e = PadEv();
 				e.len = std::max(0.25f, it.len), e.vel = std::max(0.05f, it.vel);
-				e.chance = it.chance, e.off = it.off, e.cond = it.cond;
+				e.chance = it.chance, e.off = it.off, e.cond = it.cond, e.ratchet = std::max<uint8_t>(1, it.ratchet);
 			}
 			if (padVoice(e, row) < 0) {
 				if (e.pitch[PAD_VOICES - 1] >= 0)
@@ -247,7 +248,7 @@ static Ref putItem(Pattern& P, int t, int s, int row, const Item& it) {
 	return {s, row};
 }
 
-/** The first edit of a track: what DENS shows becomes fixed notes, the rest goes. */
+/** The first edit of a track: what DENS shows becomes fixed notes, the rest goes (without a density: only the lock). */
 static void bake(Pattern& P, int t, float dens) {
 	if (P.edited[t])
 		return;
@@ -259,18 +260,24 @@ static void bake(Pattern& P, int t, float dens) {
 			erase(P, t, r);
 	}
 	for (int s = 0; s < LEN; s++) {
-		for (int v = 0; v < DRUMS && t == T_DRUMS; v++)
+		for (int v = 0; v < DRUMS && kindOf(t) == K_DRUM; v++)
 			P.drum[v][s].prio = 0.f;
-		if (t == T_BASS)
-			P.bass[s].prio = 0.f;
-		if (t == T_MEL)
-			P.mel[s].prio = 0.f;
-		if (t == T_PAD)
-			P.pad[s].prio = 0.f;
-		if (t == T_CHOP)
+		P.note[t][s].prio = 0.f;
+		P.poly[t][s].prio = 0.f;
+		if (kindOf(t) == K_SLOT)
 			P.chop[s].prio = 0.f;
 	}
 	P.edited[t] = true;
+}
+
+/** The track a MIDI file's track is for: by its name, else by its channel (10 drums, 1..4 the other tracks). */
+static int trackOfMidi(const std::string& name, int ch) {
+	std::string lo = string::lowercase(name);
+	for (int t = 0; t < NUM_TRACKS; t++)
+		for (const char* const* k = gx::pack().keys[t]; k && *k; k++)
+			if (lo.find(*k) != std::string::npos)
+				return t;
+	return ch == 9 ? T_DRUMS : (ch >= 0 && ch < 4) ? ch + 1 : -1;
 }
 
 // ================================================================ a small MIDI file reader (for Import)
@@ -359,23 +366,8 @@ static bool readMidi(const std::vector<uint8_t>& b, Pattern& P, std::string& err
 		}
 		if (evs.empty())
 			continue;
-		// which track: by name, else by channel (10 drums, 1 bass, 2 melody, 3 pads, 4 chop)
-		std::string lo = string::lowercase(name);
-		int t = -1;
-		if (lo.find("drum") != std::string::npos)
-			t = T_DRUMS;
-		else if (lo.find("bass") != std::string::npos)
-			t = T_BASS;
-		else if (lo.find("mel") != std::string::npos || lo.find("lead") != std::string::npos)
-			t = T_MEL;
-		else if (lo.find("pad") != std::string::npos || lo.find("chord") != std::string::npos)
-			t = T_PAD;
-		else if (lo.find("chop") != std::string::npos)
-			t = T_CHOP;
-		else {
-			int ch = evs[0].first;
-			t = ch == 9 ? T_DRUMS : ch == 0 ? T_BASS : ch == 1 ? T_MEL : ch == 2 ? T_PAD : ch == 3 ? T_CHOP : -1;
-		}
+		// which track: by name, else by channel
+		int t = trackOfMidi(name, evs[0].first);
 		if (t < 0)
 			continue;
 		if (!got[t]) {
@@ -415,7 +407,7 @@ static bool readMidi(const std::vector<uint8_t>& b, Pattern& P, std::string& err
 				if (row < 0)
 					continue;
 			}
-			if (t == T_CHOP) {
+			if (kindOf(t) == K_SLOT) {
 				row = note - 36;
 				if (row < 0 || row >= PADS)
 					continue;
@@ -435,11 +427,11 @@ static bool readMidi(const std::vector<uint8_t>& b, Pattern& P, std::string& err
 }
 
 // ================================================================ the module
-struct ChopGrid : Module {
-	ml::CtrlIn ctrl[ml::CTRLS]; // 2.8: the own MIDI learn (as GENRA CHOP, ABLAUF, FX)
+struct GxGrid : Module {
+	ml::CtrlIn ctrl[ml::CTRLS]; // 2.8: the own MIDI learn (as the main module, ABLAUF, FX)
 	enum ParamId { BAR_PARAM, ZOOM_PARAM, PITCH_PARAM, VEL_PARAM, LEN_PARAM, CHANCE_PARAM, RATCH_PARAM, NUM_PARAMS,
 	                BTN_PARAM = NUM_PARAMS, FLD_PARAM = BTN_PARAM + 20, MAP_END = FLD_PARAM }; // 2.8: MIDI-MAP
-	int track = T_BASS;
+	int track = 1;
 	bool autoScroll = true;
 	int snap = 1;  // 0 off, 1 scale, 2 chord
 	int rowsMode = 0; // 0 ALL, 1 SCALE, 2 USED
@@ -447,10 +439,10 @@ struct ChopGrid : Module {
 	int lane = 0;     // 0 VEL, 1 CHANCE, 2 RATCHET (the lane being drawn in)
 	int laneVoice = 0; // the drum voice / chop pad the lane shows
 	int64_t linkedId = -1;
-	float pitchBase[NUM_TRACKS] = {0.f, 0.15f, 0.5f, 0.4f, 0.f}; // PITCH per track
+	float pitchBase[NUM_TRACKS]; // PITCH per track
 	std::atomic<bool> recOn{false};
 	midi::InputQueue midiIn;
-	// no MIDI input of its own: GENRA CHOP's (the panel sets it; not saved)
+	// no MIDI input of its own: the main module's (the panel sets it; not saved)
 	midi::InputQueue midiAuto;
 	struct RecEv {
 		uint8_t on, note, vel;
@@ -459,7 +451,9 @@ struct ChopGrid : Module {
 	RecEv recBuf[REC_N];
 	std::atomic<uint32_t> recHead{0}, recTail{0};
 
-	ChopGrid() {
+	GxGrid() {
+		for (int t = 0; t < NUM_TRACKS; t++)
+			pitchBase[t] = gx::pack().pitchBase[t];
 		config(MAP_END, 0, 0, 0);
 		configMapCtls(this, BTN_PARAM, 20, FLD_PARAM, 0);
 		configParam(RATCH_PARAM, 1.f, 4.f, 1.f, "Ratchet of the selected hits (hits in the step)");
@@ -511,7 +505,7 @@ struct ChopGrid : Module {
 			json_t* j = json_object_get(r, k);
 			return j ? (int) json_integer_value(j) : d;
 		};
-		track = clamp(gi("track", T_BASS), 0, NUM_TRACKS - 1);
+		track = clamp(gi("track", 1), 0, NUM_TRACKS - 1);
 		json_t* j = json_object_get(r, "autoScroll");
 		autoScroll = j ? json_is_true(j) : true;
 		snap = clamp(gi("snap", 1), 0, 2);
@@ -530,8 +524,9 @@ struct ChopGrid : Module {
 
 // ================================================================ the grid
 struct GridView : widget::OpaqueWidget {
-	ChopGrid* m = nullptr;
-	GenraChop* hh = nullptr;
+	GxGrid* m = nullptr;
+	gx::Host* hh = nullptr;
+	std::unique_ptr<gx::Host> hostKeep;
 	Pattern P;       // the grid's copy
 	bool have = false;
 	uint32_t ver = 0;
@@ -569,17 +564,17 @@ struct GridView : widget::OpaqueWidget {
 	float rh() const { return box.size.y - ry() - LANE_H - 6.f; }
 	float laneY() const { return box.size.y - LANE_H - 1.f; }
 	int zoomBars() const {
-		int z = m ? (int) std::round(m->params[ChopGrid::ZOOM_PARAM].getValue()) : 2;
+		int z = m ? (int) std::round(m->params[GxGrid::ZOOM_PARAM].getValue()) : 2;
 		return z == 0 ? 1 : z == 1 ? 2 : 4;
 	}
 	int firstBar() const {
 		int zb = zoomBars();
 		if (m && m->autoScroll && hh) {
-			float pos = hh->posPub.load();
+			float pos = hh->pos();
 			if (pos >= 0.f)
 				return ((int) (pos / STEPS) / zb) * zb;
 		}
-		int b = m ? (int) std::round(m->params[ChopGrid::BAR_PARAM].getValue()) - 1 : 0;
+		int b = m ? (int) std::round(m->params[GxGrid::BAR_PARAM].getValue()) - 1 : 0;
 		return clamp(b, 0, BARS - zb);
 	}
 	int s0() const { return firstBar() * STEPS; }
@@ -587,14 +582,13 @@ struct GridView : widget::OpaqueWidget {
 	float cw() const { return rw() / steps(); }
 	float xOf(float s) const { return rx() + (s - s0()) * cw(); }
 	float stepAt(float x) const { return s0() + (x - rx()) / cw(); }
-	int trk() const { return m ? m->track : T_BASS; }
+	int trk() const { return m ? m->track : 1; }
 	float dens(int t) const {
-		if (!hh || t == T_CHOP)
+		if (!hh || kindOf(t) == K_SLOT || !gx::pack().density)
 			return 1.f;
-		return hh->params[GenraChop::DENS_PARAM + t].getValue();
+		return hh->dens(t);
 	}
-	int scale() const { return hh ? scaleOf(hh->set) : SC_MINOR; }
-	int keyRoot() const { return hh ? hh->set.key.root : 5; }
+	bool inScaleH(int n) const { return hh ? hh->inScale(n) : true; }
 
 	/** The rows of the piano roll, top first. */
 	std::vector<int> pianoRows(int t) const {
@@ -618,7 +612,7 @@ struct GridView : widget::OpaqueWidget {
 		}
 		if (mode == 1) {
 			for (int n = base + 36; n >= base; n--)
-				if (inScale(n, scale(), keyRoot()))
+				if (inScaleH(n))
 					rows.push_back(n);
 			return rows;
 		}
@@ -630,10 +624,9 @@ struct GridView : widget::OpaqueWidget {
 	int rowsOfRaster(int t) const {
 		if (t == T_DRUMS)
 			return DRUMS;
-		const ChopSet* c = hh ? hh->uiChops.load() : nullptr;
-		return clamp(c ? c->info.count : 16, 16, PADS);
+		return clamp(hh ? hh->slots() : 16, 16, PADS);
 	}
-	/** A row moved by `d` rows on the screen (drums: in GENRA CHOP's order of the rows). */
+	/** A row moved by `d` rows on the screen (drums: in the main module's order of the rows). */
 	int moveRow(int t, int row, int d) const {
 		if (isPiano(t))
 			return row + d;
@@ -646,7 +639,7 @@ struct GridView : widget::OpaqueWidget {
 	/** Row index (top 0) of a row value (pitch / voice / pad), -1 if not visible. */
 	int rowIndex(int t, int row, const std::vector<int>& pr) const {
 		if (t == T_DRUMS)
-			return drumPos(row); // GENRA CHOP's order: kick, snare, hats first
+			return drumPos(row); // the main module's order: kick, snare, hats first
 		if (!isPiano(t))
 			return row;
 		for (size_t i = 0; i < pr.size(); i++)
@@ -673,17 +666,14 @@ struct GridView : widget::OpaqueWidget {
 		return (L > 0 && L < LEN) ? L : LEN;
 	}
 
-	// ---------------------------------------------------------------- talking to GENRA CHOP
-	/** No MIDI input chosen for REC: the one GENRA CHOP plays its pads with. */
+	// ---------------------------------------------------------------- talking to the main module
+	/** No MIDI input chosen for REC: the one the main module plays its pads with. */
 	void syncMidi() {
 		if (!m)
 			return;
 		int drv = -1, dev = -1, ch = -1;
-		if (m->midiIn.getDeviceId() < 0 && hh && hh->midiIn.getDeviceId() >= 0) {
-			drv = hh->midiIn.getDriverId();
-			dev = hh->midiIn.getDeviceId();
-			ch = hh->midiIn.getChannel();
-		}
+		if (m->midiIn.getDeviceId() < 0 && hh && !hh->midiIn(drv, dev, ch))
+			drv = dev = ch = -1;
 		if (dev < 0) {
 			if (m->midiAuto.getDeviceId() >= 0)
 				m->midiAuto.setDeviceId(-1);
@@ -699,31 +689,11 @@ struct GridView : widget::OpaqueWidget {
 	void step() override {
 		if (lockedT > 0.f)
 			lockedT -= (float) APP->window->getLastFrameDuration();
-		hh = nullptr;
-		if (m) {
-			if (m->linkedId >= 0) {
-				hh = dynamic_cast<GenraChop*>(APP->engine->getModule(m->linkedId));
-			}
-			if (!hh) {
-				Module* side[2] = {m->leftExpander.module, m->rightExpander.module};
-				for (Module* x : side)
-					if (x && x->model == modelGenraChop) {
-						hh = static_cast<GenraChop*>(x);
-						break;
-					}
-			}
-		}
-		// REC without a MIDI input of its own: GENRA CHOP's
+		hh = m ? gx::attach(m, m->linkedId, hostKeep) : nullptr;
+		// REC without a MIDI input of its own: the main module's
 		syncMidi();
-		if (hh && drag == D_NONE) {
-			uint32_t v = hh->shareVer.load();
-			if ((!have || v != ver) && !hh->gridIn.load()) {
-				std::lock_guard<std::mutex> lk(hh->shareM);
-				P = hh->shared;
-				ver = v;
-				have = true;
-			}
-		}
+		if (hh && drag == D_NONE && hh->pull(P, ver, !have))
+			have = true;
 		if (!hh)
 			have = false;
 		consumeRec();
@@ -744,7 +714,7 @@ struct GridView : widget::OpaqueWidget {
 	}
 	void commit() {
 		if (hh)
-			hh->putFromGrid(P);
+			hh->push(P);
 	}
 	void doUndo() {
 		if (undo.empty())
@@ -769,12 +739,10 @@ struct GridView : widget::OpaqueWidget {
 	int snapPitch(int t, int s, int pitch) const {
 		int mode = m ? m->snap : 1;
 		if (mode == 1)
-			return snapToScale(pitch, scale(), keyRoot());
+			return hh ? hh->snapToScale(pitch) : pitch;
 		if (mode == 2 && hh) {
-			const ChopSet* c = hh->uiChops.load();
-			Chord ch = chordAt(P, c ? c->info : SampleInfo(), hh->pads, s);
 			int tones[5];
-			int n = tonesOf(ch, tones);
+			int n = hh->chordTones(P, s, tones);
 			int best = pitch, bd = 99;
 			for (int i = 0; i < n; i++)
 				for (int o = -1; o <= 1; o++) {
@@ -811,11 +779,11 @@ struct GridView : widget::OpaqueWidget {
 		if (!m->recOn)
 			recBegun = false;
 		while (m->recTail.load() != m->recHead.load()) {
-			ChopGrid::RecEv e = m->recBuf[m->recTail.load() % ChopGrid::REC_N];
+			GxGrid::RecEv e = m->recBuf[m->recTail.load() % GxGrid::REC_N];
 			m->recTail = m->recTail.load() + 1;
 			if (!hh || !have)
 				continue;
-			float pos = hh->posPub.load();
+			float pos = hh->pos();
 			if (pos < 0.f)
 				continue;
 			int t = m->track;
@@ -836,7 +804,7 @@ struct GridView : widget::OpaqueWidget {
 					if (row < 0)
 						continue;
 				}
-				else if (t == T_CHOP) {
+				else if (kindOf(t) == K_SLOT) {
 					row = e.note - 36;
 					if (row < 0 || row >= PADS)
 						continue;
@@ -854,9 +822,9 @@ struct GridView : widget::OpaqueWidget {
 			else if (recStart[e.note] >= 0) {
 				int st = recStart[e.note];
 				recStart[e.note] = -1;
-				if (isPiano(t) || t == T_CHOP) {
+				if (isPiano(t) || kindOf(t) == K_SLOT) {
 					float len = (float) ((((int) std::lround(pos) - st) % L + L) % L);
-					Ref r{st, t == T_CHOP ? e.note - 36 : snapPitch(t, st, e.note)};
+					Ref r{st, kindOf(t) == K_SLOT ? e.note - 36 : snapPitch(t, st, e.note)};
 					if (has(P, t, r)) {
 						Item it = getItem(P, t, r);
 						it.len = std::max(1.f, len);
@@ -886,16 +854,16 @@ struct GridView : widget::OpaqueWidget {
 		int t = trk();
 		std::string left = std::string(TRACK_NAME[t]);
 		if (hh)
-			left += std::string(" / ") + string::uppercase(hh->style().name);
+			left += std::string(" / ") + string::uppercase(hh->styleName());
 		else
-			left += "  -  NO GENRA CHOP: SET IT NEXT TO THE GRID";
+			left += std::string("  -  NO ") + palette::MAIN_NAME + ": SET IT NEXT TO THE GRID";
 		label(vg, f, 5.f, 7.5f, left, 9.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		// chips (right)
 		static const char* CH[6] = {"ALL", "SCALE", "USED", "ONE", "GHOST", "ALL 5"};
 		for (int i = 0; i < 6; i++) {
 			Rect r = chipRect(i);
 			bool on = m && (i < 3 ? m->rowsMode == i : m->view == i - 3);
-			rectFill(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, on ? C_GRAPH : nvgRGBA(0x3b, 0x3a, 0x38, 0x30), 2.f);
+			rectFill(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, on ? C_GRAPH : LK(nvgRGBA(0x3b, 0x3a, 0x38, 0x30)), 2.f);
 			label(vg, uiBold(), r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 0.5f, CH[i], 6.5f, on ? C_LCD : C_LCDINK);
 		}
 		// status (left of the chips)
@@ -908,9 +876,7 @@ struct GridView : widget::OpaqueWidget {
 		int fb = firstBar(), zb = zoomBars();
 		st += zb == 1 ? string::f("  BAR %d/4", fb + 1) : string::f("  BAR %d-%d/4", fb + 1, fb + zb);
 		if (hh) {
-			char kn[16];
-			keyName(hh->set.key, kn, sizeof(kn));
-			st += std::string("  ") + kn;
+			st += std::string("  ") + hh->keyName();
 		}
 		int L = trackLen(t);
 		if (L < LEN)
@@ -928,24 +894,18 @@ struct GridView : widget::OpaqueWidget {
 	void drawChords(NVGcontext* vg) {
 		if (!hh)
 			return;
-		const ChopSet* c = hh->uiChops.load();
-		SampleInfo none;
-		const SampleInfo& si = c ? c->info : none;
 		int a = s0(), n = steps();
-		Chord prev;
-		prev.quality = -2;
+		std::string prev = "\x01";
 		int start = a;
 		for (int s = a; s <= a + n; s++) {
-			Chord ch = s < a + n ? chordAt(P, si, hh->pads, s) : Chord();
-			bool change = s == a + n || ch.root != prev.root || ch.quality != prev.quality;
+			std::string ch = s < a + n ? hh->chordName(P, s) : std::string("\x02");
+			bool change = s == a + n || ch != prev;
 			if (s > a && change) {
 				float x0 = xOf(start), x1 = xOf(s);
-				rectFill(vg, x0 + 0.5f, CHORD_Y, x1 - x0 - 1.f, CHORD_H, nvgRGB(0x2e, 0x2d, 0x2b), 2.f);
-				char nm[16];
-				chordName(prev, nm, sizeof(nm));
+				rectFill(vg, x0 + 0.5f, CHORD_Y, x1 - x0 - 1.f, CHORD_H, LK(nvgRGB(0x2e, 0x2d, 0x2b)), 2.f);
 				nvgSave(vg);
 				nvgIntersectScissor(vg, x0, CHORD_Y, x1 - x0, CHORD_H);
-				label(vg, uiBold(), x0 + 4.f, CHORD_Y + CHORD_H / 2 + 0.5f, nm, 8.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+				label(vg, uiBold(), x0 + 4.f, CHORD_Y + CHORD_H / 2 + 0.5f, prev, 8.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 				nvgRestore(vg);
 				start = s;
 			}
@@ -960,31 +920,27 @@ struct GridView : widget::OpaqueWidget {
 			pr = pianoRows(t);
 		int rows = isPiano(t) ? (int) pr.size() : rowsOfRaster(t);
 		float rhh = h / std::max(1, rows);
-		const ChopSet* cset = hh ? hh->uiChops.load() : nullptr;
-		SampleInfo none;
-		const SampleInfo& si = cset ? cset->info : none;
 		// rows
 		for (int i = 0; i < rows; i++) {
 			float y = y0 + i * rhh;
-			NVGcolor bg = (i % 2) ? nvgRGB(0x2c, 0x2b, 0x29) : nvgRGB(0x31, 0x30, 0x2e);
+			NVGcolor bg = (i % 2) ? LK(nvgRGB(0x2c, 0x2b, 0x29)) : LK(nvgRGB(0x31, 0x30, 0x2e));
 			if (isPiano(t)) {
 				int n = pr[i];
 				bool black = (((n % 12) + 12) % 12 == 1 || n % 12 == 3 || n % 12 == 6 || n % 12 == 8 || n % 12 == 10);
-				bg = black ? nvgRGB(0x29, 0x28, 0x26) : nvgRGB(0x31, 0x30, 0x2e);
-				if (inScale(n, scale(), keyRoot()))
-					bg = nvgLerpRGBA(bg, nvgRGB(0x50, 0x4e, 0x48), 0.35f);
+				bg = black ? LK(nvgRGB(0x29, 0x28, 0x26)) : LK(nvgRGB(0x31, 0x30, 0x2e));
+				if (inScaleH(n))
+					bg = nvgLerpRGBA(bg, LK(nvgRGB(0x50, 0x4e, 0x48)), 0.35f);
 			}
 			rectFill(vg, rx(), y, rw(), rhh, bg);
 			// chord tones (piano): tinted per step range
 			if (isPiano(t) && hh) {
 				int n = pr[i];
 				for (int s = s0(); s < s0() + steps(); s += 2) {
-					Chord ch = chordAt(P, si, hh->pads, s);
 					int tones[5];
-					int k = tonesOf(ch, tones);
+					int k = hh->chordTones(P, s, tones);
 					for (int q = 0; q < k; q++)
 						if (((tones[q] - n) % 12 + 12) % 12 == 0) {
-							rectFill(vg, xOf(s), y, 2 * cw(), rhh, nvgRGBA(0x9f, 0xbf, 0x5a, 0x22));
+							rectFill(vg, xOf(s), y, 2 * cw(), rhh, LK(nvgRGBA(0x9f, 0xbf, 0x5a, 0x22)));
 							break;
 						}
 				}
@@ -994,29 +950,24 @@ struct GridView : widget::OpaqueWidget {
 				std::string lb;
 				if (t == T_DRUMS)
 					lb = DRUM_NAME[DRUM_AT[i]];
-				else if (t == T_CHOP) {
+				else if (kindOf(t) == K_SLOT) {
 					lb = string::f("%d", i + 1);
-					if (cset && i < cset->info.count) {
-						Chord ch = padChord(cset->info, hh->pads, i);
-						char nm[16];
-						if (ch.valid()) {
-							chordName(ch, nm, sizeof(nm));
-							lb += std::string(" ") + nm;
-						}
-					}
+					std::string nm = hh ? hh->slotLabel(i) : std::string();
+					if (!nm.empty())
+						lb += std::string(" ") + nm;
 				}
 				else {
 					int n = pr[i];
 					lb = string::f("%s%d", NOTE_NAMES[((n % 12) + 12) % 12], n / 12 - 1);
 				}
-				bool hl = (t == T_DRUMS || t == T_CHOP) && m && m->laneVoice == (t == T_DRUMS ? DRUM_AT[i] : i);
+				bool hl = (kindOf(t) == K_DRUM || kindOf(t) == K_SLOT) && m && m->laneVoice == (t == T_DRUMS ? DRUM_AT[i] : i);
 				// piano: the black keys black (light text)
 				bool blackKey = false;
 				if (isPiano(t)) {
 					int pc = ((pr[i] % 12) + 12) % 12;
 					blackKey = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
 				}
-				rectFill(vg, 0, y + 0.4f, KEYS, rhh - 0.8f, hl ? C_RED : (blackKey ? nvgRGB(0x1e, 0x1d, 0x1c) : C_CREAM), 1.5f);
+				rectFill(vg, 0, y + 0.4f, KEYS, rhh - 0.8f, hl ? C_RED : (blackKey ? LK(nvgRGB(0x1e, 0x1d, 0x1c)) : C_CREAM), 1.5f);
 				if (rhh >= 6.f)
 					label(vg, uiBold(), KEYS - 3.f, y + rhh / 2 + 0.5f, lb, std::min(7.5f, rhh - 1.f),
 					      (hl || blackKey) ? C_CREAM : C_INK, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
@@ -1029,7 +980,7 @@ struct GridView : widget::OpaqueWidget {
 			nvgMoveTo(vg, x, y0);
 			nvgLineTo(vg, x, y0 + h);
 			int abs = s0() + s;
-			nvgStrokeColor(vg, abs % 16 == 0 ? nvgRGB(0x8f, 0x8a, 0x7c) : abs % 4 == 0 ? nvgRGB(0x55, 0x53, 0x4e) : nvgRGB(0x3a, 0x39, 0x36));
+			nvgStrokeColor(vg, abs % 16 == 0 ? LK(nvgRGB(0x8f, 0x8a, 0x7c)) : abs % 4 == 0 ? LK(nvgRGB(0x55, 0x53, 0x4e)) : LK(nvgRGB(0x3a, 0x39, 0x36)));
 			nvgStrokeWidth(vg, abs % 4 == 0 ? 0.9f : 0.4f);
 			nvgStroke(vg);
 		}
@@ -1037,19 +988,19 @@ struct GridView : widget::OpaqueWidget {
 		if (t != T_DRUMS) {
 			int L = trackLen(t);
 			if (L < LEN && xOf(L) < rx() + rw())
-				rectFill(vg, std::max(rx(), xOf(L)), y0, rx() + rw() - std::max(rx(), xOf(L)), h, nvgRGBA(0, 0, 0, 0x70));
+				rectFill(vg, std::max(rx(), xOf(L)), y0, rx() + rw() - std::max(rx(), xOf(L)), h, LK(nvgRGBA(0, 0, 0, 0x70)));
 		}
 		else
 			for (int v = 0; v < DRUMS; v++) {
 				int L = trackLen(t, v);
 				if (L < LEN && xOf(L) < rx() + rw())
 					rectFill(vg, std::max(rx(), xOf(L)), y0 + drumPos(v) * rhh, rx() + rw() - std::max(rx(), xOf(L)), rhh,
-					         nvgRGBA(0, 0, 0, 0x70));
+					         LK(nvgRGBA(0, 0, 0, 0x70)));
 			}
 		// ghosts of the other tone tracks
 		if (ghostOthers && isPiano(t)) {
-			for (int o = T_BASS; o <= T_PAD; o++) {
-				if (o == t)
+			for (int o = 0; o < NUM_TRACKS; o++) {
+				if (o == t || !isPiano(o))
 					continue;
 				std::vector<Ref> rs;
 				items(P, o, rs);
@@ -1060,7 +1011,7 @@ struct GridView : widget::OpaqueWidget {
 						continue;
 					nvgBeginPath(vg);
 					nvgRoundedRect(vg, xOf(it.s) + 0.5f, y0 + ri * rhh + 0.8f, std::max(3.f, it.len * cw() - 1.f), rhh - 1.6f, 1.5f);
-					NVGcolor c = TRACK_COL[o];
+					NVGcolor c = trackCol(o);
 					c.a = 0.5f;
 					nvgStrokeColor(vg, c);
 					nvgStrokeWidth(vg, 0.8f);
@@ -1090,7 +1041,7 @@ struct GridView : widget::OpaqueWidget {
 				float w = t == T_DRUMS ? cw() - 1.f : std::max(3.f, it.len * cw() - 1.f);
 				float hh2 = rhh - 1.6f;
 				bool ghost = !P.edited[t] && it.prio > dn;
-				NVGcolor c = TRACK_COL[t];
+				NVGcolor c = trackCol(t);
 				if (rep > 0)
 					c.a = 0.35f;
 				nvgBeginPath(vg);
@@ -1102,8 +1053,8 @@ struct GridView : widget::OpaqueWidget {
 				}
 				else {
 					NVGcolor f = c;
-					if (t == T_DRUMS || t == T_CHOP)
-						f = nvgLerpRGBA(nvgRGB(0x40, 0x3f, 0x3c), c, 0.35f + 0.65f * it.vel);
+					if (kindOf(t) == K_DRUM || kindOf(t) == K_SLOT)
+						f = nvgLerpRGBA(LK(nvgRGB(0x40, 0x3f, 0x3c)), c, 0.35f + 0.65f * it.vel);
 					nvgFillColor(vg, f);
 					nvgFill(vg);
 				}
@@ -1114,13 +1065,13 @@ struct GridView : widget::OpaqueWidget {
 					if (w > 14.f && active)
 						label(vg, uiBold(), x + w - 1.5f, y + hh2 / 2 + 0.5f,
 						      it.cond ? std::string("2nd") : string::f("%d%%", (int) std::round(it.chance * 100.f)), 6.f,
-						      nvgRGB(0x1e, 0x1d, 0x1c), NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+						      LK(nvgRGB(0x1e, 0x1d, 0x1c)), NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
 				}
 				bool selected = rep == 0 && std::find(sel.begin(), sel.end(), r) != sel.end() && active;
 				if (selected) {
 					nvgBeginPath(vg);
 					nvgRoundedRect(vg, x - 0.6f, y - 0.6f, w + 1.2f, hh2 + 1.2f, 2.f);
-					nvgStrokeColor(vg, nvgRGB(0xff, 0xff, 0xff));
+					nvgStrokeColor(vg, LK(nvgRGB(0xff, 0xff, 0xff)));
 					nvgStrokeWidth(vg, 1.2f);
 					nvgStroke(vg);
 				}
@@ -1132,12 +1083,12 @@ struct GridView : widget::OpaqueWidget {
 						tag += "~";
 					if (it.ratchet > 1)
 						tag += string::f("x%d", it.ratchet);
-					if (t == T_CHOP && it.pitch)
+					if (kindOf(t) == K_SLOT && it.pitch)
 						tag += string::f("%+d", it.pitch);
 					if (it.rev)
 						tag += "R";
 					if (!tag.empty() && w > 8.f)
-						label(vg, uiBold(), x + 1.5f, y + hh2 / 2 + 0.5f, tag, 6.f, nvgRGB(0x1e, 0x1d, 0x1c),
+						label(vg, uiBold(), x + 1.5f, y + hh2 / 2 + 0.5f, tag, 6.f, LK(nvgRGB(0x1e, 0x1d, 0x1c)),
 						      NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 				}
 			}
@@ -1155,11 +1106,11 @@ struct GridView : widget::OpaqueWidget {
 				float y = y0 + ri * rhh + 0.8f + std::round(dy / rhh) * rhh;
 				nvgBeginPath(vg);
 				nvgRoundedRect(vg, x, y, w, rhh - 1.6f, 1.8f);
-				NVGcolor c = TRACK_COL[t];
+				NVGcolor c = trackCol(t);
 				c.a = 0.75f;
 				nvgFillColor(vg, c);
 				nvgFill(vg);
-				nvgStrokeColor(vg, nvgRGB(0xff, 0xff, 0xff));
+				nvgStrokeColor(vg, LK(nvgRGB(0xff, 0xff, 0xff)));
 				nvgStrokeWidth(vg, 1.f);
 				nvgStroke(vg);
 			}
@@ -1181,7 +1132,7 @@ struct GridView : widget::OpaqueWidget {
 			return; // follows the loop: nothing to show at the loop's end
 		nvgBeginPath(vg);
 		nvgRect(vg, x - 1.f, y, 2.f, h);
-		nvgFillColor(vg, nvgRGB(0xf2, 0xc9, 0x4a));
+		nvgFillColor(vg, LK(nvgRGB(0xf2, 0xc9, 0x4a)));
 		nvgFill(vg);
 		nvgBeginPath(vg);
 		nvgRect(vg, x - 3.f, y + h / 2 - 3.f, 6.f, 6.f);
@@ -1197,14 +1148,16 @@ struct GridView : widget::OpaqueWidget {
 		return Rect(Vec(x, ry()), Vec(RIGHT - 4.f, 12.f));
 	}
 	void drawSwing(NVGcontext* vg, int t) {
+		if (!gx::pack().ownSwing)
+			return;
 		int n = t == T_DRUMS ? DRUMS : 1;
 		for (int v = 0; v < n; v++) {
 			Rect r = swingRect(t, v);
 			float sw = t == T_DRUMS ? P.swDrum[v] : P.swTrack[t];
-			rectFill(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, sw > 0.f ? nvgRGB(0xf2, 0xc9, 0x4a) : nvgRGB(0x2a, 0x29, 0x28), 2.f);
+			rectFill(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, sw > 0.f ? LK(nvgRGB(0xf2, 0xc9, 0x4a)) : LK(nvgRGB(0x2a, 0x29, 0x28)), 2.f);
 			label(vg, uiBold(), r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2 + 0.5f,
 			      sw > 0.f ? string::f("%d", (int) std::round(sw * 100.f)) : std::string("SW"), 6.5f,
-			      sw > 0.f ? C_INK : nvgRGB(0x8f, 0x8a, 0x7c));
+			      sw > 0.f ? C_INK : LK(nvgRGB(0x8f, 0x8a, 0x7c)));
 		}
 	}
 
@@ -1214,14 +1167,14 @@ struct GridView : widget::OpaqueWidget {
 		static const char* const NAMES[3] = {"VEL", "CHANCE", "RATCHET"};
 		std::vector<Ref> rs;
 		items(P, t, rs);
-		bool hasRatchet = t == T_DRUMS || t == T_CHOP;
+		bool hasRat = hasRatchet(t);
 		for (int k = 0; k < 3; k++) {
 			float y = laneY() + k * sub, h = sub - 1.f;
-			rectFill(vg, rx(), y, rw(), h, nvgRGB(0x2a, 0x29, 0x28), 1.5f);
+			rectFill(vg, rx(), y, rw(), h, LK(nvgRGB(0x2a, 0x29, 0x28)), 1.5f);
 			bool on = m && m->lane == k;
-			NVGcolor lc = k == 2 ? (hasRatchet ? C_YELLOW : nvgRGB(0x5a, 0x58, 0x54)) : (on ? C_CREAM : nvgRGB(0x8f, 0x8a, 0x7c));
+			NVGcolor lc = k == 2 ? (hasRat ? C_YELLOW : LK(nvgRGB(0x5a, 0x58, 0x54))) : (on ? C_CREAM : LK(nvgRGB(0x8f, 0x8a, 0x7c)));
 			label(vg, uiBold(), KEYS, y + h / 2, NAMES[k], 6.5f, lc, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
-			if (k == 2 && !hasRatchet)
+			if (k == 2 && !hasRat)
 				continue;
 			for (const Ref& r : rs) {
 				if (t == T_DRUMS && m && r.row != m->laneVoice)
@@ -1234,12 +1187,12 @@ struct GridView : widget::OpaqueWidget {
 					int n = std::max(1, (int) it.ratchet);
 					float seg = w / n;
 					for (int q = 0; q < n; q++)
-						rectFill(vg, x + q * seg, y + 2.f, std::max(1.f, seg - 0.8f), h - 4.f, n > 1 ? C_YELLOW : nvgRGB(0x55, 0x53, 0x4f), 0.6f);
+						rectFill(vg, x + q * seg, y + 2.f, std::max(1.f, seg - 0.8f), h - 4.f, n > 1 ? C_YELLOW : LK(nvgRGB(0x55, 0x53, 0x4f)), 0.6f);
 					continue;
 				}
 				float v = k == 1 ? it.chance : it.vel;
 				float bh = (h - 3.f) * v;
-				rectFill(vg, x + w * 0.15f, y + h - 1.5f - bh, std::max(2.f, w * 0.7f), bh, k == 1 ? nvgRGB(0x8f, 0x8a, 0x7c) : TRACK_COL[t], 1.f);
+				rectFill(vg, x + w * 0.15f, y + h - 1.5f - bh, std::max(2.f, w * 0.7f), bh, k == 1 ? LK(nvgRGB(0x8f, 0x8a, 0x7c)) : trackCol(t), 1.f);
 			}
 		}
 	}
@@ -1249,8 +1202,8 @@ struct GridView : widget::OpaqueWidget {
 		int t = trk();
 		drawHeader(vg);
 		if (!have) {
-			label(vg, uiBold(), box.size.x / 2, box.size.y / 2, "SET GENRA CHOP RIGHT NEXT TO THE GRID (OR RIGHT-CLICK > CONNECT)",
-			      9.f, nvgRGB(0x8f, 0x8a, 0x7c));
+			label(vg, uiBold(), box.size.x / 2, box.size.y / 2, std::string("SET ") + palette::MAIN_NAME + " RIGHT NEXT TO THE GRID (OR RIGHT-CLICK > CONNECT)",
+			      9.f, LK(nvgRGB(0x8f, 0x8a, 0x7c)));
 			return;
 		}
 		if (m && m->view == 2) {
@@ -1258,13 +1211,13 @@ struct GridView : widget::OpaqueWidget {
 			float y = CHORD_Y, h = (box.size.y - CHORD_Y - 2.f) / NUM_TRACKS;
 			for (int k = 0; k < NUM_TRACKS; k++) {
 				float yy = y + k * h;
-				rectFill(vg, 0, yy + 1.f, KEYS, h - 2.f, k == t ? TRACK_COL[k] : C_CREAM, 1.5f);
+				rectFill(vg, 0, yy + 1.f, KEYS, h - 2.f, k == t ? trackCol(k) : C_CREAM, 1.5f);
 				label(vg, uiBold(), KEYS / 2, yy + h / 2, TRACK_NAME[k], 7.f, C_INK);
 				drawRaster(vg, k, yy + 1.f, h - 2.f, false, false);
 				if (k == t) {
 					nvgBeginPath(vg);
 					nvgRect(vg, rx() - 1.f, yy + 0.5f, rw() + 2.f, h - 1.f);
-					nvgStrokeColor(vg, nvgRGB(0xff, 0xff, 0xff));
+					nvgStrokeColor(vg, LK(nvgRGB(0xff, 0xff, 0xff)));
 					nvgStrokeWidth(vg, 1.2f);
 					nvgStroke(vg);
 				}
@@ -1279,16 +1232,16 @@ struct GridView : widget::OpaqueWidget {
 				Rect r = Rect::fromCorners(dragStart, dragNow);
 				nvgBeginPath(vg);
 				nvgRect(vg, r.pos.x, r.pos.y, r.size.x, r.size.y);
-				nvgFillColor(vg, nvgRGBA(0xff, 0xff, 0xff, 0x18));
+				nvgFillColor(vg, LK(nvgRGBA(0xff, 0xff, 0xff, 0x18)));
 				nvgFill(vg);
-				nvgStrokeColor(vg, nvgRGBA(0xff, 0xff, 0xff, 0x90));
+				nvgStrokeColor(vg, LK(nvgRGBA(0xff, 0xff, 0xff, 0x90)));
 				nvgStrokeWidth(vg, 0.8f);
 				nvgStroke(vg);
 			}
 		}
 		// the play position
 		if (hh) {
-			float pos = hh->posPub.load();
+			float pos = hh->pos();
 			if (pos >= 0.f && pos >= s0() && pos < s0() + steps()) {
 				float x = xOf(pos);
 				nvgBeginPath(vg);
@@ -1298,7 +1251,7 @@ struct GridView : widget::OpaqueWidget {
 			}
 		}
 		if (msgTime > 0.f && !msg.empty()) {
-			rectFill(vg, rx(), laneY() - 14.f, rw(), 12.f, nvgRGBA(0x2a, 0x29, 0x28, 0xe8), 2.f);
+			rectFill(vg, rx(), laneY() - 14.f, rw(), 12.f, LK(nvgRGBA(0x2a, 0x29, 0x28, 0xe8)), 2.f);
 			label(vg, uiBold(), rx() + 5.f, laneY() - 8.f, msg, 7.5f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		}
 	}
@@ -1378,7 +1331,7 @@ struct GridView : widget::OpaqueWidget {
 		dragStart = dragNow = p;
 		dragDirty = false;
 		// row names: the voice / pad for the lane
-		if (p.x < KEYS && p.y >= ry() && p.y < ry() + rh() && (t == T_DRUMS || t == T_CHOP)) {
+		if (p.x < KEYS && p.y >= ry() && p.y < ry() + rh() && (kindOf(t) == K_DRUM || kindOf(t) == K_SLOT)) {
 			int row = clamp((int) ((p.y - ry()) / rowH(t)), 0, rowsOfRaster(t) - 1);
 			m->laneVoice = t == T_DRUMS ? DRUM_AT[row] : row;
 			return;
@@ -1389,7 +1342,7 @@ struct GridView : widget::OpaqueWidget {
 			return;
 		}
 		// swing badges
-		int nb = t == T_DRUMS ? DRUMS : 1;
+		int nb = !gx::pack().ownSwing ? 0 : t == T_DRUMS ? DRUMS : 1;
 		for (int v = 0; v < nb; v++)
 			if (swingRect(t, v).contains(p)) {
 				float& sw = t == T_DRUMS ? P.swDrum[v] : P.swTrack[t];
@@ -1402,7 +1355,7 @@ struct GridView : widget::OpaqueWidget {
 				begin(t);
 				drag = D_SWING;
 				dragVoice = v;
-				swingStart = sw > 0.f ? sw : (hh ? hh->params[GenraChop::SWING_PARAM].getValue() / 100.f : 0.58f);
+				swingStart = sw > 0.f ? sw : (hh ? hh->swing() : 0.58f);
 				return;
 			}
 		// end marks
@@ -1431,7 +1384,7 @@ struct GridView : widget::OpaqueWidget {
 		}
 		if (inLane(p)) {
 			m->lane = clamp((int) ((p.y - laneY()) / (LANE_H / 3.f)), 0, 2); // the lane under the mouse
-			if (m->lane == 2 && t != T_DRUMS && t != T_CHOP)
+			if (m->lane == 2 && !hasRatchet(t))
 				return; // (ratchets: drums and chops only)
 			begin(t);
 			drag = D_LANE;
@@ -1503,10 +1456,10 @@ struct GridView : widget::OpaqueWidget {
 		}
 		else {
 			Item it;
-			it.vel = m->params[ChopGrid::VEL_PARAM].getValue();
-			it.chance = m->params[ChopGrid::CHANCE_PARAM].getValue();
-			it.len = t == T_DRUMS ? 1.f : m->params[ChopGrid::LEN_PARAM].getValue();
-			if (t == T_CHOP)
+			it.vel = m->params[GxGrid::VEL_PARAM].getValue();
+			it.chance = m->params[GxGrid::CHANCE_PARAM].getValue();
+			it.len = t == T_DRUMS ? 1.f : m->params[GxGrid::LEN_PARAM].getValue();
+			if (kindOf(t) == K_SLOT)
 				it.len = std::min(it.len, 4.f);
 			if (isPiano(t))
 				row = snapPitch(t, s, row);
@@ -1538,8 +1491,8 @@ struct GridView : widget::OpaqueWidget {
 				it.chance = v;
 			else
 				it.vel = std::max(0.05f, v);
-			if (t == T_PAD) {
-				P.pad[s].vel = it.vel, P.pad[s].chance = it.chance;
+			if (kindOf(t) == K_POLY) {
+				P.poly[t][s].vel = it.vel, P.poly[t][s].chance = it.chance;
 				continue;
 			}
 			erase(P, t, r);
@@ -1572,9 +1525,9 @@ struct GridView : widget::OpaqueWidget {
 				}
 				if (drag == D_PAINT && !has(P, t, r)) {
 					Item it;
-					it.vel = m->params[ChopGrid::VEL_PARAM].getValue();
-					it.chance = m->params[ChopGrid::CHANCE_PARAM].getValue();
-					it.len = t == T_CHOP ? std::min(4.f, m->params[ChopGrid::LEN_PARAM].getValue()) : 1.f;
+					it.vel = m->params[GxGrid::VEL_PARAM].getValue();
+					it.chance = m->params[GxGrid::CHANCE_PARAM].getValue();
+					it.len = kindOf(t) == K_SLOT ? std::min(4.f, m->params[GxGrid::LEN_PARAM].getValue()) : 1.f;
 					putItem(P, t, s, row, it);
 					dragDirty = true;
 				}
@@ -1585,8 +1538,8 @@ struct GridView : widget::OpaqueWidget {
 				if (!has(P, t, r))
 					break;
 				float len = std::max(0.5f, std::round((stepAt(p.x) - dragS) * 2.f) / 2.f);
-				if (t == T_PAD)
-					P.pad[dragS].len = len;
+				if (kindOf(t) == K_POLY)
+					P.poly[t][dragS].len = len;
 				else {
 					Item it = getItem(P, t, r);
 					it.len = len;
@@ -1680,8 +1633,8 @@ struct GridView : widget::OpaqueWidget {
 				continue;
 			Item it = getItem(P, t, q);
 			it.vel = clamp(it.vel + d, 0.05f, 1.f);
-			if (t == T_PAD) {
-				P.pad[q.s].vel = it.vel;
+			if (kindOf(t) == K_POLY) {
+				P.poly[t][q.s].vel = it.vel;
 				continue;
 			}
 			erase(P, t, q);
@@ -1858,7 +1811,7 @@ struct GridView : widget::OpaqueWidget {
 						break;
 					int dir = which == 5 ? 1 : -1;
 					int n = row + dir;
-					while (!inScale(n, scale(), keyRoot()) && std::abs(n - row) < 3)
+					while (!inScaleH(n) && std::abs(n - row) < 3)
 						n += dir;
 					row = n;
 					break;
@@ -1891,9 +1844,9 @@ struct GridView : widget::OpaqueWidget {
 					continue;
 				Item it = getItem(g->P, t, q);
 				f(it);
-				if (t == T_PAD) {
-					PadEv& e = g->P.pad[q.s];
-					e.vel = it.vel, e.chance = it.chance, e.cond = it.cond, e.len = it.len;
+				if (kindOf(t) == K_POLY) {
+					PadEv& e = g->P.poly[t][q.s];
+					e.vel = it.vel, e.chance = it.chance, e.cond = it.cond, e.len = it.len, e.ratchet = it.ratchet;
 					continue;
 				}
 				erase(g->P, t, q);
@@ -1903,18 +1856,18 @@ struct GridView : widget::OpaqueWidget {
 		};
 		if (on) {
 			menu->addChild(createMenuLabel(string::f("%d selected", (int) targets.size())));
-			if (t == T_DRUMS || t == T_CHOP)
+			if (kindOf(t) == K_DRUM || kindOf(t) == K_SLOT)
 				menu->addChild(createSubmenuItem("Roll", "", [=](ui::Menu* sub) {
 					for (int k = 1; k <= 4; k++)
 						sub->addChild(createMenuItem(k == 1 ? "Off" : string::f("%dx", k), "", [=]() {
 							apply([=](Item& it) { it.ratchet = (uint8_t) k; });
 						}));
 				}));
-			if (t == T_BASS || t == T_MEL) {
+			if (kindOf(t) == K_MONO) {
 				menu->addChild(createMenuItem("Accent on/off", "", [=]() { apply([](Item& it) { it.acc = !it.acc; }); }));
 				menu->addChild(createMenuItem("Slide on/off", "", [=]() { apply([](Item& it) { it.slide = !it.slide; }); }));
 			}
-			if (t == T_CHOP) {
+			if (kindOf(t) == K_SLOT) {
 				menu->addChild(createSubmenuItem("Pitch", "", [=](ui::Menu* sub) {
 					for (int k = 12; k >= -12; k--)
 						sub->addChild(createMenuItem(string::f("%+d", k), "", [=]() { apply([=](Item& it) { it.pitch = k; }); }));
@@ -1962,9 +1915,9 @@ struct GridView : widget::OpaqueWidget {
 	void selectTrack(int k) {
 		if (!m)
 			return;
-		m->pitchBase[m->track] = m->params[ChopGrid::PITCH_PARAM].getValue();
+		m->pitchBase[m->track] = m->params[GxGrid::PITCH_PARAM].getValue();
 		m->track = k;
-		m->params[ChopGrid::PITCH_PARAM].setValue(m->pitchBase[k]);
+		m->params[GxGrid::PITCH_PARAM].setValue(m->pitchBase[k]);
 		sel.clear();
 		if (m->laneVoice >= rowsOfRaster(k))
 			m->laneVoice = 0;
@@ -2027,16 +1980,17 @@ struct GridView : widget::OpaqueWidget {
 			say("Select notes first (click or drag a frame)");
 			return;
 		}
-		if (t == T_PAD) {
-			say(what + ": not on the pads");
-			return;
-		}
 		begin(t);
 		std::vector<Ref> keep = sel;
 		for (const Ref& r : keep) {
 			Item it = getItem(P, t, r);
 			if (!fn(it))
 				continue;
+			if (kindOf(t) == K_POLY) { // a chord: the step's values (its notes stay)
+				PadEv& e = P.poly[t][r.s];
+				e.vel = it.vel, e.chance = it.chance, e.cond = it.cond, e.len = it.len, e.ratchet = it.ratchet, e.off = it.off;
+				continue;
+			}
 			erase(P, t, r);
 			putItem(P, t, r.s, r.row, it);
 		}
@@ -2050,7 +2004,7 @@ struct GridView : widget::OpaqueWidget {
 			say("Select notes first (click or drag a frame)");
 			return;
 		}
-		if (t == T_BASS || t == T_MEL) {
+		if (kindOf(t) == K_MONO) {
 			bool on = !f.acc;
 			editSel(on ? "Accent on" : "Accent off", [=](Item& it) { it.acc = on; return true; });
 		}
@@ -2061,8 +2015,8 @@ struct GridView : widget::OpaqueWidget {
 	}
 	void toggleSlide() {
 		int t = trk();
-		if (t != T_BASS && t != T_MEL) {
-			say("SLIDE: bass and melody");
+		if (kindOf(t) != K_MONO) {
+			say("SLIDE: the one-note tracks");
 			return;
 		}
 		Item f;
@@ -2075,8 +2029,8 @@ struct GridView : widget::OpaqueWidget {
 	}
 	void setRatchet(int n) {
 		int t = trk();
-		if (t != T_DRUMS && t != T_CHOP) {
-			say("RATCHET: drums and chops");
+		if (!hasRatchet(t)) {
+			say(gx::pack().noteRatchet ? "RATCHET" : "RATCHET: drums and chops");
 			return;
 		}
 		editSel(string::f("Ratchet x%d", n), [=](Item& it) {
@@ -2093,13 +2047,13 @@ struct GridView : widget::OpaqueWidget {
 			return;
 		}
 		if (hh)
-			hh->reqNew.fetch_or(1 << t);
+			hh->newTrack(t);
 		sel.clear();
 		say("New track");
 	}
 	void genTrack() {
 		if (hh)
-			hh->reqNew.fetch_or(1 << trk());
+			hh->newTrack(trk());
 		sel.clear();
 		say("Generated again");
 	}
@@ -2112,27 +2066,14 @@ struct GridView : widget::OpaqueWidget {
 	// ---------------------------------------------------------------- MIDI
 	std::string exportMidi(int only) {
 		if (!hh)
-			return "No GENRA CHOP";
-		Render r;
-		render(P, hh->knobs, r);
-		std::vector<uint8_t> f = hhx::midiFile(r, hh->params[GenraChop::BPM_PARAM].getValue(),
-		                                       hh->params[GenraChop::SWING_PARAM].getValue() / 100.f, hh->pads,
-		                                       (int) hh->params[GenraChop::PITCH_PARAM].getValue(), P, only);
-		std::string dir = hhx::midiFolder();
-		std::string name = only < 0 ? "Chop grid" : std::string("Chop ") + string::lowercase(TRACK_NAME[only]);
-		try {
-			system::createDirectories(dir);
-			std::string file = hhx::freeName(dir, name, ".mid");
-			system::writeFile(system::join(dir, file), f);
-			return "Saved " + file;
-		}
-		catch (Exception& e) {
-			return e.what();
-		}
+			return std::string("No ") + palette::MAIN_NAME;
+		std::vector<uint8_t> f = hh->midiFile(P, only);
+		std::string name = only < 0 ? "Grid" : std::string("Grid ") + string::lowercase(TRACK_NAME[only]);
+		return gx::saveMidi(name, f);
 	}
 	void importMidi() {
 		osdialog_filters* fl = osdialog_filters_parse("MIDI:mid,midi,MID");
-		std::string dir = hhx::midiFolder();
+		std::string dir = gx::midiFolder();
 		char* p = osdialog_file(OSDIALOG_OPEN, dir.c_str(), nullptr, fl);
 		osdialog_filters_free(fl);
 		if (!p)
@@ -2162,7 +2103,7 @@ struct GridView : widget::OpaqueWidget {
 
 // ================================================================ the panel
 struct SnapLabel : widget::Widget {
-	ChopGrid* m = nullptr;
+	GxGrid* m = nullptr;
 	void draw(const DrawArgs& args) override {
 		int s = m ? m->snap : 1;
 		label(args.vg, uiBold(), box.size.x / 2, box.size.y / 2, s == 0 ? "OFF" : s == 1 ? "SCALE" : "CHORD", 6.5f,
@@ -2175,12 +2116,11 @@ struct LinkLed : widget::Widget {
 		bool on = g && g->hh;
 		nvgBeginPath(args.vg);
 		nvgCircle(args.vg, box.size.x / 2, box.size.y / 2, 3.8f);
-		nvgFillColor(args.vg, on ? nvgRGB(0x7f, 0xd3, 0x6b) : nvgRGB(0x8f, 0x8a, 0x7c));
+		nvgFillColor(args.vg, on ? LK(nvgRGB(0x7f, 0xd3, 0x6b)) : LK(nvgRGB(0x8f, 0x8a, 0x7c)));
 		nvgFill(args.vg);
 	}
 };
 
-std::string songSaveToPad(GenraChop* host); // ChopAblauf.cpp: the pattern onto the next free pad of the SONG page
 
 /** A small lock over a track key: the track has fixed notes (NEW TRACK / NEW ALL leave it). */
 struct LockMark : widget::TransparentWidget {
@@ -2202,7 +2142,7 @@ struct LockMark : widget::TransparentWidget {
 	}
 };
 
-struct ChopGridWidget : ModuleWidget, ml::LearnHost {
+struct GxGridWidget : ModuleWidget, ml::LearnHost {
 	float ratchSeen = -1.f;
 	ml::Learner learn;
 	ml::Learner* learner() override { return &learn; }
@@ -2253,15 +2193,15 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 	void step() override {
 		learn.step();
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
-			if (ChopGrid* mm = dynamic_cast<ChopGrid*>(module))
-				mapCtls(this, mm, ChopGrid::BTN_PARAM, MAP_BTNS, 20, ChopGrid::FLD_PARAM, MAP_FLDS, 0, &mm->mapCode);
+			if (GxGrid* mm = dynamic_cast<GxGrid*>(module))
+				mapCtls(this, mm, GxGrid::BTN_PARAM, MAP_BTNS, 20, GxGrid::FLD_PARAM, MAP_FLDS, 0, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;
 		}
 		// RATCHET: a turn of the knob sets the selected hits (drums, chops)
-		if (ChopGrid* mm = dynamic_cast<ChopGrid*>(module)) {
-			float v = mm->params[ChopGrid::RATCH_PARAM].getValue();
+		if (GxGrid* mm = dynamic_cast<GxGrid*>(module)) {
+			float v = mm->params[GxGrid::RATCH_PARAM].getValue();
 			if (ratchSeen >= 0.f && std::fabs(v - ratchSeen) > 0.5f && grid)
 				grid->setRatchet((int) std::round(v));
 			ratchSeen = v;
@@ -2287,11 +2227,11 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 		return b;
 	}
 
-	ChopGridWidget(ChopGrid* m) {
+	GxGridWidget(GxGrid* m) {
 		setModule(m);
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/ChopGrid.svg")));
+		setPanel(createPanel(asset::plugin(pluginInstance, gx::pack().panel)));
 		{ // 2.8: the own MIDI learn (right-click on a button, field or knob)
-			ChopGrid* lm = dynamic_cast<ChopGrid*>(module);
+			GxGrid* lm = dynamic_cast<GxGrid*>(module);
 			learn.kind = "grid";
 			learn.module = lm;
 			learn.ins = lm ? lm->ctrl : nullptr;
@@ -2311,23 +2251,23 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 			HHButton* b = button(TR[k], TN[k], C_GRAPH, 7.f, [=]() { g->selectTrack(k); });
 			b->lit = [=]() { return m && m->track == k; };
 		}
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::BAR[0], ghl::BAR[1]), m, ChopGrid::BAR_PARAM));
-		learnKnob(ChopGrid::BAR_PARAM);
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::ZOOM[0], ghl::ZOOM[1]), m, ChopGrid::ZOOM_PARAM));
-		learnKnob(ChopGrid::ZOOM_PARAM);
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::PITCH[0], ghl::PITCH[1]), m, ChopGrid::PITCH_PARAM));
-		learnKnob(ChopGrid::PITCH_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::BAR[0], ghl::BAR[1]), m, GxGrid::BAR_PARAM));
+		learnKnob(GxGrid::BAR_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::ZOOM[0], ghl::ZOOM[1]), m, GxGrid::ZOOM_PARAM));
+		learnKnob(GxGrid::ZOOM_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::PITCH[0], ghl::PITCH[1]), m, GxGrid::PITCH_PARAM));
+		learnKnob(GxGrid::PITCH_PARAM);
 		HHButton* au = button(ghl::AUTO, "AUTO", C_GRAPH, 7.f, [=]() {
 			if (m)
 				m->autoScroll = !m->autoScroll;
 		});
 		au->lit = [=]() { return m && m->autoScroll; };
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::VEL[0], ghl::VEL[1]), m, ChopGrid::VEL_PARAM));
-		learnKnob(ChopGrid::VEL_PARAM);
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::LEN[0], ghl::LEN[1]), m, ChopGrid::LEN_PARAM));
-		learnKnob(ChopGrid::LEN_PARAM);
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::CHANCE[0], ghl::CHANCE[1]), m, ChopGrid::CHANCE_PARAM));
-		learnKnob(ChopGrid::CHANCE_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::VEL[0], ghl::VEL[1]), m, GxGrid::VEL_PARAM));
+		learnKnob(GxGrid::VEL_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::LEN[0], ghl::LEN[1]), m, GxGrid::LEN_PARAM));
+		learnKnob(GxGrid::LEN_PARAM);
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::CHANCE[0], ghl::CHANCE[1]), m, GxGrid::CHANCE_PARAM));
+		learnKnob(GxGrid::CHANCE_PARAM);
 		button(ghl::SNAP, "SNAP", C_GRAPH, 7.f, [=]() {
 			if (!m)
 				return;
@@ -2354,11 +2294,11 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 		// ---- Umbau 2026: SOLO, NEW TRACK (TECHNO GRID), STEP: ACCENT, SLIDE, RATCHET, SAVE TO PAD (GENRA GRID)
 		HHButton* solo = button(ghl::SOLO, "SOLO", C_GRAPH, 7.f, [=]() {
 			if (g->hh && m)
-				g->hh->solo = g->hh->solo.load() == m->track ? -1 : m->track;
+				g->hh->setSolo(g->hh->solo() == m->track ? -1 : m->track);
 		});
-		solo->lit = [=]() { return g->hh && m && g->hh->solo.load() == m->track; };
-		solo->colOf = [=]() { return g->hh && m && g->hh->solo.load() == m->track ? C_YELLOW : C_GRAPH; };
-		solo->textColOf = [=]() { return g->hh && m && g->hh->solo.load() == m->track ? C_YELLOWINK : C_CREAM; };
+		solo->lit = [=]() { return g->hh && m && g->hh->solo() == m->track; };
+		solo->colOf = [=]() { return g->hh && m && g->hh->solo() == m->track ? C_YELLOW : C_GRAPH; };
+		solo->textColOf = [=]() { return g->hh && m && g->hh->solo() == m->track ? C_YELLOWINK : C_CREAM; };
 		HHButton* nt = button(ghl::NEWTRK, "NEW TRACK", C_RED, 7.f, [=]() { g->newTrack(); });
 		nt->colOf = [=]() { return g->lockedT > 0.f ? C_GRAPH : C_RED; };
 		HHButton* acc = button(ghl::ACC, "ACCENT", C_GRAPH, 6.4f, [=]() { g->toggleAccent(); });
@@ -2366,7 +2306,7 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 			Item f;
 			if (!g->firstSel(f))
 				return false;
-			return (g->trk() == T_BASS || g->trk() == T_MEL) ? f.acc : f.vel >= 0.99f;
+			return (kindOf(g->trk()) == K_MONO) ? f.acc : f.vel >= 0.99f;
 		};
 		acc->colOf = [=]() { return accOn() ? C_YELLOW : C_GRAPH; };
 		acc->textColOf = [=]() { return accOn() ? C_YELLOWINK : C_CREAM; };
@@ -2375,13 +2315,13 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 			Item f;
 			return g->firstSel(f) && f.slide ? C_YELLOW : C_GRAPH;
 		};
-		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::RATCH[0], ghl::RATCH[1]), m, ChopGrid::RATCH_PARAM));
-		learnKnob(ChopGrid::RATCH_PARAM);
-		button(ghl::TOPAD, "SAVE TO PAD", nvgRGB(0x55, 0x53, 0x4f), 6.4f, [=]() {
+		addParam(createParamCentered<ml::LearnKnob<UiKnob>>(Vec(ghl::RATCH[0], ghl::RATCH[1]), m, GxGrid::RATCH_PARAM));
+		learnKnob(GxGrid::RATCH_PARAM);
+		button(ghl::TOPAD, "SAVE TO PAD", LK(nvgRGB(0x55, 0x53, 0x4f)), 6.4f, [=]() {
 			if (g->hh)
-				g->say(songSaveToPad(g->hh));
+				g->say(g->hh->saveToPad());
 			else
-				g->say("No GENRA CHOP next to the grid");
+				g->say(std::string("No ") + palette::MAIN_NAME + " next to the grid");
 		});
 		// LOCK: a small lock on the track keys whose notes are fixed (edited here: NEW TRACK / NEW ALL leave them)
 		for (int k = 0; k < NUM_TRACKS; k++) {
@@ -2395,37 +2335,25 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 	}
 
 	void appendContextMenu(Menu* menu) override {
-		ChopGrid* m = dynamic_cast<ChopGrid*>(module);
+		GxGrid* m = dynamic_cast<GxGrid*>(module);
 		if (!m)
 			return;
 		learn.appendModuleMenu(menu, [](const std::string&) {}); // 2.8: the own MIDI learn
 		GridView* g = grid;
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Connection"));
-		menu->addChild(createCheckMenuItem("Automatic (GENRA CHOP right next to the grid)", "", [=]() { return m->linkedId < 0; },
+		menu->addChild(createCheckMenuItem(std::string("Automatic (") + palette::MAIN_NAME + " right next to the grid)", "", [=]() { return m->linkedId < 0; },
 		                                   [=]() { m->linkedId = -1; }));
 		menu->addChild(createSubmenuItem("Connect to…", "", [=](Menu* sub) {
-			std::vector<int64_t> ids = APP->engine->getModuleIds();
-			int n = 0;
-			for (int64_t id : ids) {
-				Module* x = APP->engine->getModule(id);
-				if (!x || x->model != modelGenraChop)
-					continue;
-				n++;
-				GenraChop* h = static_cast<GenraChop*>(x);
-				std::string nm = string::f("GENRA CHOP #%d (%s)", n, h->style().name);
-				sub->addChild(createCheckMenuItem(nm, "", [=]() { return m->linkedId == id; }, [=]() { m->linkedId = id; }));
-			}
-			if (!n)
-				sub->addChild(createMenuLabel("No GENRA CHOP in the patch"));
+			gx::appendConnectMenu(sub, &m->linkedId);
 		}));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("MIDI"));
 		menu->addChild(createMenuItem("Export as MIDI file (all tracks)", "", [=]() { g->say(g->exportMidi(-1)); }));
 		menu->addChild(createMenuItem(string::f("Export %s only", TRACK_NAME[m->track]), "", [=]() { g->say(g->exportMidi(m->track)); }));
 		menu->addChild(createMenuItem("Import MIDI file…", "", [=]() { g->importMidi(); }));
-		menu->addChild(createMenuItem("MIDI export folder…", "", []() { hhx::pickMidiFolder(); }));
-		menu->addChild(createSubmenuItem("MIDI input (for REC; none: GENRA CHOP's)", "", [=](Menu* sub) { app::appendMidiMenu(sub, &m->midiIn); }));
+		menu->addChild(createMenuItem("MIDI export folder…", "", []() { gx::pickMidiFolder(); }));
+		menu->addChild(createSubmenuItem(std::string("MIDI input (for REC; none: ") + palette::MAIN_NAME + "'s)", "", [=](Menu* sub) { app::appendMidiMenu(sub, &m->midiIn); }));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Keys (mouse over the grid)"));
 		menu->addChild(createMenuLabel("Shift+drag frame, Ctrl+click pick, Ctrl+A/C/V/D, Del"));
@@ -2434,4 +2362,8 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 	}
 };
 
-Model* modelChopGrid = createModel<ChopGrid, ChopGridWidget>("GenraChopGrid");
+#if GENRA_LOOK == 1
+Model* modelChopGrid = createModel<GxGrid, GxGridWidget>("GenraChopGrid");
+#else
+Model* modelTechnoGrid = createModel<GxGrid, GxGridWidget>("TechnoGrid");
+#endif

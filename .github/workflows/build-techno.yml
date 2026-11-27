@@ -44,6 +44,16 @@ jobs:
             make zip tar zstd sed
             mingw-w64-x86_64-gcc
 
+      - name: Engine test (before the build)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          cd techno
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES test/tg_test.cpp src/tg/Engine.cpp -o tgt.exe
+          ./tgt.exe
+          cd ../chop
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt.exe
+          ./fxt.exe
+
       - name: Build plugin GENRA TECHNO
         if: steps.check.outputs.ok == 'true'
         run: |
@@ -57,6 +67,11 @@ jobs:
         run: |
           ls -la techno/dist/GenraTechno techno/dist/GenraTechno/res
           test -f techno/dist/GenraTechno/plugin.dll
+          for f in GenraTechno TechnoGrid TechnoFx TechnoMod TechnoKugel Schlag JiantDrumX GenraMono Funke Schmelz MapX knob/medium knob/small knob/large; do
+            test -f techno/dist/GenraTechno/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }
+          done
+          test -f techno/dist/GenraTechno/res/drumcore.dll || { echo "missing res/drumcore.dll"; exit 1; }
+          if [ -f techno/dist/GenraTechno/res/TechnoAblauf.svg ]; then echo "TechnoAblauf.svg should be gone (page SONG)"; exit 1; fi
           if objdump -p techno/dist/GenraTechno/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 
       - uses: actions/upload-artifact@v4

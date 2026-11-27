@@ -1,6 +1,6 @@
 // GENRA CHOP FX: every effect runs (on, off, ringing out, sleeping), stays finite and in range, and what it costs.
-// g++ -std=c++11 -O2 -Isrc test/fx_test.cpp src/fx/FxEngine.cpp -o fxt && ./fxt
-#include "fx/FxEngine.hpp"
+// g++ -std=c++11 -O2 -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt && ./fxt
+#include "fxx/FxEngine.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cmath>

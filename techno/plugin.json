@@ -27,10 +27,21 @@
     {
       "slug": "TechnoGrid",
       "name": "GENRA TECHNO GRID",
-      "description": "The editor of GENRA TECHNO: drum raster and piano roll, velocity, chance and ratchets per step, an own loop length per track (polymeter), REC from MIDI",
+      "description": "GRID: the grid editor of GENRA TECHNO (shared with GENRA CHOP GRID): drum raster, piano roll, VEL / CHANCE / RATCHET lanes, SOLO, NEW TRACK, SAVE TO PAD",
       "tags": [
         "Sequencer",
         "Utility"
+      ]
+    },
+    {
+      "slug": "TechnoFx",
+      "name": "GENRA TECHNO FX",
+      "description": "FX: two effect buses to play live (39 effects), HALL and ECHO, DJ pads, SCHLAG sends; tempo from GENRA TECHNO",
+      "tags": [
+        "Effect",
+        "Delay",
+        "Reverb",
+        "Filter"
       ]
     },
     {

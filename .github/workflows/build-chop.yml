@@ -50,7 +50,7 @@ jobs:
           cd chop
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/hh_test.cpp src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp -o hht.exe
           ./hht.exe
-          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/fx_test.cpp src/fx/FxEngine.cpp -o fxt.exe
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt.exe
           ./fxt.exe
           g++ -O2 -std=c++11 -I. test/kratz_test.cpp -o kratz_test.exe
           ./kratz_test.exe check

@@ -3,6 +3,10 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.9.1 (Umbau 2026, Schritt 4, noch nicht veröffentlicht)
+- GRID und FX sind jetzt ein gemeinsamer Code mit GENRA TECHNO (`shared/src/gridx`, `shared/src/fxx`); am Panel ändert
+  sich nichts. Der MIDI-Export des GRID heisst jetzt „Chop Grid …“.
+
 ### GENRA CHOP 2.9.0 (Umbau 2026, Zweig `umbau`, noch nicht veröffentlicht)
 - **GENRA CHOP ist jetzt ein ganzes Paket** im Überordner `Genra-for-Vcv` (`chop/`), mit dem gemeinsamen Code der
   GENRA-Familie (`shared/`). Alte Patches laden für diesen Umbau nicht mehr vollständig (Regel ausgesetzt).

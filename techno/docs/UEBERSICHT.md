@@ -6,8 +6,9 @@ Plugin `GenraTechno` (Marke Genra), fünf Module. Stand 2.0.0 (16. Nov. 2026).
 |---|---|
 | `src/tg/Engine.hpp/.cpp` | Engine ohne Rack: Stile, Generator mit Bewertung, Songplan, Builds, GROW, `resolveStep`, MIDI |
 | `src/TechnoModule.hpp`, `src/GenraTechno.cpp` | Hauptmodul: Player, LIVE-Song, PERFORM, Panel, Registry/Links |
-| `src/TechnoGrid.cpp` | GRID (Editor, REC über MIDI) |
-| `src/TechnoAblauf.cpp` | ABLAUF (Pads, Song-Zeilen, MAKE SONG, TAKE LIVE übernimmt den LIVE-Song, übergibt `SongScript` ans Hauptmodul) |
+| `src/GridHost.cpp` | GRID (Umbau 2026: gemeinsamer Code `shared/src/gridx`, Grundlage CHOP GRID): Spuren von TECHNO, Übergabe ans Hauptmodul |
+| `src/FxHost.cpp` | FX (Umbau 2026: gemeinsamer Code `shared/src/fxx`, Grundlage CHOP FX): Quellen, Takt vom Hauptmodul |
+| `src/TechnoAblauf.cpp` | Seite SONG im Hauptmodul (früher ABLAUF): Pads, Song-Zeilen, MAKE SONG, SAVE TO PAD aus GRID |
 | `src/TechnoMod.cpp` | MOD (4 CV-Spuren, Matrix pro Teil, Song-View) |
 | `src/TechnoKugel.cpp` | KUGEL (XY-Pad mit Ball und Physik, REC/LOOP im Takt; Follow GENRA direkt über den Link-Hub) |
 | `src/TechnoUI.hpp` | Look: Farben, Taster, Dropdowns (Mausrad) |

@@ -74,3 +74,11 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   Feld sind Parameter von GENRA TECHNO ab `S_ROW_PARAM` (61), dazu LIVE und die Seite. Buchsen NEXT, PAD CV, ROW CV, END,
   ROW, PART, BUILD, DROP, PHRASE. ABLAUF als Modul entfernt. MAP-X: Launchpad-Tasten für ABLAUF gehen auf die Seite SONG.
   Version 2.1.0.
+- 4d: **GRID und FX gemeinsam** (Plan Punkt 4 und 5): `shared/src/gridx/` (Grid.cpp aus CHOP GRID, `GridX.hpp`:
+  eigenes Muster `gx::Pattern`, Spurarten DRUM/MONO/POLY/SLOT, `Pack` je Paket, `Host` zum Hauptmodul) und
+  `shared/src/fxx/` (Fx.cpp aus CHOP FX, FxEngine, `FxHost.hpp`). Je Paket `src/GridHost.cpp` und `src/FxHost.cpp`
+  (CHOP: Umwandlung `hh::Pattern`; TECHNO: `tg::Pattern`, Sperre = bearbeitet, SAVE TO PAD auf die Seite SONG,
+  FOLLOW CHORDS = gesperrte Spuren gehen beim Tonleiterwechsel mit). `ChopUI.hpp`/`MidiLearn.hpp` nach `shared/src/ui`
+  (Farben je Look, `LK()` für die festen Farben, `UiKnob`). TECHNO GRID (alt) entfernt; GENRA TECHNO FX neu (`TechnoFx`).
+  Panels: `chop/tools/grid_panel.py` und `fx_panel.py` mit `--techno` (Farbtabelle `tools/panels/retro2techno.py` aus
+  den freigegebenen Skizzen). Layout-Kopf gemeinsam (`gridx/GridLayout.hpp`, `fxx/FxLayout.hpp`). CHOP 2.9.1, TECHNO 2.1.0.

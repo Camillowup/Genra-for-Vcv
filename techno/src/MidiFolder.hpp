@@ -13,4 +13,6 @@ std::string folder();
 std::string save(const std::string& name, const std::vector<uint8_t>& data, std::string* err = nullptr);
 /** "MIDI export folder…" (pick another folder once) and "Open MIDI export folder". */
 void appendMenu(ui::Menu* menu);
+/** Pick another export folder (dialog). */
+void pick();
 }  // namespace midifolder

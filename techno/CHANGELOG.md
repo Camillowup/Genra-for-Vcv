@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0 (27 Nov 2026, test build, no release) – Umbau 2026, step 4
+
+- GENRA TECHNO has a page **SONG** (tabs MAIN | SONG): ABLAUF is part of the main module now (pads, song rows, the
+  jacks NEXT, PAD CV, ROW CV, END, ROW, PART, BUILD, DROP, PHRASE). The module ABLAUF is gone.
+- **GRID** is the grid of GENRA CHOP GRID now (one code for both packages), in GENRA TECHNO's look, on the tracks DRUMS,
+  BASS, STAB, LEAD, ATMO: selection, copy / paste, nudge, VEL / CHANCE / RATCHET lanes, ALL / SCALE / USED rows,
+  ONE / GHOST / ALL 5, SNAP (scale, chord), MIDI export and import, SOLO, NEW TRACK, the lock, ACCENT, SLIDE, RATCHET
+  and **SAVE TO PAD** (onto the page SONG). FOLLOW CHORDS: locked tracks go with a new scale too. An edited track is
+  locked (NEW leaves it, GEN makes it new). Old patches: the GRID's own settings start fresh.
+- New module **GENRA TECHNO FX**: GENRA CHOP FX in GENRA TECHNO's look (39 effects on two buses, HALL, ECHO, DJ pads,
+  SCHLAG sends without cables), sources IN, KICK, SNR, CH, OH, BASS, LEAD, ATMO; clock and reset from GENRA TECHNO.
+- KUGEL: BALL X / BALL Y as parameters (MIDI-MAP, MAP-X). SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ and MAP-X are part
+  of the package (GENRA TECHNO's look). MAP-X: the Launchpad's ABLAUF keys go to the page SONG.
+
 ## 2.0.10 (25 Nov 2026, test build, no release)
 
 - GENRA TECHNO: a hidden button for controllers, **PATTERN / LIVE SONG** (parameter after the fields): each press

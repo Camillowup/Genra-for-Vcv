@@ -269,3 +269,6 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 }
 
 } // namespace hhx
+
+// the MIDI folder of the shared MIDI learn (shared/src/ui/MidiLearn.hpp, Umbau 2026)
+std::string mlMidiFolder() { return hhx::midiFolder(); }

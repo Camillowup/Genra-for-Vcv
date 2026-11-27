@@ -4,7 +4,8 @@
 
 extern Plugin* pluginInstance;
 extern Model* modelGenraTechno;
-extern Model* modelTechnoGrid;
+extern Model* modelTechnoGrid; // GRID and FX: shared with GENRA CHOP (shared/src/gridx, fxx), Umbau 2026
+extern Model* modelTechnoFx;
 extern Model* modelTechnoMod;
 extern Model* modelTechnoKugel;
 

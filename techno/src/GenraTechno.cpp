@@ -56,6 +56,8 @@ namespace techno_registry {
 static std::mutex mx;
 static std::vector<GenraTechno*> mains;
 static std::vector<TechnoLink*> links;
+static std::atomic<uint32_t> ep{0};
+uint32_t epoch() { return ep.load(); }
 void add(GenraTechno* g) {
 	std::lock_guard<std::mutex> lk(mx);
 	mains.push_back(g);
@@ -63,6 +65,7 @@ void add(GenraTechno* g) {
 void remove(GenraTechno* g) {
 	std::lock_guard<std::mutex> lk(mx);
 	mains.erase(std::remove(mains.begin(), mains.end(), g), mains.end());
+	ep++;
 	for (TechnoLink* l : links)
 		if (l->main.load() == g)
 			l->main.store(nullptr);
@@ -1038,6 +1041,7 @@ json_t* GenraTechno::dataToJson() {
 	json_t* root = json_object();
 	json_object_set_new(root, "version", json_integer(1));
 	json_object_set_new(root, "pattern", json_string(string::toBase64((const uint8_t*) &pat, sizeof(Pattern)).c_str()));
+	json_object_set_new(root, "gridFollow", json_boolean(gridFollow));
 	json_object_set_new(root, "style", json_integer(style));
 	json_object_set_new(root, "key", json_integer(key));
 	json_object_set_new(root, "scale", json_integer(scaleSel));
@@ -1094,6 +1098,7 @@ void GenraTechno::dataFromJson(json_t* root) {
 			lock[t] = json_is_true(json_object_get(o, "lock"));
 			mute[t] = json_is_true(json_object_get(o, "mute"));
 		}
+	gridFollow = !json_is_false(json_object_get(root, "gridFollow"));
 	if (json_t* j = json_object_get(root, "pattern")) {
 		std::vector<uint8_t> b = string::fromBase64(json_string_value(j));
 		if (b.size() >= sizeof(Pattern) / 2) { // an older (smaller) or newer pattern: what fits, the rest as new
@@ -1238,7 +1243,10 @@ struct GenraTechnoWidget : ModuleWidget {
 		pushUndo();
 		gm->scaleSel = sel;
 		Pattern p = gm->pat;
-		changeScale(p, gm->effectiveScale(), gm->lock);
+		bool keep[NUM_TRACKS];
+		for (int t = 0; t < NUM_TRACKS; t++)
+			keep[t] = gm->lock[t] && !gm->gridFollow;
+		changeScale(p, gm->effectiveScale(), keep);
 		gm->post(p, true);
 		gm->userEdit(p);
 	}

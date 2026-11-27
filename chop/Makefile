@@ -5,7 +5,6 @@ RACK_DIR ?= ../..
 
 SOURCES += $(wildcard src/*.cpp)
 SOURCES += $(wildcard src/hh/*.cpp)
-SOURCES += $(wildcard src/fx/*.cpp)
 # KRATZ and SCHLEIFE (from GENRA Test, Umbau 2026)
 SOURCES += $(wildcard src/kratz/*.cpp)
 SOURCES += $(wildcard src/schleife/*.cpp)

@@ -91,15 +91,16 @@ std::string save(const std::string& name, const std::vector<uint8_t>& data, std:
 	return "";
 }
 
+void pick() {
+	std::string cur = folder();
+	char* p = osdialog_file(OSDIALOG_OPEN_DIR, cur.c_str(), NULL, NULL);
+	if (p) {
+		setChosen(p);
+		std::free(p);
+	}
+}
 void appendMenu(ui::Menu* menu) {
-	menu->addChild(createMenuItem("MIDI export folder…", "", []() {
-		std::string cur = folder();
-		char* p = osdialog_file(OSDIALOG_OPEN_DIR, cur.c_str(), NULL, NULL);
-		if (p) {
-			setChosen(p);
-			std::free(p);
-		}
-	}));
+	menu->addChild(createMenuItem("MIDI export folder…", "", []() { pick(); }));
 	menu->addChild(createMenuItem("Open MIDI export folder", "", []() {
 		std::string dir = folder();
 		system::createDirectories(dir);
@@ -109,3 +110,6 @@ void appendMenu(ui::Menu* menu) {
 }
 
 }  // namespace midifolder
+
+// the MIDI folder of the shared MIDI learn (shared/src/ui/MidiLearn.hpp, Umbau 2026)
+std::string mlMidiFolder() { return midifolder::folder(); }

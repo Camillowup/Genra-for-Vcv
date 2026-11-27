@@ -40,6 +40,8 @@ void add(GenraTechno* g);
 /** Engine lock held (onRemove): every link to g is cleared. */
 void remove(GenraTechno* g);
 std::vector<GenraTechno*> all();
+/** Bumped whenever a GENRA TECHNO goes (the shared FX checks its audio-thread copy then). */
+uint32_t epoch();
 } // namespace techno_registry
 
 /** ABLAUF's song as the main module plays it (immutable once handed over). */
@@ -118,6 +120,7 @@ struct GenraTechno : Module {
 	int typeSel[tg::NUM_TRACKS] = {-1, -1, -1, -1, -1}; // -1: the style's
 	bool lock[tg::NUM_TRACKS] = {}, mute[tg::NUM_TRACKS] = {};
 	std::atomic<int> solo{-1}; // GRID's SOLO: only this track
+	bool gridFollow = true;    // GRID's FOLLOW CHORDS (Umbau 2026): locked tracks go with a new scale too
 	uint32_t songSeed = 1;
 
 	// ---------------------------------------------------------------- UI → audio

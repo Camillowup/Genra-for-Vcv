@@ -1366,3 +1366,31 @@ void songPageMenu(widget::Widget* page, ui::Menu* menu) {
 	if (SongPage* p = dynamic_cast<SongPage*>(page))
 		p->appendMenu(menu);
 }
+
+/** GRID's SAVE TO PAD (Umbau 2026): GENRA TECHNO's pattern as it plays onto the next free pad (from the bank shown). */
+std::string songSaveToPad(GenraTechno* g) {
+	TechnoAblauf* m = g ? g->song : nullptr;
+	if (!m)
+		return "No GENRA TECHNO";
+	int at = -1;
+	for (int k = 0; k < 64 && at < 0; k++) {
+		int i = (m->bank * 16 + k) % 64;
+		if (!m->pads[i].used)
+			at = i;
+	}
+	if (at < 0)
+		return "All 64 pads are full (SONG page: CLEAR a pad)";
+	int n = 0;
+	for (int i = 0; i < 64; i++)
+		if (m->pads[i].used && m->pads[i].part < 0)
+			n++;
+	Pad& p = m->pads[at];
+	p.used = true;
+	p.pat = g->pat;
+	p.part = -1;
+	p.name = string::f("TECHNO %d", n);
+	m->lastPad = at;
+	m->bank = at / 16;
+	m->dirty = true;
+	return string::f("Saved to pad %c%d (SONG page)", 'A' + at / 16, at % 16 + 1);
+}

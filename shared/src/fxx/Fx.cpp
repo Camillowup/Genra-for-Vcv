@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA CHOP FX: two effect buses to play live, after the idea of the SP-404, in GENRA CHOP's look (46 HP: with HALL and ECHO, Umbau 2026).
+// FX (GENRA CHOP FX, and since the Umbau 2026 also GENRA TECHNO's, one code: what each package gives, FxHost.hpp): two
+// effect buses to play live, after the idea of the SP-404, in the package's look (46 HP: with HALL and ECHO, Umbau 2026).
 //
 // Eight sources come in on their own (IN L/R, KICK, SNR, CH, OH, BASS, MEL L/R, PADS L/R); a selector over each says
 // where it goes: DRY, bus 1, bus 2 or both. Every source comes out again on its own jack (for WING-LINK: one fader each),
@@ -12,16 +13,15 @@
 // effect on the bus last touched. Eight DJ pads act on all the outputs while held (any effect, right-click). DJ FILTER
 // (low-pass left, high-pass right) on all the outputs. PRESET: whole setups. Tempo: 16ths at CLK, else the menu's.
 //
-// Without cables (2.6.0, right-click): the sound at IN can come from a GENRA CHOP (CHOP L/R, or CHOP + BREAK), the
+// Without cables (2.6.0, right-click): the sound at IN can come from the main module (GENRA CHOP / GENRA TECHNO) (CHOP L/R, or CHOP + BREAK), the
 // clock and reset too. A real cable always wins; a lit segment over the jack shows what comes without one.
-#include "plugin.hpp"
-#include "GenraChopModule.hpp"
-#include "ChopUI.hpp"
-#include "ChopFxLayout.hpp"
-#include "MidiLearn.hpp"
-#include "fx/FxEngine.hpp"
-#include "../../shared/src/Follow.hpp"
-#include "../../shared/src/schlag/SchlagLink.hpp"
+#include "FxHost.hpp"
+#include "../ui/ChopUI.hpp"
+#include "FxLayout.hpp"
+#include "../ui/MidiLearn.hpp"
+#include "FxEngine.hpp"
+#include "../Follow.hpp"
+#include "../schlag/SchlagLink.hpp"
 #include <atomic>
 
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
@@ -65,7 +65,7 @@ using namespace fx;
 static const int QUICKS = 8, DJS = 8, SOURCES = 8, GROUPS = 10;
 static const int QUICK_DEFAULT[QUICKS] = {FILTDRIVE, RESONATOR, DELAY, ISOLATOR, LOOPER, STOPPER, VINYL, REVERB};
 enum Src { S_IN, S_KICK, S_SNR, S_CH, S_OH, S_BASS, S_MEL, S_PADS };
-static const char* const SRC_NAMES[SOURCES] = {"IN", "KICK", "SNR", "CH", "OH", "BASS", "MEL", "PADS"};
+#define SRC_NAMES fxh::SRC_NAMES
 static const bool SRC_STEREO[SOURCES] = {true, false, false, false, false, false, true, true};
 enum Sel { SEL_DRY, SEL_1, SEL_2, SEL_12, NUM_SELS };
 static const char* const SEL_NAMES[NUM_SELS] = {"DRY", "1", "2", "1+2"};
@@ -143,23 +143,23 @@ struct ChopFx : Module {
 		return J[s];
 	}
 
-	// where the sound (at IN) and the clock come from (saved): the cables, or a GENRA CHOP without cables
-	enum Source { SRC_CABLES = 0, SRC_CHOP, SRC_CHOP_BRK, NUM_SOURCE_KINDS };
+	// where the sound (at IN) and the clock come from (saved): the cables, or the main module (GENRA CHOP / GENRA TECHNO) without cables
+	enum Source { SRC_CABLES = 0 }; // 1 …: the main module's sound (fxh::audioKinds)
 	enum ClockSource { CLKSRC_CABLES = 0, CLKSRC_CHOP, NUM_CLOCK_KINDS };
-	std::atomic<int> audioSource{SRC_CABLES}, clockSource{CLKSRC_CHOP}; // (Umbau 2026: the tempo from GENRA CHOP unless a cable comes)
-	int64_t linkedId = -1; // the GENRA CHOP (-1: automatic)
-	std::atomic<GenraChop*> host{nullptr}; // found by the panel; checked against the registry when one goes
+	std::atomic<int> audioSource{SRC_CABLES}, clockSource{CLKSRC_CHOP}; // (Umbau 2026: the tempo from the main module unless a cable comes)
+	int64_t linkedId = -1; // the main module (-1: automatic)
+	std::atomic<Module*> host{nullptr}; // found by the panel; checked against the registry when one goes
 	std::atomic<bool> hostChanged{true};
-	GenraChop* h = nullptr; // the audio thread's checked copy
+	Module* h = nullptr; // the audio thread's checked copy
 	uint32_t hostEpoch = 0;
 	// for the panel: what comes without a cable right now (IN, CLK, RST)
 	std::atomic<bool> wlIn{false}, wlClk{false}, wlRst{false};
 	void checkHost() {
-		uint32_t ep = ChopRegistry::get().epoch.load();
+		uint32_t ep = fxh::epoch();
 		if (hostChanged.exchange(false) || ep != hostEpoch) {
 			hostEpoch = ep;
-			GenraChop* c = host.load();
-			h = (c && ChopRegistry::get().alive(c)) ? c : nullptr;
+			Module* c = host.load();
+			h = (c && fxh::alive(c)) ? c : nullptr;
 		}
 	}
 
@@ -249,7 +249,7 @@ struct ChopFx : Module {
 			}
 			sel[s] = s == S_IN ? SEL_1 : SEL_DRY;
 		}
-		configInput(CLK_INPUT, "Clock (16ths, e.g. GENRA CHOP's CLK out)");
+		configInput(CLK_INPUT, std::string("Clock (16ths, e.g. ") + palette::MAIN_NAME + "'s CLK out)");
 		configInput(RST_INPUT, "Reset (the bar starts)");
 		configOutput(RET_OUTPUT + 0, "Return bus 1 left (what the effect makes)");
 		configOutput(RET_OUTPUT + 1, "Return bus 1 right");
@@ -307,16 +307,11 @@ struct ChopFx : Module {
 
 	void readSource(int s, float& L, float& R) {
 		int j = srcJack(s);
-		// IN without a cable: from GENRA CHOP (a cable always wins)
+		// IN without a cable: from the main module (a cable always wins)
 		if (s == S_IN && h && !inputs[INL_INPUT].isConnected() && !inputs[INR_INPUT].isConnected()) {
 			int as = audioSource.load();
-			if (as == SRC_CHOP || as == SRC_CHOP_BRK) {
-				L = h->outputs[GenraChop::CHOP_L_OUTPUT].getVoltage();
-				R = h->outputs[GenraChop::CHOP_R_OUTPUT].getVoltage();
-				if (as == SRC_CHOP_BRK) {
-					L += h->outputs[GenraChop::BRK_L_OUTPUT].getVoltage();
-					R += h->outputs[GenraChop::BRK_R_OUTPUT].getVoltage();
-				}
+			if (as > SRC_CABLES) {
+				fxh::audio(h, as, L, R);
 				L /= 5.f;
 				R /= 5.f;
 				wlNow[0] = true;
@@ -327,7 +322,7 @@ struct ChopFx : Module {
 		R = SRC_STEREO[s] && inputs[j + 1].isConnected() ? inputs[j + 1].getVoltage() / 5.f : L;
 	}
 	bool wlNow[3] = {false, false, false};
-	/** The clock and reset: the jack, or (no cable, chosen) GENRA CHOP's. */
+	/** The clock and reset: the jack, or (no cable, chosen) the main module's. */
 	float clockV(bool& connected) {
 		if (inputs[CLK_INPUT].isConnected()) {
 			connected = true;
@@ -336,7 +331,7 @@ struct ChopFx : Module {
 		if (h && clockSource.load() == CLKSRC_CHOP) {
 			connected = true;
 			wlNow[1] = true;
-			return h->outputs[GenraChop::CLK_OUTPUT].getVoltage();
+			return fxh::clockOut(h);
 		}
 		connected = false;
 		return 0.f;
@@ -346,7 +341,7 @@ struct ChopFx : Module {
 			return inputs[RST_INPUT].getVoltage();
 		if (h && clockSource.load() == CLKSRC_CHOP) {
 			wlNow[2] = true;
-			return h->outputs[GenraChop::RST_OUTPUT].getVoltage();
+			return fxh::resetOut(h);
 		}
 		return 0.f;
 	}
@@ -626,7 +621,7 @@ struct ChopFx : Module {
 		preset = clamp(gi("preset", 1), 0, NUM_PRESETS - 1);
 		if (json_t* j = json_object_get(r, "freeBpm"))
 			freeBpm = clamp((float) json_number_value(j), 40.f, 240.f);
-		audioSource = clamp(gi("audioSource", SRC_CABLES), 0, NUM_SOURCE_KINDS - 1);
+		audioSource = clamp(gi("audioSource", SRC_CABLES), 0, fxh::audioKinds() - 1);
 		if (json_t* ts = json_object_get(r, "takeSchlag"))
 			takeSchlag = json_boolean_value(ts);
 		clockSource = clamp(gi("clockSource", CLKSRC_CHOP), 0, NUM_CLOCK_KINDS - 1);
@@ -805,7 +800,7 @@ static void effectMenu(ui::Menu* menu, std::function<int()> cur, std::function<v
 	}
 }
 
-/** The lit segments over IN L/R, CLK and RST: what comes from GENRA CHOP without a cable. */
+/** The lit segments over IN L/R, CLK and RST: what comes from the main module without a cable. */
 struct WirelessLights : widget::TransparentWidget {
 	ChopFx* m = nullptr;
 	void draw(const DrawArgs& args) override {
@@ -969,16 +964,16 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 
 	ChopFxWidget(ChopFx* m) {
 		setModule(m);
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/ChopFx.svg")));
+		setPanel(createPanel(asset::plugin(pluginInstance, fxh::PANEL)));
 		learn.kind = "fx";
 		learn.module = m;
 		learn.ins = m ? m->ctrl : nullptr;
 		if (m)
 			learn.restorePorts();
 		using M = ChopFx;
-		knob<HHKnobSmall>(cfx::IN, m, M::IN_PARAM, "IN");
-		knob<HHKnobSmall>(cfx::FILT, m, M::FILT_PARAM, "DJ FILTER");
-		knob<HHKnobSmall>(cfx::OUT, m, M::OUT_PARAM, "OUT");
+		knob<UiKnobSmall>(cfx::IN, m, M::IN_PARAM, "IN");
+		knob<UiKnobSmall>(cfx::FILT, m, M::FILT_PARAM, "DJ FILTER");
+		knob<UiKnobSmall>(cfx::OUT, m, M::OUT_PARAM, "OUT");
 		// ---- HALL and ECHO (Umbau 2026)
 		{
 			static const char* const TYPES[4] = {"HALL", "ROOM", "PLATE", "SPACE"};
@@ -1017,8 +1012,8 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 			const char* HN[4] = {"HALL PRE", "HALL DAMP", "HALL WIDTH", "HALL SHIMMER"};
 			const char* EN[4] = {"ECHO TONE", "ECHO TAPE", "ECHO DUCK", "ECHO WIDTH"};
 			for (int i = 0; i < 4; i++) {
-				knob<HHKnobSmall>(HK[i], m, HP[i], HN[i]);
-				knob<HHKnobSmall>(EK[i], m, EP[i], EN[i]);
+				knob<UiKnobSmall>(HK[i], m, HP[i], HN[i]);
+				knob<UiKnobSmall>(EK[i], m, EP[i], EN[i]);
 			}
 		}
 		FxLcd* lcd = at<FxLcd>(cfx::LCD);
@@ -1085,7 +1080,7 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 				o->m = m;
 				o->b = b;
 				o->k = k;
-				knob<HHKnob>(CK[b][k], m, M::C_PARAM + b * 3 + k, string::f("BUS %d CTRL %d", b + 1, k + 1));
+				knob<UiKnob>(CK[b][k], m, M::C_PARAM + b * 3 + k, string::f("BUS %d CTRL %d", b + 1, k + 1));
 				addInput(createInputCentered<PJ301MPort>(Vec(CVJ[b][k][0], CVJ[b][k][1]), m, M::CV_INPUT + b * 3 + k));
 			}
 			HHButton* on = button(ONB[b], "FX ON", nvgRGB(0x55, 0x53, 0x4f), [=]() { press(m, b); }, string::f("on%d", b),
@@ -1224,23 +1219,12 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		out(cfx::OUTR_OUT, M::MIXR_OUTPUT);
 	}
 
-	/** The GENRA CHOP the FX takes from without cables: the one chosen, else the only (or first) one. */
+	/** The main module the FX takes from without cables: the one chosen, else the only (or first) one. */
 	void findHost(ChopFx* m) {
-		GenraChop* found = nullptr;
+		Module* found = nullptr;
 		bool want = m->audioSource.load() != ChopFx::SRC_CABLES || m->clockSource.load() != ChopFx::CLKSRC_CABLES;
-		if (want) {
-			if (m->linkedId >= 0) {
-				Module* x = APP->engine->getModule(m->linkedId);
-				if (x && x->model == modelGenraChop)
-					found = static_cast<GenraChop*>(x);
-			}
-			if (!found && m->linkedId < 0) {
-				ChopRegistry& reg = ChopRegistry::get();
-				std::lock_guard<std::mutex> lk(reg.m);
-				if (!reg.all.empty())
-					found = reg.all[0];
-			}
-		}
+		if (want)
+			found = fxh::find(m->linkedId);
 		if (found != m->host.load()) {
 			m->host = found;
 			m->hostChanged = true;
@@ -1320,27 +1304,18 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		                                          : std::string("No clock at CLK (16ths)")));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Without cables (a cable always wins)"));
-		static const char* const AS[ChopFx::NUM_SOURCE_KINDS] = {"Off (cables only)", "CHOP L/R", "CHOP + BREAK (GENRA CHOP BREAK)"};
-		menu->addChild(createSubmenuItem("Sound at IN from GENRA CHOP", AS[m->audioSource.load()], [=](Menu* sub) {
-			for (int i = 0; i < ChopFx::NUM_SOURCE_KINDS; i++)
-				sub->addChild(createCheckMenuItem(AS[i], "", [=]() { return m->audioSource.load() == i; }, [=]() { m->audioSource = i; }));
-		}));
-		menu->addChild(createBoolMenuItem("Clock and reset from GENRA CHOP", "",
+		if (fxh::audioKinds() > 1)
+			menu->addChild(createSubmenuItem(std::string("Sound at IN from ") + palette::MAIN_NAME, fxh::audioKindName(m->audioSource.load()), [=](Menu* sub) {
+				for (int i = 0; i < fxh::audioKinds(); i++)
+					sub->addChild(createCheckMenuItem(fxh::audioKindName(i), "", [=]() { return m->audioSource.load() == i; }, [=]() { m->audioSource = i; }));
+			}));
+		menu->addChild(createBoolMenuItem(std::string("Clock and reset from ") + palette::MAIN_NAME, "",
 		                                  [=]() { return m->clockSource.load() == ChopFx::CLKSRC_CHOP; },
 		                                  [=](bool on) { m->clockSource = on ? ChopFx::CLKSRC_CHOP : ChopFx::CLKSRC_CABLES; }));
-		menu->addChild(createSubmenuItem("GENRA CHOP", m->linkedId < 0 ? "Automatic" : "", [=](Menu* sub) {
+		menu->addChild(createSubmenuItem(palette::MAIN_NAME, m->linkedId < 0 ? "Automatic" : "", [=](Menu* sub) {
 			sub->addChild(createCheckMenuItem("Automatic (the only / first one)", "", [=]() { return m->linkedId < 0; },
 			                                  [=]() { m->linkedId = -1; }));
-			int n = 0;
-			for (int64_t id : APP->engine->getModuleIds()) {
-				Module* x = APP->engine->getModule(id);
-				if (!x || x->model != modelGenraChop)
-					continue;
-				n++;
-				GenraChop* c = static_cast<GenraChop*>(x);
-				sub->addChild(createCheckMenuItem(string::f("GENRA CHOP #%d (%s)", n, c->style().name), "",
-				                                  [=]() { return m->linkedId == id; }, [=]() { m->linkedId = id; }));
-			}
+			fxh::appendHostItems(sub, &m->linkedId);
 		}));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuItem("Quick keys back to the factory", "", [=]() {
@@ -1359,4 +1334,8 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 	}
 };
 
+#if GENRA_LOOK == 1
 Model* modelChopFx = createModel<ChopFx, ChopFxWidget>("GenraChopFx");
+#else
+Model* modelTechnoFx = createModel<ChopFx, ChopFxWidget>("TechnoFx");
+#endif
