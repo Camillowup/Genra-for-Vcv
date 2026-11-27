@@ -10,7 +10,7 @@
 // 2.29: also across the two plugins of the family (GENRA and GENRA Instruments): references, the hosts and GENRA's
 // outputs and tempo go through the link hub (link/Hub.hpp), never into another plugin's classes directly.
 #pragma once
-#include "plugin.hpp"
+#include "core/Family.hpp"
 #include "link/Hub.hpp"
 #include <atomic>
 #include <vector>
@@ -60,7 +60,10 @@ float genraBpm(const Ref& r, float sampleRate);
  * reference does not point at a GENRA. */
 const float* genraFrame(const Ref& r, int outputId, int64_t frame);
 /** GENRA's constructor: it can be followed (also from the other plugin). */
-void addGenra(Module* g, const float* followPub, int outputs, const float* stepPeriod);
+void addGenra(Module* g, const float* followPub, int outputs, const float* stepPeriod,
+              genralink::SongPub* song = nullptr);
+/** The song position of what r points at (a main module), or nullptr. */
+inline const genralink::SongPub* songOf(const Ref& r) { return r.genra.song; }
 
 // ---------------------------------------------------------------- the virtual cable
 struct Drive {

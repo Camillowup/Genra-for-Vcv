@@ -1,26 +1,7 @@
 #pragma once
-#include <rack.hpp>
+#include "core/Family.hpp"
 
-using namespace rack;
-
-// the plugin's own knobs: dark, the same in every module (res/knob/*.svg; sizes as Rack's round knobs)
-struct GenraKnob : RoundKnob {
-	void load(const char* n);
-};
-struct GLargeKnob : GenraKnob {
-	GLargeKnob() { load("large"); }
-};
-struct GKnob : GenraKnob {
-	GKnob() { load("medium"); }
-};
-struct GSmallKnob : GenraKnob {
-	GSmallKnob() { load("small"); }
-};
-struct GTrimpot : GenraKnob {
-	GTrimpot() { load("trim"); }
-};
-
-extern Plugin* pluginInstance;
+// the knobs, pluginInstance and the shared modules: core/Family.hpp (Umbau 2026); here only what is GENRA's own
 extern Model* modelGenra;
 extern Model* modelGenraGrid;
 extern Model* modelDrumX;

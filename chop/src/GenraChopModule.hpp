@@ -780,6 +780,7 @@ struct GenraChop : Module {
 			gi.followPub = &followPub[0][0][0];
 			gi.outputs = FOLLOW_OUTS;
 			gi.stepPeriod = &stepPeriod;
+			gi.song = &songPub;
 			genralink::hub().addGenra(this, gi);
 		}
 	}
@@ -873,6 +874,7 @@ struct GenraChop : Module {
 	std::atomic<bool> gridIn{false};     // `shared` holds an edit from the grid for the module
 	bool shareDirty = true;
 	std::atomic<float> posPub{-1.f};     // play position in steps (-1: stopped)
+	genralink::SongPub songPub;          // the song position for SCHLAG (link hub, Umbau 2026); pos every sample
 	/** UI thread (CHOP GRID): hand an edited pattern to the module. */
 	void putFromGrid(const Pattern& p) {
 		std::lock_guard<std::mutex> lk(shareM);
@@ -984,6 +986,7 @@ struct GenraChop : Module {
 				}
 				hitVel[p.idx] = vel;
 				hitStep[p.idx] = s;
+				songPub.drumStep[p.idx].store(s, std::memory_order_relaxed);
 				hitCount[p.idx]++;
 				break;
 			}
@@ -1354,9 +1357,12 @@ struct GenraChop : Module {
 			queueStep(s);
 			loopTick(sr);
 		}
-		if ((tick & 31) == 0) {
+		{
 			int sp = step.load();
-			posPub = (sp >= 0 && run) ? sp + std::min(0.999f, sinceTick / std::max(1.f, stepPeriod)) : -1.f;
+			float pp = (sp >= 0 && run) ? sp + std::min(0.999f, sinceTick / std::max(1.f, stepPeriod)) : -1.f;
+			songPub.pos.store(pp, std::memory_order_relaxed);
+			if ((tick & 31) == 0)
+				posPub = pp;
 		}
 		// ---- what is due
 		for (int i = 0; i < nPend;) {

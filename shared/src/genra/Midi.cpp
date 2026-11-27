@@ -1,5 +1,6 @@
 // GENRA – MIDI export / import (Standard MIDI File, type 1)
 #include "Engine.hpp"
+#include "../core/GmDrums.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -354,24 +355,13 @@ static std::string lower(std::string s) {
 	return s;
 }
 
+// (the GM table lives in core/GmDrums.hpp, Umbau 2026)
 static int drumVoice(int note) {
-	switch (note) {
-		case 35: case 36: return KICK;
-		case 38: case 40: return SNARE;
-		case 39: return CLAP;
-		case 37: return RIM;
-		case 42: case 44: return CHAT;
-		case 46: return OHAT;
-		case 41: case 43: case 45: case 47: case 48: case 50: return TOM;
-		default: return PERC;
-	}
+	return note >= 35 && note <= 81 ? gmdrums::voiceOf(note) : PERC;
 }
 
 int gmDrumVoice(int note) {
-	if (note >= 35 && note <= 81)
-		return drumVoice(note);
-	int pc = ((note % 12) + 12) % 12; // outside GM: from C of each octave (C kick, C# snare ... G perc)
-	return pc < NUM_DRUMS ? pc : PERC;
+	return gmdrums::voiceOf(note);
 }
 
 static void copyChords(const Pattern& from, Pattern& to) {

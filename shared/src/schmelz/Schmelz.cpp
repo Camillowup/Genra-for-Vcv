@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SCHMELZ – string machine with a strings and a solo section, in the GENRA look (accent: rose).
 // Sound engine: SchmelzDsp.hpp. Panel: tools/panels/schmelz_panel.py (res/Schmelz.svg + SchmelzLayout.hpp).
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "../Follow.hpp"
 #include "../ui/GenraUI.hpp"
 #include "SchmelzDsp.hpp"

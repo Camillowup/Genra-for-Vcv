@@ -2,7 +2,7 @@
 // The GENRA look for the JIANT voices (VOICE, DRUM-X, ANIMAL): the colours, the fonts, the display's helpers and the
 // few widgets the three share. The panels themselves come from tools/panels/jiant_panel.py (res/Jiant*.svg + JiantLayout.hpp).
 #pragma once
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "JiantLayout.hpp"
 #include <blendish.h>
 #include <atomic>

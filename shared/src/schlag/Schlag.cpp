@@ -7,15 +7,17 @@
 // (General MIDI) or the MIDI input. PRINT keeps the rolled samples with the ABLAUF pad GENRA plays.
 // The sound parts: SchlagDsp.hpp. Panel: tools/panels/schlag_panel.py.
 #include "../ui/MapOverlay.hpp"
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "../Follow.hpp"
-#include "../genra/GenraModule.hpp"
+#include "../core/GmDrums.hpp"
+using namespace gmdrums; // KICK … PERC: the drum voices, in GENRA's order
 #include "../OutLimit.hpp"
 #include "../ui/GenraUI.hpp"
 #include "SchlagDsp.hpp"
 #include "SchlagLayout.hpp"
 #include "SchlagLink.hpp"
 #include <atomic>
+#include <osdialog.h>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -625,19 +627,16 @@ struct Schlag : Module, follow::Host {
 	}
 
 	// ============================================================================================ audio thread
-	Genra* followed() {
-		if (!fol.active())
+	/** The song position of the main module SCHLAG follows (through the link hub, Umbau 2026), or nullptr. */
+	const genralink::SongPub* followed() {
+		if (!fol.active() || !fol.genra.to.load())
 			return nullptr;
-		Module* m = fol.genra.to.load();
-		// a GENRA CHOP (2.39) can be followed too, but it is no Genra: only its triggers and tempo (through the hub)
-		return follow::isGenraModel(m) ? static_cast<Genra*>(m) : nullptr;
+		return follow::songOf(fol.genra);
 	}
-	/** Samples per 16th: GENRA's, the clock's, or 120 BPM. */
+	/** Samples per 16th: the main module's, the clock's, or 120 BPM. */
 	float stepLen() {
-		if (Genra* g = followed())
-			return std::max(1.f, g->stepPeriod);
-		if (fol.active() && fol.genra.genra.stepPeriod && *fol.genra.genra.stepPeriod > 1.f)
-			return *fol.genra.genra.stepPeriod; // GENRA CHOP
+		if (fol.active() && fol.genra.to.load() && fol.genra.genra.stepPeriod && *fol.genra.genra.stepPeriod > 1.f)
+			return *fol.genra.genra.stepPeriod;
 		if (clkPeriod > 0.f && sinceClk < 4.f * clkPeriod)
 			return clkPeriod;
 		return sr * 60.f / 120.f / 4.f;
@@ -688,11 +687,11 @@ struct Schlag : Module, follow::Host {
 	 * before). Without GENRA and a clock every 16 hits of a track are a pass. */
 	int stepNow(int t, bool fromGenra, int64_t& loop) {
 		loop = loopCount;
-		if (Genra* g = followed()) {
-			float p = g->posPub.load(std::memory_order_relaxed);
+		if (const genralink::SongPub* g = followed()) {
+			float p = g->pos.load(std::memory_order_relaxed);
 			if (p >= 0.f) {
 				int now = (int) p;
-				int ds = fromGenra ? g->drumStepPub[t].load(std::memory_order_relaxed) : -1;
+				int ds = fromGenra && t < genralink::SongPub::DRUMS ? g->drumStep[t].load(std::memory_order_relaxed) : -1;
 				if (ds >= 0 && ds != now) {
 					if (ds < now) // the next loop's first steps, fired early at the end of this one
 						loop = loopCount + 1;
@@ -709,8 +708,8 @@ struct Schlag : Module, follow::Host {
 
 	void processClock() {
 		sinceClk += 1.f;
-		Genra* g = followed();
-		float gp = g ? g->posPub.load(std::memory_order_relaxed) : -1.f;
+		const genralink::SongPub* g = followed();
+		float gp = g ? g->pos.load(std::memory_order_relaxed) : -1.f;
 		if (resetTrig.process(inputs[RESET_INPUT].getVoltage(), 0.1f, 1.f)) {
 			clkStep = -1;
 			if (gp < 0.f) // (with GENRA the loop count comes from its play position)
@@ -741,8 +740,8 @@ struct Schlag : Module, follow::Host {
 
 	/** PRINT: when GENRA starts an ABLAUF pad that has rolled samples kept with it, they come back. */
 	void processPrints() {
-		Genra* g = followed();
-		int slot = g && g->arrOwner.load() >= 0 ? g->arrSlotPub.load(std::memory_order_relaxed) : -1;
+		const genralink::SongPub* g = followed();
+		int slot = g ? g->slot.load(std::memory_order_relaxed) : -1;
 		if (slot == lastSlot)
 			return;
 		lastSlot = slot;
@@ -903,7 +902,7 @@ struct Schlag : Module, follow::Host {
 				}
 				if (on && !gateWas[c]) {
 					int note = clamp((int) std::round(inputs[VOCT_INPUT].getPolyVoltage(c) * 12.f) + 60, 0, 127);
-					int t = clamp(genra::gmDrumVoice(note), 0, NT - 1);
+					int t = clamp(gmdrums::voiceOf(note), 0, NT - 1);
 					float v = inputs[VEL_INPUT].isConnected() ? clamp(inputs[VEL_INPUT].getPolyVoltage(c) / 10.f, 0.01f, 1.f) : 1.f;
 					vel[t] = std::max(vel[t], v), any = true;
 				}
@@ -915,7 +914,7 @@ struct Schlag : Module, follow::Host {
 		while (midiIn.tryPop(&msg, frameNow)) {
 			if (msg.getStatus() != 0x9 || msg.getValue() == 0)
 				continue;
-			int t = clamp(genra::gmDrumVoice(msg.getNote()), 0, NT - 1);
+			int t = clamp(gmdrums::voiceOf(msg.getNote()), 0, NT - 1);
 			vel[t] = std::max(vel[t], msg.getValue() / 127.f), any = true;
 		}
 		if (!any)
@@ -1244,15 +1243,15 @@ struct Schlag : Module, follow::Host {
 	}
 	/** PRINT: the rolled samples into the ABLAUF pad GENRA plays. */
 	void print() {
-		Genra* g = followed();
-		int slot = g && g->arrOwner.load() >= 0 ? g->arrSlotPub.load() : -1;
+		const genralink::SongPub* g = followed();
+		int slot = g ? g->slot.load() : -1;
 		if (slot < 0 || slot >= NUM_SLOTS) {
 			say("NO ABLAUF PAD");
 			return;
 		}
 		std::memcpy(printMap[slot], map, sizeof map);
 		printHas[slot] = true;
-		std::string lbl = g->arrPadSlot == slot ? g->arrPadLabel : "";
+		std::string lbl = g->padSlot.load() == slot ? std::string(g->padLabel, strnlen(g->padLabel, sizeof g->padLabel)) : "";
 		size_t k = lbl.find(" · ");
 		say("PRINTED › " + (lbl.empty() ? string::f("PAD %d", slot + 1) : lbl.substr(0, k)));
 	}

@@ -2,7 +2,7 @@
 // The GENRA look, shared by SCHMELZ, MIX and K-WASUB: colours, fonts, text and the lamp row for switch parameters
 // (as src/jiant/JiantUI.hpp; these modules came from the vcv-synthis repo with their own copy).
 #pragma once
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 
 namespace genra_ui {
 

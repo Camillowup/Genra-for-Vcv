@@ -2,7 +2,7 @@
 // GENRA MONO – monophonic bass synth after the Moog Minitaur, in the look of MONK and the JIANT voices (accent: turquoise).
 // Sound engine: MonoDsp.hpp. Panel: tools/panels/mono_panel.py (res/GenraMono.svg + MonoLayout.hpp).
 #include "../ui/PresetSelect.hpp"
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "../Follow.hpp"
 #include <cctype>
 #include "MonoDsp.hpp"

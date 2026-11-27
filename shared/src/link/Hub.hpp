@@ -12,6 +12,7 @@
 // join: it keeps a hub of its own, and links across the two plugins simply do not form (nothing points across).
 #pragma once
 #include <rack.hpp>
+#include <atomic>
 
 namespace follow {
 struct Ref;
@@ -21,11 +22,28 @@ struct Host;
 namespace genralink {
 using rack::engine::Module;
 
-// GENRA as a follower sees it (also from the other plugin): its outputs per frame and its tempo
+/** Where a main module (GENRA CHOP, GENRA TECHNO) is in its song, for the modules that follow it (SCHLAG: steps, passes,
+ * PRINT into a SONG pad). Written by the main module (audio thread; padLabel by the UI thread), read by followers.
+ * Umbau 2026: replaces SCHLAG's direct look into the GENRA class. */
+struct SongPub {
+	static const int DRUMS = 8;
+	std::atomic<float> pos{-1.f};       // play position in 16ths (-1: stopped)
+	std::atomic<int> drumStep[DRUMS];   // the step each drum voice's last hit belongs to (-1: none / not known)
+	std::atomic<int> slot{-1};          // the SONG pad playing (-1: none, or the SONG page is not used)
+	std::atomic<int> padSlot{-1};       // the pad whose name is in padLabel
+	char padLabel[48] = {};
+	SongPub() {
+		for (auto& d : drumStep)
+			d.store(-1);
+	}
+};
+
+// a main module as a follower sees it (also from the other plugins): its outputs per frame, its tempo, its song
 struct GenraInfo {
 	const float* followPub = nullptr; // [2][outputs][PUB_CHANNELS]: the outputs as of the last complete frame
 	int outputs = 0;
 	const float* stepPeriod = nullptr; // samples per 16th
+	SongPub* song = nullptr;           // nullptr: it publishes no song position
 };
 
 struct Hub {

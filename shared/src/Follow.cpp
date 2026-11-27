@@ -60,8 +60,9 @@ bool isGenraModel(const Module* m) {
 	       (m->model->slug == "Genra" || m->model->slug == "GenraBox");
 }
 
-void addGenra(Module* g, const float* followPub, int outputs, const float* stepPeriod) {
+void addGenra(Module* g, const float* followPub, int outputs, const float* stepPeriod, genralink::SongPub* song) {
 	genralink::GenraInfo gi;
+	gi.song = song;
 	gi.followPub = followPub;
 	gi.outputs = outputs;
 	gi.stepPeriod = stepPeriod;

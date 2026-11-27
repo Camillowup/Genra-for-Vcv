@@ -2,7 +2,7 @@
 // What other modules need to know of SCHLAG, without its insides (Schlag.cpp):
 // GRID takes SCHLAG's MIDI input ("Auto"), GENRA FX takes SCHLAG's SEND A / SEND B without cables.
 #pragma once
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include <string>
 
 extern Model* modelSchlag;

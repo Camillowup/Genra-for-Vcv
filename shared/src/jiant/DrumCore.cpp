@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "DrumCore.hpp"
 #include <atomic>
 

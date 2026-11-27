@@ -3,7 +3,7 @@
 // The engine runs unchanged in private copies of the DRUM-X core (Core.hpp): one plays the mix (with the effects),
 // and one per patched lane output plays that lane alone (every other lane silent, no effects), so each output keeps
 // the hi-hat's choke and the lane's level. They all get the same knobs, hits and sounds, and render in step.
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "../Follow.hpp"
 #include "DrumCore.hpp"
 #include <atomic>

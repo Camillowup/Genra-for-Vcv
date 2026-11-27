@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // FUNKE – the melody voice for GENRA's melody track, in the GENRA look (accent: cyan, GENRA's melody colour).
 // Sound engine: FunkeDsp.hpp. Panel: tools/panels/funke_panel.py (res/Funke.svg + FunkeLayout.hpp).
-#include "../plugin.hpp"
+#include "../core/Family.hpp"
 #include "../Follow.hpp"
 #include "../ui/GenraUI.hpp"
 #include "FunkeDsp.hpp"
