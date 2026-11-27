@@ -10,7 +10,7 @@
 #include "../../../shared/src/Follow.hpp"
 #include "../../../shared/src/jiant/JiantUI.hpp"
 #include "../../../shared/src/ui/Look.hpp"
-#include "../../../shared/src/genrafx/GenraFxDsp.hpp"
+#include "GenraFxDsp.hpp"
 #include "../../miaoucore/miaoucore.h"
 #include "MiaouLayout.hpp"
 #include <atomic>

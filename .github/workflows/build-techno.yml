@@ -53,6 +53,10 @@ jobs:
           cd ../chop
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt.exe
           ./fxt.exe
+          cd ..
+          for t in mono schmelz funke schlag groups; do
+            g++ -O2 -std=gnu++17 -D_USE_MATH_DEFINES test/test_$t.cpp -o t_$t.exe && ./t_$t.exe || exit 1
+          done
 
       - name: Build plugin GENRA TECHNO
         if: steps.check.outputs.ok == 'true'

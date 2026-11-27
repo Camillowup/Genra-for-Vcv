@@ -99,3 +99,8 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   `CHSTEP_PARAM`, `COL_PARAM`/`ICON_PARAM` ×8; WING-LINK X `XSTEP_PARAM`, `COL`/`ICON` ×8; WING-FX `MODEL_PARAM` ×4,
   `STEP_PARAM`; WING-IN `SRC_PARAM` ×8; WING-REC: die grosse REC-Taste ist jetzt `REC_PARAM`. WING-REC folgt GENRA
   TECHNO / CHOP (Takt = läuft, BAR, „New song row“ = Marker). Tests `test_proto`, `test_rec` im Build.
+- 8a: **Plugin GENRA entfernt** (Zweig `umbau`): `shared/src/{genra,grid,mix,stotter,ablauf,genrafx,box}`,
+  `shared/src/plugin.*`, `Makefile`, `plugin.json`, `main.yml`, ihre Panels (`res/`, `tools/panels`, `docs/panels`) und
+  Tests. `GenraFxDsp.hpp` (Hall/Delay von MIAOU) nach `instruments/src/miaou/`. Instruments nehmen `core/Family.hpp`.
+  Die Tests der gemeinsamen Module (MONO, SCHMELZ, FUNKE, SCHLAG, Klanggruppen) laufen im TECHNO-Build. `README.md` neu
+  (Überblick), das alte nach `docs/archiv/`. Code bleibt in `dev`/`main`.

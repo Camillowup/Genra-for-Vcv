@@ -2,7 +2,7 @@
 // GENRA Instruments: the instruments of the GENRA family as a plugin of their own (same brand "Genra" in Rack's
 // browser). The knobs, the GENRA strip and the cable-free links come from the GENRA plugin's sources (../../src).
 #pragma once
-#include "../../shared/src/plugin.hpp"
+#include "../../shared/src/core/Family.hpp"
 
 extern Model* modelKwasub;
 extern Model* modelKwasubFx;

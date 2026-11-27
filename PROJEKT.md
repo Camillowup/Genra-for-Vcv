@@ -1,5 +1,9 @@
 # GENRA – Projektstand
 
+> **Umbau 2026 (Zweig `umbau`, 27. Nov.):** Das Repo ist jetzt der Überordner für fünf Plugins (GENRA CHOP, GENRA TECHNO,
+> GENRA Instruments, GENRA Neon Punk, WING-LINK, siehe `README.md`). Das Plugin GENRA ist entfallen. Was unten steht,
+> beschreibt den Stand davor (Zweige `dev`/`main`). Protokoll: `docs/UMBAU.md`.
+
 **Stand:** 18. November 2026 · **GENRA 2.41.2** (15 Module) und **GENRA Instruments 2.41.2** (20 Module), Windows + macOS
 (Testbuild auf `dev`, Release 2.39.0). Neu in 2.41.2: alle gezeichneten Felder und Tasten per MIDI-MAP. 2.41.1: SCHLAG-RANDOM und Preset-Felder per MIDI-MAP. 2.41.0: Preset-Menüs nach Klang (BASS, LEAD, PAD, KEYS, FX), Bass-Synths
 als eine Liste. Neu in 2.40.0: Follow GENRA kennt auch **GENRA TECHNO** (eigenes Plugin) als Quelle,

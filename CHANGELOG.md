@@ -1,5 +1,7 @@
 # GENRA – Versionsgeschichte
 
+> Versionsgeschichte des früheren Plugins **GENRA** (im Umbau 2026 entfallen). Die Plugins im Überordner haben ihre eigene: `chop/`, `techno/`, `instruments/`, `neon/`, `winglink/`.
+
 Was in welcher Version dazukam (GENRA und GENRA Instruments). Der aktuelle Stand steht in `PROJEKT.md`.
 
 ## 2.21 bis heute (neueste zuerst)

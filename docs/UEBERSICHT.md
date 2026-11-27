@@ -1,5 +1,7 @@
 # Übersicht: wo liegt was
 
+> **Umbau 2026:** Plugin GENRA entfallen; die Plugins liegen jetzt in `chop/`, `techno/`, `instruments/`, `neon/`, `winglink/`, der gemeinsame Code in `shared/src` (siehe `README.md`, `docs/UMBAU.md`). Die Tabelle unten ist der Stand davor.
+
 Jedes Modul hat einen eigenen Code-Ordner, ein Panel-Skript, eine Panel-Grafik und (wo es eine Klang- oder
 Rechen-Engine gibt) einen Test ohne Rack. Panel-Bilder für README und Entwürfe liegen in `docs/panels/`.
 
