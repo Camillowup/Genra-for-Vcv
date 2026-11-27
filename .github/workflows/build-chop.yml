@@ -44,6 +44,15 @@ jobs:
             make zip tar zstd sed
             mingw-w64-x86_64-gcc
 
+      - name: Test the engines (without Rack)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          cd chop
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/hh_test.cpp src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp -o hht.exe
+          ./hht.exe
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/fx_test.cpp src/fx/FxEngine.cpp -o fxt.exe
+          ./fxt.exe
+
       - name: Build plugin GENRA CHOP
         if: steps.check.outputs.ok == 'true'
         run: |
@@ -57,6 +66,8 @@ jobs:
         run: |
           ls -la chop/dist/GenraChop chop/dist/GenraChop/res
           test -f chop/dist/GenraChop/plugin.dll
+          for f in GenraChop ChopFx ChopBreak HHKnob; do test -f chop/dist/GenraChop/res/$f.svg; done
+          test -f chop/dist/GenraChop/licenses/RubberBand-COPYING.txt
           if objdump -p chop/dist/GenraChop/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 
       - uses: actions/upload-artifact@v4

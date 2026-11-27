@@ -26,3 +26,6 @@ Kein Release aus den neuen Abläufen; Release erst auf Bastians „Release“.
   GENRA, GENRA Instruments (`#include "../../shared/src/…"`), die Tests und die Panel-Generatoren zeigen dorthin.
   Ohne Funktionsänderung; alles übersetzt fehlerfrei (Syntaxprüfung gegen die Rack-Header).
   Hinweis: GENRA Test holt `src/` weiter vom Zweig main, dort ist nichts verschoben.
+- Schritt 2b (27.11.): GENRA CHOP 2.8.0 (Stand dev des Repos Genra-Chop, Commit 50cd89b) unverändert nach `chop/`
+  kopiert, mit seinen Engine-Tests im Ablauf `build-chop.yml`. Seine Kopie von `link/` bleibt vorerst; sie wird durch den
+  gemeinsamen Code ersetzt, sobald die gemeinsamen Module von GENRA abgekoppelt sind. Syntaxprüfung und Engine-Tests ok.
