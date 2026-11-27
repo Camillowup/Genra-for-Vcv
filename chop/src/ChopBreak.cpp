@@ -1561,7 +1561,7 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 					continue;
 				if (x->model == modelGenraChop)
 					found = static_cast<GenraChop*>(x);
-				else if (x->model == modelChopGrid || x->model == modelChopAblauf || x->model == modelChopFx) {
+				else if (x->model == modelChopGrid || x->model == modelChopFx) {
 					Module* y = k == 0 ? x->leftExpander.module : x->rightExpander.module;
 					if (y && y->model == modelGenraChop)
 						found = static_cast<GenraChop*>(y);

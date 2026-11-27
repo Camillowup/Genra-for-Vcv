@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA CHOP ABLAUF: the song arranger for GENRA CHOP (26 HP), in GENRA CHOP's look, after GENRA's ABLAUF.
+// GENRA CHOP ABLAUF: the song arranger of GENRA CHOP, after GENRA's ABLAUF. Umbau 2026: no module of its own any more,
+// the page SONG of GENRA CHOP (songNew … buildSongPage at the end of this file).
 //
 // PATTERNS: 64 places (banks A-D, 4 x 4 pads). An empty pad stores what GENRA CHOP plays ("GENRA 1", a new family);
 // a part button (INTRO, VERSE, HOOK, BRIDGE, BREAK, OUTRO) makes a variation of the family's original on the next free
@@ -16,35 +17,12 @@
 // dialog) never makes a row come late.
 #include "GenraChopModule.hpp"
 #include "ChopUI.hpp"
-#include "ChopAblaufLayout.hpp"
 #include "MidiLearn.hpp"
 #include "hh/Song.hpp"
+#include "GenraChopLayout.hpp"
+#include "../../shared/src/ui/MapOverlay.hpp"
 
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
-static const MapCtl MAP_BTNS[] = {
-    {cal::STOP, "STOP"},
-    {cal::PLAY, "PLAY"},
-    {cal::BANK0, "BANK A"},
-    {cal::BANK1, "BANK B"},
-    {cal::BANK2, "BANK C"},
-    {cal::BANK3, "BANK D"},
-    {cal::CLEAR, "CLEAR"},
-    {cal::CLEARALL, "CLEAR ALL"},
-    {cal::INS, "INSERT"},
-    {cal::DEL, "DELETE"},
-    {cal::UNDO, "UNDO"},
-    {cal::MIDI, "MIDI"},
-    {cal::MAKE, "MAKE SONG"},
-    {cal::PART0, "PART 1"},
-    {cal::PART1, "PART 2"},
-    {cal::PART2, "PART 3"},
-    {cal::PART3, "PART 4"},
-    {cal::PART4, "PART 5"},
-    {cal::PART5, "PART 6"},
-};
-static const MapCtl MAP_FLDS[] = {
-    {cal::FORM, "SONG FORM"},
-};
 
 static const int SLOTS = 64, ROWS_MAX = 256, UNDO_MAX = 12;
 static const NVGcolor FAMILY_COL[8] = {nvgRGB(0xc8, 0x31, 0x2b), nvgRGB(0x6f, 0x8f, 0xa8), nvgRGB(0xd6, 0xa6, 0x40),
@@ -979,11 +957,13 @@ struct AMode : app::ParamWidget { // the param: PATT / SONG for MIDI-MAP (2.8)
 
 void AMode::step() {
 	ParamWidget::step();
-	if (!m || paramId < 0)
+	if (!m || !module || paramId < 0)
 		return;
-	float v = m->params[paramId].getValue();
-	if (m->mapCode != seenCode || seen < 0.f) { // a patch or undo: as it is
-		seenCode = m->mapCode;
+	float v = module->params[paramId].getValue();
+	GenraChop* c = m->uiHost();
+	uint32_t code = c ? c->mapCode : 0;
+	if (code != seenCode || seen < 0.f) { // a patch or undo: as it is
+		seenCode = code;
 		seen = v;
 		return;
 	}
@@ -1030,17 +1010,12 @@ struct AInfo : widget::Widget {
 	}
 };
 
-struct AblaufWidgetBase : ModuleWidget, ml::LearnHost {
-	bool mapDone = false;
-	ml::Learner learn;
-	std::string msg;
-	float msgTime = 0.f;
-	ml::Learner* learner() override { return &learn; }
+/** What the pads and the list call back: a message on the SONG page's LCD (Umbau 2026: no module of its own). */
+struct AblaufWidgetBase {
+	std::function<void(const std::string&)> sayFn;
 	void say(const std::string& s) {
-		if (s.empty())
-			return;
-		msg = s;
-		msgTime = 3.f;
+		if (!s.empty() && sayFn)
+			sayFn(s);
 	}
 };
 
@@ -1404,311 +1379,363 @@ void AList::onDragDrop(const DragDropEvent& e) {
 }
 
 // ---------------------------------------------------------------- the module widget
-struct ChopAblaufWidget : AblaufWidgetBase {
-	template <typename T>
-	T* at(const float* r) {
-		T* w = new T();
-		w->box = rectOf(r);
-		addChild(w);
-		return w;
+// ================================================================ the SONG page of GENRA CHOP (Umbau 2026)
+// ABLAUF is no module of its own any more: GENRA CHOP owns its engine (songNew) and shows it on the page SONG
+// (MAIN | SONG in the header). The page lies over the main panel: the 16 pads and the bank keys become the pattern pads,
+// the LCD shows the song, the fields become PATT | SONG, SONG FORM and LOOP; on the right the song list, its keys and
+// VARIATION (MAKE SONG). Every key, the pads and the list row can be learned by MIDI-MAP (GenraChop::SBTN_PARAM …).
+
+ChopAblauf* songNew(GenraChop* host) {
+	ChopAblauf* s = new ChopAblauf;
+	s->host = host;
+	s->hostChanged = true;
+	return s;
+}
+void songDelete(ChopAblauf* s) { delete s; }
+
+void songProcess(ChopAblauf* s, GenraChop* host, const engine::Module::ProcessArgs& args) {
+	// the jacks of the page are GENRA CHOP's: their voltages go into the engine's own (unpatched) ports
+	auto feed = [&](int from, int to) {
+		Input& a = host->inputs[from];
+		Input& b = s->inputs[to];
+		b.channels = a.channels;
+		b.voltages[0] = a.getVoltage();
+	};
+	feed(GenraChop::ROWCV_INPUT, ChopAblauf::ROWCV_INPUT);
+	feed(GenraChop::PADCV_INPUT, ChopAblauf::PADCV_INPUT);
+	feed(GenraChop::NEXT_INPUT, ChopAblauf::NEXT_INPUT);
+	feed(GenraChop::PREV_INPUT, ChopAblauf::PREV_INPUT);
+	s->process(args);
+	host->outputs[GenraChop::END_OUTPUT].setVoltage(s->outputs[ChopAblauf::END_OUTPUT].getVoltage());
+	host->outputs[GenraChop::ROW_OUTPUT].setVoltage(s->outputs[ChopAblauf::ROW_OUTPUT].getVoltage());
+}
+
+json_t* songToJson(ChopAblauf* s) { return s->dataToJson(); }
+void songFromJson(ChopAblauf* s, json_t* j) { s->dataFromJson(j); }
+
+void songRequest(ChopAblauf* s, int what) {
+	if (s)
+		s->reqPlay = what;
+}
+bool songIsMode(ChopAblauf* s) { return s && s->songMode.load(); }
+
+namespace {
+
+/** A param of GENRA CHOP that acts when MIDI-MAP presses it (no control of its own on the panel). */
+struct EdgeWatch : widget::Widget {
+	engine::Module* module = nullptr;
+	int pid = -1;
+	const uint32_t* code = nullptr;
+	std::function<void()> act;
+	float lastV = 0.f;
+	uint32_t seen = 0;
+	bool primed = false;
+	void step() override {
+		Widget::step();
+		if (!module || pid < 0)
+			return;
+		float v = module->params[pid].getValue();
+		uint32_t c = code ? *code : 0;
+		if (primed && c == seen && v >= 0.5f && lastV < 0.5f && act)
+			act();
+		primed = true;
+		seen = c;
+		lastV = v;
 	}
-	HHButton* button(const float* r, const std::string& text, NVGcolor col, std::function<void()> act, const std::string& id) {
-		HHButton* b = at<HHButton>(r);
+};
+
+/** The LCD on the SONG page: the row (or pad) playing, its bar, what comes next. */
+struct SongLcd : widget::Widget {
+	ChopAblauf* m = nullptr;
+	GenraChop* host = nullptr;
+	std::string* msg = nullptr;
+	float* msgTime = nullptr;
+	void draw(const DrawArgs& args) override {
+		NVGcontext* vg = args.vg;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, 1.5f);
+		nvgFillColor(vg, C_LCD);
+		nvgFill(vg);
+		auto f = lcdFont();
+		std::string l1 = "SONG  ROW 3/10  HOOK", l2 = "PAD A4  BAR 2/8   NEXT: A3 VERSE 2", l3 = "92 BPM";
+		if (m && host) {
+			std::lock_guard<std::mutex> lk(m->dataM);
+			int n = (int) m->rows.size();
+			bool song = m->songMode.load();
+			auto padName = [&](int sl) {
+				if (sl < 0 || sl >= SLOTS || !m->slots[sl].used)
+					return std::string("-");
+				return string::f("%c%d %s", 'A' + sl / 16, sl % 16 + 1, m->slots[sl].name.c_str());
+			};
+			if (song) {
+				int r = m->playing ? m->curRow.load() : m->selRow.load();
+				l1 = n ? string::f("SONG  ROW %d/%d", clamp(r, 0, n - 1) + 1, n) : "SONG  EMPTY: INS OR MAKE SONG";
+				if (n && r >= 0 && r < n) {
+					const Row& w = m->rows[r];
+					l2 = string::f("%s  BAR %d/%d", padName(w.slot).c_str(), m->playing ? m->barInRow.load() + 1 : 1, w.bars);
+					if (r + 1 < n)
+						l2 += "  NEXT: " + padName(m->rows[r + 1].slot);
+				}
+				else
+					l2 = "";
+			}
+			else {
+				l1 = "PATT  PATTERN PADS";
+				int p = m->playSlot.load(), q = m->queuedSlot.load(), sel = m->selSlot.load();
+				l2 = string::f("PLAYS %s", padName(p >= 0 ? p : sel).c_str());
+				if (q >= 0)
+					l2 += "  NEXT: " + padName(q);
+			}
+			l3 = string::f("%3.0f BPM  BANK %c  %s", host->bpmNow(), 'A' + m->bank, m->loop ? "LOOP ON" : "");
+			if (msg && msgTime && *msgTime > 0.f)
+				l3 = string::uppercase(*msg);
+		}
+		float lh = box.size.y / 3.f;
+		nvgSave(vg);
+		nvgIntersectScissor(vg, 0, 0, box.size.x, box.size.y);
+		labelFit(vg, f, 6.f, lh * 0.62f, string::uppercase(l1), 10.5f, box.size.x - 12.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		labelFit(vg, f, 6.f, lh * 1.55f, string::uppercase(l2), 9.f, box.size.x - 12.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		labelFit(vg, f, 6.f, lh * 2.4f, l3, 8.f, box.size.x - 12.f, nvgRGB(0x3a, 0x4a, 0x2a), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		nvgRestore(vg);
+	}
+};
+
+/** The right side of the SONG page: the case over the tracks of MAIN, VARIATION's plate. */
+struct SongBack : widget::TransparentWidget {
+	math::Rect var;
+	void draw(const DrawArgs& args) override {
+		NVGcontext* vg = args.vg;
+		nvgBeginPath(vg);
+		nvgRect(vg, -2.f, -2.f, box.size.x + 4.f, box.size.y + 4.f);
+		nvgFillColor(vg, nvgRGB(0xd8, 0xd1, 0xbf));
+		nvgFill(vg);
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, var.pos.x, var.pos.y, var.size.x, var.size.y, mm2px(1.2f));
+		nvgFillColor(vg, nvgRGB(0xcd, 0xc6, 0xb3));
+		nvgFill(vg);
+		nvgStrokeColor(vg, nvgRGB(0xa9, 0xa2, 0x90));
+		nvgStrokeWidth(vg, 0.9f);
+		nvgStroke(vg);
+		label(vg, uiBold(), var.pos.x + mm2px(2.5f), var.pos.y + mm2px(3.4f), "VARIATION", 8.f, C_INK,
+		      NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		label(vg, uiBold(), var.pos.x + mm2px(2.5f), var.pos.y + mm2px(14.0f), "PART: PAD AS SONG PART", 5.6f, C_INKDIM,
+		      NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+	}
+};
+
+} // namespace
+
+/** Builds the SONG page into `page` (a widget over the whole panel; GENRA CHOP's widget shows it or the MAIN widgets).
+ * reg: registers a key for MIDI learn (GENRA CHOP's learner, ids "song…"). say: a message on the page's LCD. */
+void buildSongPage(widget::Widget* page, GenraChop* host, const uint32_t* code,
+                   std::function<void(HHButton*, const std::string&, const std::string&)> reg,
+                   std::function<void(HHField*, const std::string&, const std::string&)> regField,
+                   std::string* msg, float* msgTime) {
+	ChopAblauf* m = host ? host->song : nullptr;
+	AblaufWidgetBase* base = new AblaufWidgetBase; // (lives as long as the page: the pads and the list point at it)
+	base->sayFn = [=](const std::string& s) {
+		*msg = s;
+		*msgTime = 3.f;
+	};
+	auto at = [&](widget::Widget* w, const float* r) {
+		w->box = rectOf(r);
+		page->addChild(w);
+	};
+	using G = GenraChop;
+	// the case over the right side, VARIATION's plate
+	SongBack* back = new SongBack;
+	at(back, hhl::S_PAGE);
+	math::Rect v = rectOf(hhl::S_VAR);
+	back->var = math::Rect(v.pos.minus(back->box.pos), v.size);
+	// LCD
+	SongLcd* lcd = new SongLcd;
+	lcd->m = m;
+	lcd->host = host;
+	lcd->msg = msg;
+	lcd->msgTime = msgTime;
+	at(lcd, hhl::LCD);
+	auto button = [&](const float* r, const std::string& text, NVGcolor col, std::function<void()> act, const std::string& id,
+	                  int btn) {
+		HHButton* b = new HHButton;
 		b->text = text;
 		b->col = col;
 		b->act = act;
 		b->fontSize = 8.5f;
-		ml::Target t;
-		t.id = id;
-		t.label = text;
-		t.btn = b;
-		learn.targets.push_back(t);
-		b->rightMenu = [=](ui::Menu* m) {
-			m->addChild(createMenuLabel(text));
-			learn.appendTargetMenu(m, id);
-		};
-		b->learning = [=]() { return learn.learning == id; };
+		at(b, r);
+		if (host && btn >= 0)
+			b->map(host, G::SBTN_PARAM + btn, code);
+		reg(b, "song" + id, "SONG " + text);
 		return b;
+	};
+	const NVGcolor GREY = nvgRGB(0x55, 0x53, 0x4f);
+	// PATT | SONG, SONG FORM, LOOP
+	AMode* mode = new AMode;
+	mode->m = m;
+	if (host) {
+		mode->module = host;
+		mode->paramId = G::SMODE_PARAM;
 	}
-
-	ChopAblaufWidget(ChopAblauf* m) {
-		setModule(m);
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/ChopAblauf.svg")));
-		learn.kind = "ablauf";
-		learn.module = m;
-		learn.ins = m ? m->ctrl : nullptr;
+	at(mode, hhl::S_MODE);
+	HHField* form = new HHField;
+	at(form, hhl::S_FORM);
+	form->count = []() { return NUM_FORMS + 1; };
+	form->current = [=]() { return m ? m->form + 1 : 0; };
+	form->item = [=](int i) {
+		if (i == 0)
+			return std::string("AUTO") + (host ? std::string(" (") + FORMS[autoForm(host->set.style)].name + ")" : "");
+		return std::string(FORMS[i - 1].name);
+	};
+	form->value = [=]() {
+		if (!m)
+			return std::string("SONG FORM  AUTO");
+		if (m->form < 0)
+			return std::string("SONG FORM  AUTO ") + (host ? FORMS[autoForm(host->set.style)].name : "");
+		return std::string("SONG FORM  ") + FORMS[m->form].name;
+	};
+	form->choose = [=](int i) {
 		if (m)
-			learn.restorePorts();
-		HHButton* stop = button(cal::STOP, "STOP", C_GRAPH, [=]() {
-			if (m)
-				m->reqPlay = 2;
-		}, "stop");
-		stop->symbol = 2;
-		HHButton* play = button(cal::PLAY, "PLAY", C_RED, [=]() {
-			if (m)
-				m->reqPlay = 1;
-		}, "play");
-		play->symbol = 1;
-		play->lit = [=]() {
-			GenraChop* c = m ? m->uiHost() : nullptr;
-			return c && c->running;
-		};
-		ALed* led = new ALed;
-		led->box.size = Vec(6.f, 6.f);
-		led->box.pos = Vec(cal::LINK[0] - 3.f, cal::LINK[1] - 3.f); // centred on its point, clear of the text (2.7.0)
-		led->m = m;
-		addChild(led);
-		// banks
-		const float* BK[4] = {cal::BANK0, cal::BANK1, cal::BANK2, cal::BANK3};
-		for (int i = 0; i < 4; i++) {
-			HHButton* b = button(BK[i], std::string(1, (char) ('A' + i)), nvgRGB(0x55, 0x53, 0x4f), [=]() {
-				if (m)
-					m->bank = i;
-			}, string::f("bank%d", i));
-			b->lit = [=]() { return m && m->bank == i; };
-		}
-		const float* PD[16] = {cal::PAD0, cal::PAD1, cal::PAD2,  cal::PAD3,  cal::PAD4,  cal::PAD5,  cal::PAD6,  cal::PAD7,
-		                       cal::PAD8, cal::PAD9, cal::PAD10, cal::PAD11, cal::PAD12, cal::PAD13, cal::PAD14, cal::PAD15};
-		for (int i = 0; i < 16; i++) {
-			APad* p = at<APad>(PD[i]);
-			p->m = m;
-			p->w = this;
-			p->idx = i;
-		}
-		AInfo* info = at<AInfo>(cal::PADINFO);
-		info->m = m;
-		info->msg = &msg;
-		info->msgTime = &msgTime;
-		// CLEAR | CLEAR ALL under the pads
-		HHButton* clr = button(cal::CLEAR, "CLEAR", nvgRGB(0x55, 0x53, 0x4f), [=]() {
+			m->form = i - 1;
+	};
+	if (host)
+		form->map(host, G::SFLD_PARAM, code);
+	regField(form, "songform", "SONG FORM");
+	HHButton* loop = button(hhl::S_LOOP, "LOOP", GREY, [=]() {
+		if (m)
+			m->loop = !m->loop;
+	}, "loop", -1);
+	loop->lit = [=]() { return m && m->loop; };
+	loop->colOf = [=]() { return m && m->loop ? C_RED : GREY; };
+	// the pattern pads (pad 1 bottom left, as on MAIN) and the banks
+	const float* PD[16] = {hhl::PAD0, hhl::PAD1, hhl::PAD2,  hhl::PAD3,  hhl::PAD4,  hhl::PAD5,  hhl::PAD6,  hhl::PAD7,
+	                       hhl::PAD8, hhl::PAD9, hhl::PAD10, hhl::PAD11, hhl::PAD12, hhl::PAD13, hhl::PAD14, hhl::PAD15};
+	for (int k = 0; k < 16; k++) {
+		APad* p = new APad;
+		p->m = m;
+		p->w = base;
+		p->idx = (3 - k / 4) * 4 + k % 4;
+		at(p, PD[k]);
+		int idx = p->idx;
+		// MIDI-MAP: the pad as a button (a press = a left click)
+		genra_map::press(page, p, host, G::SPAD_PARAM + idx, code, [=]() {
 			if (!m)
 				return;
-			m->clearArmed = !m->clearArmed;
-			m->clearAllArmed = 0.f;
-			if (m->clearArmed)
-				say("CLEAR: tap the pad to empty");
-		}, "clear");
-		clr->colOf = [=]() { return m && m->clearArmed ? C_RED : nvgRGB(0x55, 0x53, 0x4f); };
-		HHButton* clrAll = button(cal::CLEARALL, "CLEAR ALL", nvgRGB(0x55, 0x53, 0x4f), [=]() {
-			if (!m)
-				return;
-			m->clearArmed = false;
-			if (m->clearAllArmed > 0.f) {
-				m->clearAllArmed = 0.f;
-				m->clearAll();
-				say("All 64 pads cleared (UNDO brings them back)");
+			int s = m->bank * 16 + idx;
+			if (!m->slots[s].used) {
+				base->say(m->storeHost(s));
 			}
-			else {
-				m->clearAllArmed = 2.5f;
-				say("CLEAR ALL: press again to empty all 64 pads");
+			m->selSlot = s;
+			if (!m->songMode.load() && m->slots[s].used) {
+				if (host->running)
+					m->queuedSlot = s;
+				else
+					m->loadNow = true;
 			}
-		}, "clearall");
-		clrAll->colOf = [=]() {
-			if (!m || m->clearAllArmed <= 0.f)
-				return nvgRGB(0x55, 0x53, 0x4f);
-			return (std::fmod(system::getTime(), 0.4) < 0.2) ? C_RED : nvgRGB(0x55, 0x53, 0x4f); // blinks: press again
-		};
-		// song
-		AMode* mode = at<AMode>(cal::MODE);
-		mode->m = m;
-		if (m) { // MIDI-MAP: PATT / SONG
-			mode->module = m;
-			mode->paramId = ChopAblauf::MODESEL_PARAM;
-		}
-		AList* list = at<AList>(cal::LIST);
-		list->m = m;
-		list->w = this;
-		button(cal::INS, "INS", nvgRGB(0x55, 0x53, 0x4f), [=]() {
-			if (m)
-				m->insertRow();
-		}, "ins");
-		button(cal::DEL, "DEL", nvgRGB(0x55, 0x53, 0x4f), [=]() {
-			if (m)
-				m->deleteRow(m->selRow.load());
-		}, "del");
-		button(cal::UNDO, "UNDO", nvgRGB(0x55, 0x53, 0x4f), [=]() {
-			if (m)
-				m->doUndo();
-		}, "undo");
-		button(cal::MIDI, "MIDI", nvgRGB(0x55, 0x53, 0x4f), [=]() {
-			if (m)
-				say(m->exportSong());
-		}, "midi");
-		HHField* form = at<HHField>(cal::FORM);
-		form->count = []() { return NUM_FORMS + 1; };
-		form->current = [=]() { return m ? m->form + 1 : 0; };
-		form->item = [=](int i) {
-			if (i == 0) {
-				GenraChop* c = m ? m->uiHost() : nullptr;
-				return std::string("AUTO") + (c ? std::string(" (") + FORMS[autoForm(c->set.style)].name + ")" : "");
-			}
-			return std::string(FORMS[i - 1].name);
-		};
-		form->value = [=]() {
-			if (!m)
-				return std::string("FORM AUTO");
-			GenraChop* c = m->uiHost();
-			if (m->form < 0)
-				return std::string("AUTO ") + (c ? FORMS[autoForm(c->set.style)].name : "");
-			return std::string(FORMS[m->form].name);
-		};
-		form->choose = [=](int i) {
-			if (m)
-				m->form = i - 1;
-		};
-		learnField(form, "form", "FORM");
-		button(cal::MAKE, "MAKE SONG", C_RED, [=]() {
-			if (m)
-				say(m->makeSong());
-		}, "make");
-		// parts
-		const float* PT[6] = {cal::PART0, cal::PART1, cal::PART2, cal::PART3, cal::PART4, cal::PART5};
-		for (int p = 0; p < NUM_PARTS; p++)
-			button(PT[p], PART_NAMES[p], nvgRGB(0x55, 0x53, 0x4f), [=]() {
-				if (m)
-					say(m->makeVariation(p));
-			}, string::f("part%d", p));
-		// jacks
-		using M = ChopAblauf;
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::ROWCV_IN[0], cal::ROWCV_IN[1]), m, M::ROWCV_INPUT));
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::RST_IN[0], cal::RST_IN[1]), m, M::RST_INPUT));
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::RUN_IN[0], cal::RUN_IN[1]), m, M::RUN_INPUT));
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::NEXT_IN[0], cal::NEXT_IN[1]), m, M::NEXT_INPUT));
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::PREV_IN[0], cal::PREV_IN[1]), m, M::PREV_INPUT));
-		addInput(createInputCentered<PJ301MPort>(Vec(cal::PADCV_IN[0], cal::PADCV_IN[1]), m, M::PADCV_INPUT));
-		addOutput(createOutputCentered<PJ301MPort>(Vec(cal::END_OUT[0], cal::END_OUT[1]), m, M::END_OUTPUT));
-		addOutput(createOutputCentered<PJ301MPort>(Vec(cal::BAR_OUT[0], cal::BAR_OUT[1]), m, M::BAR_OUTPUT));
-		addOutput(createOutputCentered<PJ301MPort>(Vec(cal::ROW_OUT[0], cal::ROW_OUT[1]), m, M::ROW_OUTPUT));
+		});
 	}
-
-	void learnField(HHField* f, const std::string& id, const std::string& lab) {
-		ml::Target t;
-		t.id = id;
-		t.label = lab;
-		t.field = f;
-		learn.targets.push_back(t);
-		f->rightMenu = [=](ui::Menu* mn) {
-			mn->addChild(createMenuLabel(lab));
-			learn.appendTargetMenu(mn, id);
-		};
-		f->learning = [=]() { return learn.learning == id; };
+	const float* BK[4] = {hhl::BANK0, hhl::BANK1, hhl::BANK2, hhl::BANK3};
+	for (int i = 0; i < 4; i++) {
+		HHButton* b = button(BK[i], std::string(1, (char) ('A' + i)), C_GRAPH, [=]() {
+			if (m)
+				m->bank = i;
+		}, string::f("bank%d", i), 2 + i);
+		b->colOf = [=]() { return m && m->bank == i ? C_RED : C_GRAPH; };
 	}
-
-	/** GENRA CHOP: chosen in the menu, else right next to ABLAUF (or next to the GRID beside it), else the only one. */
-	void findHost(ChopAblauf* m) {
-		GenraChop* found = nullptr;
-		if (m->linkedId >= 0) {
-			Module* x = APP->engine->getModule(m->linkedId);
-			if (x && x->model == modelGenraChop)
-				found = static_cast<GenraChop*>(x);
-		}
-		if (!found) {
-			Module* side[2] = {m->leftExpander.module, m->rightExpander.module};
-			for (int k = 0; k < 2 && !found; k++) {
-				Module* x = side[k];
-				if (!x)
-					continue;
-				if (x->model == modelGenraChop)
-					found = static_cast<GenraChop*>(x);
-				else if (x->model == modelChopGrid) {
-					// ABLAUF | GRID | GENRA CHOP
-					Module* y = k == 0 ? x->leftExpander.module : x->rightExpander.module;
-					if (y && y->model == modelGenraChop)
-						found = static_cast<GenraChop*>(y);
-				}
-			}
-		}
-		if (!found && m->linkedId < 0) {
-			ChopRegistry& reg = ChopRegistry::get();
-			std::lock_guard<std::mutex> lk(reg.m);
-			if (reg.all.size() == 1)
-				found = reg.all[0];
-		}
-		if (found != m->host.load()) {
-			m->host = found;
-			m->hostChanged = true;
-		}
-	}
-
-	void step() override {
-		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
-			if (ChopAblauf* mm = dynamic_cast<ChopAblauf*>(module))
-				mapCtls(this, mm, ChopAblauf::BTN_PARAM, MAP_BTNS, 19, ChopAblauf::FLD_PARAM, MAP_FLDS, 1, &mm->mapCode);
-			mapDone = true;
-		}
-		ChopAblauf* m = dynamic_cast<ChopAblauf*>(module);
+	// the song list; MIDI-MAP: a knob picks the row, GO plays from it
+	AList* list = new AList;
+	list->m = m;
+	list->w = base;
+	at(list, hhl::S_LIST);
+	genra_map::select(page, list, host, G::SROW_PARAM, code, [=]() { return m ? std::max(1, (int) m->rows.size()) : 1; },
+	                  [=]() { return m ? m->selRow.load() : 0; }, [=](int r) {
+		                  if (m && !m->rows.empty())
+			                  m->selRow = clamp(r, 0, (int) m->rows.size() - 1);
+	                  });
+	EdgeWatch* go = new EdgeWatch;
+	go->module = host;
+	go->pid = G::SGO_PARAM;
+	go->code = code;
+	go->act = [=]() {
 		if (m) {
-			findHost(m);
-			learn.step();
-			if (m->clearAllArmed > 0.f)
-				m->clearAllArmed = std::max(0.f, m->clearAllArmed - (float) APP->window->getLastFrameDuration());
+			m->songMode = true;
+			m->reqPlay = 1;
 		}
-		if (msgTime > 0.f)
-			msgTime -= APP->window->getLastFrameDuration();
-		if (!learn.learning.empty()) {
-			msg = "MIDI LEARN " + learn.labelOf(learn.learning) + ": MOVE A CONTROL";
-			msgTime = 0.2f;
-		}
-		ModuleWidget::step();
+	};
+	page->addChild(go);
+	// STOP / PLAY of the song (MIDI-MAP; on the panel: the header's STOP / PLAY while the page shows)
+	for (int k = 0; k < 2; k++) {
+		EdgeWatch* w = new EdgeWatch;
+		w->module = host;
+		w->pid = G::SBTN_PARAM + k;
+		w->code = code;
+		w->act = [=]() {
+			if (m)
+				m->reqPlay = k == 0 ? 2 : 1;
+		};
+		page->addChild(w);
 	}
-
-	void appendContextMenu(Menu* menu) override {
-		ChopAblauf* m = dynamic_cast<ChopAblauf*>(module);
+	// the keys under the list
+	button(hhl::S_BTN0, "INSERT", C_GRAPH, [=]() {
+		if (m)
+			m->insertRow();
+	}, "ins", 8);
+	button(hhl::S_BTN1, "DELETE", C_GRAPH, [=]() {
+		if (m)
+			m->deleteRow(m->selRow.load());
+	}, "del", 9);
+	HHButton* clr = button(hhl::S_BTN2, "CLEAR", C_GRAPH, [=]() {
 		if (!m)
 			return;
-		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuLabel("Connection"));
-		menu->addChild(createCheckMenuItem("Automatic (GENRA CHOP next to ABLAUF, or the only one)", "", [=]() { return m->linkedId < 0; },
-		                                   [=]() { m->linkedId = -1; }));
-		menu->addChild(createSubmenuItem("Connect to…", "", [=](Menu* sub) {
-			int n = 0;
-			for (int64_t id : APP->engine->getModuleIds()) {
-				Module* x = APP->engine->getModule(id);
-				if (!x || x->model != modelGenraChop)
-					continue;
-				n++;
-				GenraChop* c = static_cast<GenraChop*>(x);
-				sub->addChild(createCheckMenuItem(string::f("GENRA CHOP #%d (%s)", n, c->style().name), "",
-				                                  [=]() { return m->linkedId == id; }, [=]() { m->linkedId = id; }));
-			}
-			if (!n)
-				sub->addChild(createMenuLabel("No GENRA CHOP in the patch"));
-		}));
-		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuLabel("Song"));
-		menu->addChild(createBoolPtrMenuItem("Loop the song", "", &m->loop));
-		menu->addChild(createMenuItem("Export song as MIDI", "", [=]() { say(m->exportSong()); }));
-		menu->addChild(createMenuItem("MIDI export folder…", "", []() { hhx::pickMidiFolder(); }));
-		menu->addChild(createMenuItem("Clear the song list", "", [=]() {
-			m->snapshot();
-			std::lock_guard<std::mutex> lk(m->dataM);
-			m->rows.clear();
-			m->selRow = 0;
-		}));
-		menu->addChild(createSubmenuItem("Clear pads", "", [=](Menu* sub) {
-			for (int b = 0; b < 4; b++)
-				sub->addChild(createMenuItem(string::f("Bank %c", 'A' + b), "", [=]() {
-					m->snapshot();
-					std::lock_guard<std::mutex> lk(m->dataM);
-					for (int i = b * 16; i < b * 16 + 16; i++) {
-						m->slots[i] = Slot();
-						for (Row& r : m->rows)
-							if (r.slot == i)
-								r.slot = -1;
-					}
-				}));
-			sub->addChild(createMenuItem("All 64 pads", "", [=]() {
-				m->snapshot();
-				std::lock_guard<std::mutex> lk(m->dataM);
-				for (Slot& s : m->slots)
-					s = Slot();
-				for (Row& r : m->rows)
-					r.slot = -1;
-				m->families = 0;
-			}));
-		}));
-		learn.appendModuleMenu(menu, [=](const std::string& s) { say(s); });
+		m->clearArmed = !m->clearArmed;
+		m->clearAllArmed = 0.f;
+		if (m->clearArmed)
+			base->say("CLEAR: tap the pad to empty");
+	}, "clear", 6);
+	clr->colOf = [=]() { return m && m->clearArmed ? C_RED : C_GRAPH; };
+	HHButton* clrAll = button(hhl::S_BTN3, "CLR ALL", C_GRAPH, [=]() {
+		if (!m)
+			return;
+		m->clearArmed = false;
+		if (m->clearAllArmed > 0.f) {
+			m->clearAllArmed = 0.f;
+			m->clearAll();
+			base->say("All 64 pads cleared (UNDO brings them back)");
+		}
+		else {
+			m->clearAllArmed = 2.5f;
+			base->say("CLEAR ALL: press again to empty all 64 pads");
+		}
+	}, "clearall", 7);
+	clrAll->colOf = [=]() {
+		if (!m || m->clearAllArmed <= 0.f)
+			return C_GRAPH;
+		return (std::fmod(system::getTime(), 0.4) < 0.2) ? C_RED : C_GRAPH; // blinks: press again
+	};
+	button(hhl::S_BTN4, "UNDO", C_GRAPH, [=]() {
+		if (m)
+			m->doUndo();
+	}, "undo", 10);
+	button(hhl::S_BTN5, "MIDI", C_GRAPH, [=]() {
+		if (m)
+			base->say(m->exportSong());
+	}, "midi", 11);
+	// VARIATION: the six parts, MAKE SONG
+	const float* PT[6] = {hhl::S_PART0, hhl::S_PART1, hhl::S_PART2, hhl::S_PART3, hhl::S_PART4, hhl::S_PART5};
+	for (int p = 0; p < NUM_PARTS && p < 6; p++) {
+		HHButton* b = button(PT[p], PART_NAMES[p], C_GRAPH, [=]() {
+			if (m)
+				base->say(m->makeVariation(p));
+		}, string::f("part%d", p), 13 + p);
+		b->fontSize = 7.f;
 	}
-};
+	button(hhl::S_MAKE, "MAKE SONG", C_RED, [=]() {
+		if (m)
+			base->say(m->makeSong());
+	}, "make", 12);
+}
 
-Model* modelChopAblauf = createModel<ChopAblauf, ChopAblaufWidget>("GenraChopAblauf");
+/** The UI's per-frame work of the page (CLEAR ALL's arming runs out). */
+void songStep(GenraChop* host, float dt) {
+	ChopAblauf* m = host ? host->song : nullptr;
+	if (m && m->clearAllArmed > 0.f)
+		m->clearAllArmed = std::max(0.f, m->clearAllArmed - dt);
+}

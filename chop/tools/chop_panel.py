@@ -95,6 +95,8 @@ text(bx + 2.8, 9.6, "PRODUCTION CENTER", 1.9, INK_DIM, 700, "start", 0.35)
 comp("SPLAY", 80.4, 2.4, 15.6, 8.4)
 comp("STOP", 99.0, 2.4, 14.6, 8.4)
 comp("PLAY", 114.6, 2.4, 14.6, 8.4)
+comp("TAB_MAIN", 130.2, 2.4, 9.4, 8.4)
+comp("TAB_SONG", 140.2, 2.4, 9.4, 8.4)
 for name, x, label in (("BPM", 155.0, "BPM"), ("SWING", 168.5, "SWING"), ("VOL", 182.0, "CHOP")):  # BREAK went (2.7.0: GENRA CHOP BREAK)
     comp(name, x, 6.0)
     text(x, 12.6, label, 1.45, INK, 700)
@@ -170,6 +172,21 @@ for t, (name, k1, k2) in enumerate(TRACKS):
     comp(f"TCLR{t}", x + 1.4 + (CW - 2.8) * 0.55 + 0.4, 75.6, (CW - 2.8) * 0.45 - 0.4, 6.6)
 comp("BARS", 99, 86.8, 90, 3.6)
 
+# ---------------------------------------------------------------- the SONG page (Umbau 2026: ABLAUF in the main module)
+# Only places: the module draws the page over the right side when SONG is chosen (MAIN | SONG in the header); the pads,
+# the bank keys and the LCD are the same as on MAIN.
+comp("S_MODE", 4, 33.2, 21, 6.2)
+comp("S_FORM", 27, 33.2, 46, 6.2)
+comp("S_LOOP", 75, 33.2, 21, 6.2)
+comp("S_PAGE", 99, 15, 90, 77.0)
+comp("S_LIST", 99, 15, 90, 50.4)
+for i in range(6):
+    comp(f"S_BTN{i}", 99 + i * 15 + 0.4, 67.2, 14.2, 6.2)
+comp("S_VAR", 99, 75.2, 90, 16.6)
+for i in range(6):
+    comp(f"S_PART{i}", 101 + i * 14 + 0.3, 81.0, 13.4, 5.6)
+comp("S_MAKE", 146.0, 87.4, 41.0, 3.8)
+
 # ---------------------------------------------------------------- the jacks
 rect(3, 95.0, W - 6, 31.3, GRAPH, 1.4)
 J = 9.4
@@ -194,6 +211,8 @@ x = 52.0
 plate(x, 8, Y1)
 for i, lb in enumerate(("KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC")):  # GENRA CHOP's own order
     jack(f"DRUM{i}", x + i * J, Y1, lb, True)
+for i, (n, lb) in enumerate((("ROWCV_IN", "ROW CV"), ("PADCV_IN", "PAD CV"), ("NEXT_IN", "NEXT"))):
+    jack(n, 128.0 + i * J, Y1, lb)
 x = 160.0
 plate(x, 3, Y1)
 jack("CLK_OUT", x, Y1, "CLK", True)
@@ -212,6 +231,11 @@ x = 9.6 + 10 * J + 6.0
 plate(x, 4, Y2)
 for i, lb in enumerate(("V/OCT", "GATE", "VEL", "MOD")):
     jack(f"PADO{i}", x + i * J, Y2, lb, True)
+jack("PREV_IN", 147.1, Y2, "PREV")
+rect(155.9 - J / 2 + 0.9, Y2 - 8.2, 8.8 + J - 1.8, 13.0, GRAPH_D, 0.8)
+rect(155.9 - J / 2 + 1.6, Y2 - 8.2, 8.8 + J - 3.2, 0.5, RED, 0.2)
+jack("END_OUT", 155.9, Y2, "END", True)
+jack("ROW_OUT", 164.7, Y2, "ROW", True)
 x = W - 9.6 - J
 plate(x, 2, Y2)
 jack("CHOP_L", x, Y2, "CHOP L", True)
@@ -220,6 +244,8 @@ jack("CHOP_R", x + J, Y2, "CHOP R", True)
 for gx, gn in ((9.6 + 2 * J, "BASS"), (9.6 + 7 * J + 3.0, "MELODY"), (9.6 + 11.5 * J + 6.0, "PADS")):
     text(gx, 125.3, gn, 1.3, "#8f8a7c", 700)
 text(52.0 + 3.5 * J, 110.3, "DRUMS", 1.3, "#8f8a7c", 700)
+text(137.4, 110.3, "SONG IN", 1.3, "#8f8a7c", 700)
+text(155.9, 125.3, "SONG", 1.3, "#8f8a7c", 700)
 
 # ---------------------------------------------------------------- checks
 bad = []
@@ -347,6 +373,80 @@ if "--preview" in sys.argv:
             elif k == "BARS":
                 for i in range(4):
                     e(f'<rect x="{x + i * w / 4 + 0.4}" y="{y}" width="{w / 4 - 0.8}" height="{h}" rx="0.6" fill="{RED if i == 1 else GRAPH}"/>')
+
+    SONG = "--song" in sys.argv
+    for k in ("TAB_MAIN", "TAB_SONG"):
+        x, y, w, h = comps[k]
+        on = (k == "TAB_SONG") == SONG
+        e(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="0.8" fill="{RED if on else GRAPH}"/>')
+        text(x + w / 2, y + h / 2 + 0.6, k[4:], 1.6, CREAM, 700, check=False)
+    if SONG:
+        # left: the LCD shows the song, the fields become MODE / FORM / LOOP
+        x, y, w, h = comps["LCD"]
+        e(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="0.4" fill="{LCD}"/>')
+        text(x + 2, y + 4.4, "SONG  ROW 3/10  HOOK", 2.4, "#24301a", 700, "start", check=False)
+        text(x + 2, y + 8.4, "PAD A4  BAR 2/8   NEXT: A3 VERSE 2", 2.0, "#24301a", 700, "start", check=False)
+        text(x + 2, y + 12.0, "92 BPM   F#m   3:12 / 4:40", 1.9, "#3a4a2a", 700, "start", check=False)
+        for (x0, x1), lab, col in (((4, 25), "PATT | SONG", GRAPH), ((27, 73), "SONG FORM  AUTO v", GRAPH), ((75, 96), "LOOP  OFF", GRAPH)):
+            rect(x0, 33.2, x1 - x0, 6.2, col, 0.8)
+            if lab.startswith("PATT"):
+                hw = (x1 - x0) / 2
+                rect(x0 + hw, 33.2, hw, 6.2, RED, 0.8)
+                text(x0 + hw / 2, 37.0, "PATT", 1.6, CREAM, 700, check=False)
+                text(x0 + hw * 1.5, 37.0, "SONG", 1.6, CREAM, 700, check=False)
+            else:
+                text(x0 + 1.5, 37.0, lab, 1.7, CREAM, 700, "start", check=False)
+        # the pads: the 16 pattern pads of the bank
+        NAMES = ["INTRO", "VERSE", "VERSE 2", "HOOK", "HOOK 2", "BRIDGE", "BREAK", "OUTRO", "VAR 1", "VAR 2", "", "", "", "", "", ""]
+        PCOL = ["#a9b98c", "#8f8a7c", "#8f8a7c", "#d6a640", "#d6a640", "#9a6fa8", "#6f8fa8", "#c87a4a", "#8f8a7c", "#d6a640"]
+        for k, v in comps.items():
+            if k.startswith("PAD") and len(v) == 4:
+                x, y, w, h = v
+                i = int(k[3:]); i = (3 - i // 4) * 4 + i % 4
+                e(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="1.2" fill="{PAD}" stroke="{"#c8312b" if i == 3 else "#8f8a7c"}" stroke-width="{0.9 if i == 3 else 0.4}"/>')
+                text(x + w / 2, y + 3.0, "A" + str(i + 1), 1.5, INK_DIM, 700, check=False)
+                if NAMES[i]:
+                    rect(x + 1.2, y + h - 2.4, w - 2.4, 1.0, PCOL[i], 0.4)
+                    text(x + w / 2, y + h / 2 + 1.2, NAMES[i], 1.45 if len(NAMES[i]) > 5 else 1.7, INK, 700, check=False)
+        # right: the song list and the variation (the tracks are on the MAIN page)
+        rect(99, 15, 90, 77.0, CASE, 0)
+        rect(99, 15, 90, 50.4, GRAPH, 1.2)
+        text(101.5, 19.2, "SONG", 1.8, CREAM, 700, "start", 0.3)
+        text(186.5, 19.2, "PAD      BARS   FILL", 1.4, "#8f8a7c", 700, "end", 0.2)
+        rows = [("INTRO", "A1", 4, ""), ("VERSE", "A2", 16, ""), ("HOOK", "A4", 8, "FILL"), ("VERSE 2", "A3", 16, ""),
+                ("HOOK", "A4", 8, ""), ("HOOK 2", "A5", 8, "FILL"), ("BRIDGE", "A6", 8, ""), ("BREAK", "A7", 4, ""),
+                ("HOOK 2", "A5", 8, ""), ("OUTRO", "A8", 4, "")]
+        for r, (nm, pd, bars, fill) in enumerate(rows):
+            y = 21.2 + r * 4.3
+            play = r == 2
+            rect(100.4, y, 87.2, 3.9, "#55534f" if play else "#323130", 0.5)
+            if play:
+                rect(100.4, y, 1.0, 3.9, RED, 0.3)
+            text(102.6, y + 2.8, f"{r + 1:2d}", 1.5, "#8f8a7c", 700, "start", check=False)
+            text(108.0, y + 2.8, nm, 1.7, CREAM, 700, "start", check=False)
+            text(158.0, y + 2.8, pd, 1.6, LCD, 700, "middle", check=False)
+            text(170.5, y + 2.8, str(bars), 1.6, CREAM, 700, "middle", check=False)
+            if fill:
+                text(182.0, y + 2.8, fill, 1.4, "#d6a640", 700, "middle", check=False)
+        # buttons under the list
+        BWS = 90 / 6
+        for i, lb in enumerate(("INSERT", "DELETE", "CLEAR", "CLR ALL", "UNDO", "MIDI")):
+            rect(99 + i * BWS + 0.4, 67.2, BWS - 0.8, 6.2, GRAPH, 0.8)
+            text(99 + i * BWS + BWS / 2, 71.0, lb, 1.45, CREAM, 700, check=False)
+        # variation: the six parts and MAKE SONG
+        rect(99, 75.2, 90, 16.6, SECTION, 1.2, EDGE)
+        text(101.5, 79.4, "VARIATION", 1.7, INK, 900, "start", 0.3)
+        PW = 84 / 6
+        PARTS = ["INTRO", "VERSE", "HOOK", "BRIDGE", "BREAK", "OUTRO"]
+        PC = ["#a9b98c", "#8f8a7c", "#d6a640", "#9a6fa8", "#6f8fa8", "#c87a4a"]
+        for i, lb in enumerate(PARTS):
+            x = 101 + i * PW
+            rect(x + 0.3, 81.0, PW - 0.6, 5.6, GRAPH, 0.8)
+            rect(x + 1.2, 85.4, PW - 2.4, 0.7, PC[i], 0.3)
+            text(x + PW / 2, 84.3, lb, 1.4, CREAM, 700, check=False)
+        rect(146.0, 87.4, 41.0, 3.8, RED, 0.8)
+        text(166.5, 89.9, "MAKE SONG", 1.5, CREAM, 700, check=False)
+        text(101.5, 90.2, "PART: pad as song part", 1.2, INK_DIM, 700, "start", check=False)
     prev = svg.replace("</svg>", "".join(out) + "</svg>")
     open("/tmp/hh_preview.svg", "w").write(prev)
     import subprocess

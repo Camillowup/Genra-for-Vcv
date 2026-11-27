@@ -481,6 +481,13 @@ inline int drumPos(int voice) {
 }
 
 struct GenraChop;
+// the SONG page (Umbau 2026): ABLAUF's engine, owned by GENRA CHOP (ChopAblauf.cpp)
+struct ChopAblauf;
+ChopAblauf* songNew(GenraChop* host);
+void songDelete(ChopAblauf* s);
+void songProcess(ChopAblauf* s, GenraChop* host, const engine::Module::ProcessArgs& args);
+json_t* songToJson(ChopAblauf* s);
+void songFromJson(ChopAblauf* s, json_t* j);
 // every GENRA CHOP alive (GENRA CHOP ABLAUF checks its host here; the epoch changes when one goes)
 struct ChopRegistry {
 	std::mutex m;
@@ -521,9 +528,19 @@ struct GenraChop : Module {
 		// 2.8: MIDI-MAP of the buttons and fields (GenraChop.cpp: MAP_BTNS, MAP_FLDS), after the knobs
 		BTN_PARAM = NUM_PARAMS,
 		FLD_PARAM = BTN_PARAM + 27,
-		MAP_END = FLD_PARAM + 11
+		MAP_END = FLD_PARAM + 11,
+		// Umbau 2026: the pages MAIN | SONG and the SONG page (ABLAUF): its buttons and fields (as ABLAUF's, for
+		// MIDI-MAP), PATT / SONG, the 16 pattern pads of the bank, the song list's row and GO
+		PAGE_PARAM = MAP_END,
+		SBTN_PARAM,
+		SFLD_PARAM = SBTN_PARAM + 19,
+		SMODE_PARAM = SFLD_PARAM + 1,
+		SPAD_PARAM,
+		SROW_PARAM = SPAD_PARAM + 16,
+		SGO_PARAM,
+		SONG_END
 	};
-	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, NUM_INPUTS };
+	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, ROWCV_INPUT, PADCV_INPUT, NEXT_INPUT, PREV_INPUT, NUM_INPUTS };
 	enum OutputId {
 		ENUMS(DRUM_OUTPUT, 8),
 		ENUMS(BASS_OUTPUT, 5),
@@ -536,8 +553,11 @@ struct GenraChop : Module {
 		CLK_OUTPUT,
 		RST_OUTPUT,
 		BAR_OUTPUT,
+		END_OUTPUT, // the SONG page (Umbau 2026)
+		ROW_OUTPUT,
 		NUM_OUTPUTS
 	};
+	ChopAblauf* song = nullptr; // the SONG page's engine
 
 	// ---- state (saved)
 	Settings set;
@@ -717,7 +737,33 @@ struct GenraChop : Module {
 	std::atomic<int> undoCount{0};
 
 	GenraChop() {
-		config(MAP_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		config(SONG_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		configSwitch(PAGE_PARAM, 0.f, 1.f, 0.f, "Page", {"MAIN", "SONG"});
+		paramQuantities[PAGE_PARAM]->randomizeEnabled = false;
+		for (int i = 0; i < 19; i++) {
+			configButton(SBTN_PARAM + i, string::f("SONG button %d (for MIDI-MAP)", i + 1));
+			paramQuantities[SBTN_PARAM + i]->randomizeEnabled = false;
+		}
+		configParam(SFLD_PARAM, 0.f, 1.f, 0.f, "SONG FORM select (for MIDI-MAP: a knob goes through the list)", " %", 0.f, 100.f);
+		paramQuantities[SFLD_PARAM]->randomizeEnabled = false;
+		paramQuantities[SFLD_PARAM]->resetEnabled = false;
+		configSwitch(SMODE_PARAM, 0.f, 1.f, 0.f, "PATT / SONG", {"PATT", "SONG"});
+		paramQuantities[SMODE_PARAM]->randomizeEnabled = false;
+		for (int i = 0; i < 16; i++) {
+			configButton(SPAD_PARAM + i, string::f("Pattern pad %d of the bank (SONG page; MIDI-MAP can press it)", i + 1));
+			paramQuantities[SPAD_PARAM + i]->randomizeEnabled = false;
+		}
+		configParam(SROW_PARAM, 0.f, 1.f, 0.f, "Song row (picks a row of the song list)", " %", 0.f, 100.f);
+		paramQuantities[SROW_PARAM]->randomizeEnabled = false;
+		paramQuantities[SROW_PARAM]->resetEnabled = false;
+		configButton(SGO_PARAM, "Song: play from the row picked");
+		paramQuantities[SGO_PARAM]->randomizeEnabled = false;
+		configInput(ROWCV_INPUT, "Song row CV (0-10 V over the song list, from the next bar)");
+		configInput(PADCV_INPUT, "Pattern pad CV (0-10 V over the 64 pads, at the end of the pattern)");
+		configInput(NEXT_INPUT, "Next (song row at the next bar / pad at the end of the pattern)");
+		configInput(PREV_INPUT, "Previous (song row / pad)");
+		configOutput(END_OUTPUT, "End of the song (trigger)");
+		configOutput(ROW_OUTPUT, "New song row (trigger)");
 		configMapCtls(this, BTN_PARAM, 27, FLD_PARAM, 11);
 		configParam(BPM_PARAM, 50.f, 200.f, 92.f, "Tempo", " BPM")->snapEnabled = true;
 		configParam(SWING_PARAM, 50.f, 75.f, 58.f, "Swing", "%");
@@ -783,9 +829,11 @@ struct GenraChop : Module {
 			gi.song = &songPub;
 			genralink::hub().addGenra(this, gi);
 		}
+		song = songNew(this);
 	}
 
 	~GenraChop() {
+		songDelete(song);
 		genralink::hub().gone(this);
 		ChopRegistry::get().remove(this);
 		delete chops;
@@ -1069,6 +1117,8 @@ struct GenraChop : Module {
 
 	void process(const ProcessArgs& args) override {
 		float sr = args.sampleRate;
+		if (song)
+			songProcess(song, this, args); // the SONG page first: a pattern it hands over is taken below
 		tick++;
 		// ---- a new sample / break from the worker thread
 		ChopSet* c = incoming.exchange(nullptr);
@@ -1651,6 +1701,8 @@ struct GenraChop : Module {
 			json_array_append_new(jm, json_real(v));
 		json_object_set_new(r, "move", jm);
 		patToJson(r, pat);
+		if (song)
+			json_object_set_new(r, "song", songToJson(song)); // the SONG page (Umbau 2026)
 		return r;
 	}
 
@@ -1667,6 +1719,10 @@ struct GenraChop : Module {
 	uint32_t mapCode = 0; // bumped by dataFromJson (MIDI-MAP of the buttons and fields)
 	void dataFromJson(json_t* r) override {
 		mapCode++;
+		if (song) {
+			if (json_t* sj = json_object_get(r, "song"))
+				songFromJson(song, sj);
+		}
 		set.style = clamp(geti(r, "style", set.style), 0, NUM_STYLES - 1);
 		set.keyAuto = getb(r, "keyAuto", true);
 		set.key.root = clamp(geti(r, "keyRoot", 5), 0, 11);

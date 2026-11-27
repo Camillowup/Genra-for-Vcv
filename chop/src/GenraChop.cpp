@@ -454,7 +454,23 @@ struct WarpBpm : widget::Widget {
 	}
 };
 
+// the SONG page (ChopAblauf.cpp, Umbau 2026)
+void buildSongPage(widget::Widget* page, GenraChop* host, const uint32_t* code,
+                   std::function<void(HHButton*, const std::string&, const std::string&)> reg,
+                   std::function<void(HHField*, const std::string&, const std::string&)> regField, std::string* msg,
+                   float* msgTime);
+void songStep(GenraChop* host, float dt);
+void songRequest(ChopAblauf* s, int what);
+
 struct GenraChopWidget : ModuleWidget, ml::LearnHost {
+	widget::Widget* songPage = nullptr;      // the page SONG (over the panel)
+	std::vector<widget::Widget*> mainOnly;    // what the page SONG covers (shown on MAIN only)
+	std::string songMsg;
+	float songMsgTime = 0.f;
+	int pageShown = -1;
+	bool songPageOn() const {
+		return module && module->params[GenraChop::PAGE_PARAM].getValue() >= 0.5f;
+	}
 	bool mapDone = false;
 	ml::Learner learn;
 	HHLcd* lcd = nullptr;
@@ -533,13 +549,19 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			float now = (float) system::getTime();
 			if (!m->running && now - lastStop < 0.5f)
 				m->reqKill = true; // twice: cut the chops still ringing too
+			if (songPageOn() && m->song) { // the page SONG: the song stops (twice: back to its start)
+				songRequest(m->song, 2);
+				return;
+			}
 			m->running = false;
 			lastStop = now;
 		});
 		stop->symbol = 2;
 		learnButton(stop, "stop", "STOP");
 		HHButton* play = button(hhl::PLAY, "PLAY", C_RED, [=]() {
-			if (m)
+			if (m && songPageOn() && m->song)
+				songRequest(m->song, 1); // the page SONG: the pad (PATT) or the song from the row picked
+			else if (m)
 				m->running = true;
 		});
 		play->symbol = 1;
@@ -895,6 +917,44 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		}
 		HHBars* bars = at<HHBars>(hhl::BARS);
 		bars->module = m;
+		// ---- the pages MAIN | SONG (Umbau 2026): what the page SONG covers is shown on MAIN only
+		{
+			auto mmR = [](float x, float y, float w, float h) { return math::Rect(mm2px(Vec(x, y)), mm2px(Vec(w, h))); };
+			const math::Rect cover[4] = {mmR(4, 15, 92, 24.6), mmR(3, 41.2, 51.5, 50.6), mmR(99, 15, 90, 77.0),
+			                             mmR(4, 33.2, 92, 6.2)};
+			for (widget::Widget* w : children) {
+				if (w == getPanel())
+					continue;
+				math::Rect b = w->box;
+				for (const math::Rect& c : cover)
+					if (c.contains(b.getCenter())) {
+						mainOnly.push_back(w);
+						break;
+					}
+			}
+		}
+		HHButton* tabMain = button(hhl::TAB_MAIN, "MAIN", C_GRAPH, [=]() {
+			if (m)
+				m->params[M::PAGE_PARAM].setValue(0.f);
+		});
+		tabMain->colOf = [=]() { return songPageOn() ? C_GRAPH : C_RED; };
+		learnButton(tabMain, "pagemain", "PAGE MAIN");
+		HHButton* tabSong = button(hhl::TAB_SONG, "SONG", C_GRAPH, [=]() {
+			if (m)
+				m->params[M::PAGE_PARAM].setValue(1.f);
+		});
+		tabSong->colOf = [=]() { return songPageOn() ? C_RED : C_GRAPH; };
+		if (m)
+			tabSong->map(m, M::PAGE_PARAM, &m->mapCode); // MIDI-MAP: over half SONG, under half MAIN
+		learnButton(tabSong, "pagesong", "PAGE SONG");
+		songPage = new widget::Widget;
+		songPage->box = math::Rect(Vec(0, 0), box.size);
+		songPage->visible = false;
+		addChild(songPage);
+		buildSongPage(songPage, m, m ? &m->mapCode : nullptr,
+		              [=](HHButton* b, const std::string& id, const std::string& lab) { learnButton(b, id, lab); },
+		              [=](HHField* f, const std::string& id, const std::string& lab) { learnField(f, id, lab); }, &songMsg,
+		              &songMsgTime);
 		// jacks
 		auto in = [&](const float* p, int id) { addInput(createInputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
 		auto out = [&](const float* p, int id) { addOutput(createOutputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
@@ -919,6 +979,13 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		out(hhl::CLK_OUT, M::CLK_OUTPUT);
 		out(hhl::RST_OUT, M::RST_OUTPUT);
 		out(hhl::BAR_OUT, M::BAR_OUTPUT);
+		// the page SONG's jacks
+		in(hhl::ROWCV_IN, M::ROWCV_INPUT);
+		in(hhl::PADCV_IN, M::PADCV_INPUT);
+		in(hhl::NEXT_IN, M::NEXT_INPUT);
+		in(hhl::PREV_IN, M::PREV_INPUT);
+		out(hhl::END_OUT, M::END_OUTPUT);
+		out(hhl::ROW_OUT, M::ROW_OUTPUT);
 	}
 
 	static void chooseStyle(GenraChop* m, int s) {
@@ -949,6 +1016,20 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			if (GenraChop* mm = dynamic_cast<GenraChop*>(module))
 				mapCtls(this, mm, GenraChop::BTN_PARAM, MAP_BTNS, 27, GenraChop::FLD_PARAM, MAP_FLDS, 11, &mm->mapCode);
 			mapDone = true;
+		}
+		{ // the page shown
+			int pg = songPageOn() ? 1 : 0;
+			if (pg != pageShown) {
+				pageShown = pg;
+				for (widget::Widget* w : mainOnly)
+					w->visible = pg == 0;
+				if (songPage)
+					songPage->visible = pg == 1;
+			}
+			float dt = (float) APP->window->getLastFrameDuration();
+			if (songMsgTime > 0.f)
+				songMsgTime -= dt;
+			songStep(dynamic_cast<GenraChop*>(module), dt);
 		}
 		if (GenraChop* m = dynamic_cast<GenraChop*>(module)) {
 			m->collectTrash();

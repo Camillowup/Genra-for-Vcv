@@ -14,7 +14,6 @@ void init(Plugin* p) {
 	pluginInstance = p;
 	p->addModel(modelGenraChop);
 	p->addModel(modelChopGrid);
-	p->addModel(modelChopAblauf);
 	p->addModel(modelChopFx);
 	p->addModel(modelChopBreak);
 	// the shared modules (Umbau 2026)

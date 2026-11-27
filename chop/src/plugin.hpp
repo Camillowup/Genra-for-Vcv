@@ -7,7 +7,6 @@ using namespace rack;
 extern Plugin* pluginInstance;
 extern Model* modelGenraChop;
 extern Model* modelChopGrid;
-extern Model* modelChopAblauf;
 extern Model* modelChopFx;
 extern Model* modelChopBreak;
 extern Model* modelKratz;    // Umbau 2026: from GENRA Test, in GENRA CHOP's look
