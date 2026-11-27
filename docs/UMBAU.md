@@ -60,3 +60,7 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
 - 3f: MAP-X: fertige Belegung für GENRA CHOP (`chopTable`), mit `GENRA_LOOK == 1` automatisch; IDs mit `static_assert`
   in `GenraChop.cpp` abgesichert.
 - Version 2.9.0. Erster Build: Push ohne `[skip ci]` (Ablauf `build-chop.yml`).
+
+## Schritt 4: GENRA TECHNO (27. Nov. 2026)
+- 4a: Technogen `dev` (2.0.10) nach `techno/` kopiert; die eigene Link-Kopie ist weg (`techno/src/shared.cpp`, gemeinsame
+  Knöpfe über `core/Family.hpp`); GENRA TECHNO füllt `SongPub` (Position, Drum-Schritte) für SCHLAG.
