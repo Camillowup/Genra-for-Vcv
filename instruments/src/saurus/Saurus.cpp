@@ -6,9 +6,9 @@
 // After KURBEL (src/kurbel/Kurbel.cpp).
 #include "../ui/MapOverlay.hpp"
 #include "../plugin.hpp"
-#include "../../../src/Follow.hpp"
-#include "../../../src/jiant/JiantUI.hpp"
-#include "../../../src/ui/Look.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/jiant/JiantUI.hpp"
+#include "../../../shared/src/ui/Look.hpp"
 #include "SaurusCore.hpp"
 #include "SaurusLayout.hpp"
 #include <atomic>

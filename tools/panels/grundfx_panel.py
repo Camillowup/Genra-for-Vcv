@@ -211,8 +211,8 @@ if not PREVIEW:
     lines.append(f"static const float LINK[4] = {{{W - 16.2:.3f}f, 5.300f, 5.000f, 1.080f}};  // the LINK bar")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "grund"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "grund", "GrundFxLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "grund"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "grund", "GrundFxLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/GrundFx.svg and src/grund/GrundFxLayout.hpp")
     sys.exit(0)
 

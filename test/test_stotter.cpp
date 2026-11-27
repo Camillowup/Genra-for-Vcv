@@ -1,6 +1,6 @@
 // STOTTER engine: transparency, kills, stutter timing, quantised launch, all effects stable, clock, capture loop.
 // g++ -O2 -std=c++17 test/test_stotter.cpp -o /tmp/test_stotter && /tmp/test_stotter
-#include "../src/stotter/StotterDsp.hpp"
+#include "../shared/src/stotter/StotterDsp.hpp"
 #include <cstdio>
 #include <vector>
 using namespace gstot;

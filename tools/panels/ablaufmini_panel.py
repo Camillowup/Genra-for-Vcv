@@ -178,8 +178,8 @@ if not PREVIEW:
     lines.append("static const float DISPLAY[4] = {%.3ff, %.3ff, %.3ff, %.3ff};" % DISPLAY)
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "box"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "box", "AblaufMiniLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "box"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "box", "AblaufMiniLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/AblaufMini.svg and src/box/AblaufMiniLayout.hpp")
     sys.exit(0)
 

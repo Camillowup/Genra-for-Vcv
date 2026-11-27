@@ -1,5 +1,5 @@
 // Tests for SCHLAG's parts without Rack (src/schlag/SchlagDsp.hpp): g++ -std=gnu++17 -O2 test/test_schlag.cpp
-#include "../src/schlag/SchlagDsp.hpp"
+#include "../shared/src/schlag/SchlagDsp.hpp"
 #include <cassert>
 #include <cstdio>
 

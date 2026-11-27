@@ -223,8 +223,8 @@ if not PREVIEW:
     lines.append(f"static const float PRESETF[4] = {{{PF[0]:.3f}f, {PF[1]:.3f}f, {PF[2]:.3f}f, {PF[3]:.3f}f}};  // field x, y, w, h")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "funke"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "funke", "FunkeLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "funke"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "funke", "FunkeLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Funke.svg and src/funke/FunkeLayout.hpp")
     sys.exit(0)
 

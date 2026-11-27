@@ -7,10 +7,10 @@
 // recorder, arpeggiator or sequencer: GENRA plays it.
 #include "../ui/MapOverlay.hpp"
 #include "../plugin.hpp"
-#include "../../../src/Follow.hpp"
-#include "../../../src/jiant/JiantUI.hpp"
-#include "../../../src/ui/Look.hpp"
-#include "../../../src/genrafx/GenraFxDsp.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/jiant/JiantUI.hpp"
+#include "../../../shared/src/ui/Look.hpp"
+#include "../../../shared/src/genrafx/GenraFxDsp.hpp"
 #include "../../miaoucore/miaoucore.h"
 #include "MiaouLayout.hpp"
 #include <atomic>

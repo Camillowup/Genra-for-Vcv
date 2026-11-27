@@ -213,8 +213,8 @@ if not PREVIEW:
                  f"{DISPLAY[3]:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "grund"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "grund", "GrundLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "grund"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "grund", "GrundLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Grund.svg and src/grund/GrundLayout.hpp")
     sys.exit(0)
 

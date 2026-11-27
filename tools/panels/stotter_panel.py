@@ -212,8 +212,8 @@ if not PREVIEW:
         lines.append(f"static const float {n}[4] = {{{x:.3f}f, {y:.3f}f, {w:.3f}f, {h:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "stotter"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "stotter", "StotterLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "stotter"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "stotter", "StotterLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print(f"wrote res/Stotter.svg and src/stotter/StotterLayout.hpp "
           f"({sum(k not in ('input', 'output') for k, *_ in comps)} controls, "
           f"{sum(k == 'input' for k, *_ in comps)} inputs, {sum(k == 'output' for k, *_ in comps)} outputs)")

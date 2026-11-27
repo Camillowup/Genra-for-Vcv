@@ -201,8 +201,8 @@ if not PREVIEW:
         lines.append(f"static const float {n}[4] = {{{v[0]:.3f}f, {v[1]:.3f}f, {v[2]:.3f}f, {v[3]:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "box"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "box", "BoxLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "box"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "box", "BoxLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/GenraBox.svg and src/box/BoxLayout.hpp")
     sys.exit(0)
 

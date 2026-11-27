@@ -224,8 +224,8 @@ if not PREVIEW:
     lines.append(f"static const float PFIELD[4] = {{{PFIELD[0]:.3f}f, {PFIELD[1]:.3f}f, {PFIELD[2]:.3f}f, {PFIELD[3]:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "mono"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "mono", "MonoLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "mono"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "mono", "MonoLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/GenraMono.svg and src/mono/MonoLayout.hpp")
     sys.exit(0)
 

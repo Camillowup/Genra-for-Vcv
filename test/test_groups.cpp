@@ -2,9 +2,9 @@
 // one of the five groups, the table names no preset that is gone, and every group is used. (GOLANA's names come from
 // its core: its table is checked against the same rules only.)
 // g++ -O2 -std=c++17 test/test_groups.cpp -o /tmp/test_groups && /tmp/test_groups
-#include "../src/ui/SoundGroups.hpp"
-#include "../src/funke/FunkePresets.hpp"
-#include "../src/schmelz/SchmelzPresets.hpp"
+#include "../shared/src/ui/SoundGroups.hpp"
+#include "../shared/src/funke/FunkePresets.hpp"
+#include "../shared/src/schmelz/SchmelzPresets.hpp"
 #include "../instruments/src/umlauf/UmlaufPresets.h"
 #include <cstdio>
 #include <cstring>

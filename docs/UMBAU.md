@@ -12,10 +12,17 @@ weiter von main). Plan und Entscheidungen: Project-2501, `projekte/genra-umbau.m
 | `instruments/` | GENRA Instruments (alle 22, TECHNO-Look) | 5 |
 | `neon/` | GENRA Neon Punk (aus testmodulesvcv) | 6 |
 | `winglink/` | WING-LINK (aus Repo Wing-link-for-vcv-rack) | 7 |
-| `src/`, `res/` usw. im Hauptordner | altes Plugin GENRA, wird in Schritt 8 entfernt | 8 |
+| `res/`, `Makefile`, `plugin.json` im Hauptordner | altes Plugin GENRA (Code jetzt in `shared/src/`), wird in Schritt 8 entfernt | 8 |
 
 ## Builds
 Pro Plugin ein eigener Ablauf `.github/workflows/build-<ordner>.yml`: läuft nur auf dem Zweig `umbau` und nur, wenn sich
 der eigene Ordner oder `shared/` ändert; solange der Ordner leer ist, baut er nichts. Artifact: `<ordner>-windows`.
 Mac nur von Hand (Actions › Run workflow). Der alte Ablauf `main.yml` läuft nur noch auf dev, main, release.
 Kein Release aus den neuen Abläufen; Release erst auf Bastians „Release“.
+
+## Fortschritt
+- Schritt 1 (27.11.): Ordner und Build-Abläufe.
+- Schritt 2a (27.11.): der ganze bisherige Code aus `src/` liegt jetzt in `shared/src/` (eine Stelle). Das alte Plugin
+  GENRA, GENRA Instruments (`#include "../../shared/src/…"`), die Tests und die Panel-Generatoren zeigen dorthin.
+  Ohne Funktionsänderung; alles übersetzt fehlerfrei (Syntaxprüfung gegen die Rack-Header).
+  Hinweis: GENRA Test holt `src/` weiter vom Zweig main, dort ist nichts verschoben.

@@ -250,8 +250,8 @@ if not PREVIEW:
     lines.append(f"static const float STRIP_X0 = {SX[0]:.3f}f;  // left edge of the first strip")
     lines.append(f"static const float MASTER_X = {MX:.3f}f;  // left edge of the master section")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "schlag"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "schlag", "SchlagLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "schlag"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "schlag", "SchlagLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Schlag.svg and src/schlag/SchlagLayout.hpp")
     sys.exit(0)
 

@@ -2,7 +2,7 @@
 // level, is silent after the release; stability at all sample rates and extreme knobs; the octaver and the sidechain.
 // g++ -O2 -std=c++17 test/test_grund.cpp -o /tmp/test_grund && /tmp/test_grund [wav-dir]
 #include <algorithm>
-#include "../src/grund/GrundPresets.hpp"
+#include "../shared/src/grund/GrundPresets.hpp"
 #include <cstdio>
 #include <memory>
 #include <vector>

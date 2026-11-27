@@ -1,5 +1,5 @@
 // storage round trip + v2 migration + robustness
-#include "../src/genra/Engine.hpp"
+#include "../shared/src/genra/Engine.hpp"
 #include <cstdio>
 #include <cstdlib>
 using namespace genra;

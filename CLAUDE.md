@@ -12,3 +12,4 @@ kein Release ohne ausdrückliches „Release“ · wenige Pushes, Commits nur mi
 
 **In diesem Repo:** `PROJEKT.md` (Stand, Arbeitsweise), `docs/UEBERSICHT.md` (wo liegt was), `docs/DESIGN.md` (Look),
 `docs/MERKLISTE.md` (Offenes). Gemeinsame Teile in `src/` werden auch von GENRA Test und (als Kopie von `link/`) GENRA CHOP benutzt.
+**Umbau 2026 (Zweig `umbau`):** dort liegt der Code in `shared/src/`; Stand und Plan in `docs/UMBAU.md`.

@@ -205,8 +205,8 @@ if not PREVIEW:
     lines.append(f"static const float PRESETF[4] = {{{PF[0]:.3f}f, {PF[1]:.3f}f, {PF[2]:.3f}f, {PF[3]:.3f}f}};  // field x, y, w, h")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "schmelz"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "schmelz", "SchmelzLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "schmelz"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "schmelz", "SchmelzLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Schmelz.svg and src/schmelz/SchmelzLayout.hpp")
     sys.exit(0)
 

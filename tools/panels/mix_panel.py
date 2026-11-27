@@ -230,8 +230,8 @@ if not PREVIEW:
         lines.append(f"static const float {n}[4] = {{{x:.3f}f, {y:.3f}f, {w:.3f}f, {h:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "mix"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "mix", "MixLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "mix"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "mix", "MixLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Mix.svg and src/mix/MixLayout.hpp")
     sys.exit(0)
 

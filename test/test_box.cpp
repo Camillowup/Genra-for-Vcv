@@ -2,7 +2,7 @@
 // GENRA BOX voices (src/box/BoxVoices.hpp): every preset of GENRA MONO, FUNKE and SCHMELZ with the macros at 0, 0.5 and 1
 // plays a finite, audible phrase that stays below 12 V, and the macros change the sound.
 // g++ -std=gnu++17 -O2 test/test_box.cpp -o tb && ./tb
-#include "../src/box/BoxVoices.hpp"
+#include "../shared/src/box/BoxVoices.hpp"
 #include <cstdio>
 #include <vector>
 

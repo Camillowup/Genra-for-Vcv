@@ -3,7 +3,7 @@
 // state in static variables, so a copy of the library is an engine of its own.
 #pragma once
 #include <string>
-#include "../../jiantcore/drumcore.h"
+#include "../../../jiantcore/drumcore.h"
 
 struct DrumCore {
 	const jdx_api* api = nullptr;

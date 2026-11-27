@@ -7,9 +7,9 @@
 // its 44.1 kHz audio resampled to Rack's rate. After MATH (src/math/Math.cpp).
 #include "../ui/MapOverlay.hpp"
 #include "../plugin.hpp"
-#include "../../../src/Follow.hpp"
-#include "../../../src/jiant/JiantUI.hpp"
-#include "../../../src/ui/Look.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/jiant/JiantUI.hpp"
+#include "../../../shared/src/ui/Look.hpp"
 #include "SwarmCore.hpp"
 #include "SwarmLayout.hpp"
 #include <atomic>

@@ -4,8 +4,8 @@
 // CLOCK RESET) and Follow GENRA as on every instrument of the family.
 #include "../ui/MapOverlay.hpp"
 #include "../plugin.hpp"
-#include "../../../src/Follow.hpp"
-#include "../../../src/jiant/JiantUI.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/jiant/JiantUI.hpp"
 #include "LiedCore.hpp"
 #include "LiedDsp.hpp"
 #include "LiedLayout.hpp"

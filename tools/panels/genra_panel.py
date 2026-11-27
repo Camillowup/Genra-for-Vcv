@@ -387,7 +387,7 @@ elif REAL:
     lines.append(f"static const float DISPLAY[4] = {{{dx:.3f}f, {dy:.3f}f, {dw:.3f}f, {dh:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    open(os.path.join(ROOT, "src", "genra", "Layout.hpp"), "w").write("\n".join(lines) + "\n")
+    open(os.path.join(ROOT, "shared", "src", "genra", "Layout.hpp"), "w").write("\n".join(lines) + "\n")
     print(f"wrote res/Genra.svg and src/genra/Layout.hpp ({len(components)} components)")
 else:
     open(sys.argv[2] if len(sys.argv) > 2 else "genra_panel_mock.svg", "w").write("\n".join(out))

@@ -1,6 +1,6 @@
 // GENRA FX DSP: the reverb and the delay stay finite and bounded at every extreme, decay about as long as set, the
 // delay hits its division, silence stays silence. Also prints the CPU cost. Build: g++ -std=gnu++17 -O2
-#include "../src/genrafx/GenraFxDsp.hpp"
+#include "../shared/src/genrafx/GenraFxDsp.hpp"
 #include <chrono>
 #include <cstdio>
 #include <random>

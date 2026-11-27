@@ -205,8 +205,8 @@ if not PREVIEW:
     lines.append(f"static const float SYNC[4] = {{{W - 16.2:.3f}f, 5.300f, 5.000f, 1.080f}};  // the SYNC bar")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "genrafx"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "genrafx", "GenraFxLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "genrafx"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "genrafx", "GenraFxLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/GenraFx.svg and src/genrafx/GenraFxLayout.hpp")
     sys.exit(0)
 # ---------------------------------------------------------------- preview: Rack components + mock display

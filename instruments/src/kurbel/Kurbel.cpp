@@ -6,9 +6,9 @@
 // After GENRA Instruments' ANIMAL (instruments/src/jiant/Animal.cpp) and MATH.
 #include "../ui/MapOverlay.hpp"
 #include "../plugin.hpp"
-#include "../../../src/Follow.hpp"
-#include "../../../src/jiant/JiantUI.hpp"
-#include "../../../src/ui/Look.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/jiant/JiantUI.hpp"
+#include "../../../shared/src/ui/Look.hpp"
 #include "KurbelCore.hpp"
 #include "KurbelLayout.hpp"
 #include <atomic>

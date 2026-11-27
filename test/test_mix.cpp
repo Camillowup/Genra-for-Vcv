@@ -1,6 +1,6 @@
 // MIX engine: unity path, level curve, EQ shelves, balance, mute/solo, sends/returns A and B, ducking, width, limiter.
 // g++ -O2 -std=c++17 test/test_mix.cpp -o /tmp/test_mix && /tmp/test_mix
-#include "../src/mix/MixDsp.hpp"
+#include "../shared/src/mix/MixDsp.hpp"
 #include <cstdio>
 #include <memory>
 #include <vector>

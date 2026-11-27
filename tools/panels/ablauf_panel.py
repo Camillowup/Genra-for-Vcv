@@ -232,8 +232,8 @@ if not PREVIEW:
         lines.append(f"static const float {n}[4] = {{{x:.3f}f, {y:.3f}f, {w:.3f}f, {h:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    os.makedirs(os.path.join(ROOT, "src", "ablauf"), exist_ok=True)
-    open(os.path.join(ROOT, "src", "ablauf", "AblaufLayout.hpp"), "w").write("\n".join(lines) + "\n")
+    os.makedirs(os.path.join(ROOT, "shared", "src", "ablauf"), exist_ok=True)
+    open(os.path.join(ROOT, "shared", "src", "ablauf", "AblaufLayout.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/Ablauf.svg and src/ablauf/AblaufLayout.hpp")
     sys.exit(0)
 

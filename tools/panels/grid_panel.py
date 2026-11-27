@@ -313,7 +313,7 @@ if REAL:
     lines.append(f"static const float VELLANE[2] = {{{vy0-dy:.3f}f, {vy1-dy:.3f}f}};")
     lines.append(f"static const int HP = {HP};")
     lines.append("}")
-    open(os.path.join(ROOT, "src", "grid", "LayoutGrid.hpp"), "w").write("\n".join(lines) + "\n")
+    open(os.path.join(ROOT, "shared", "src", "grid", "LayoutGrid.hpp"), "w").write("\n".join(lines) + "\n")
     print("wrote res/GenraGrid.svg and src/grid/LayoutGrid.hpp")
     sys.exit(0)
 

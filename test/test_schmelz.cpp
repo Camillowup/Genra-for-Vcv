@@ -1,7 +1,7 @@
 // SCHMELZ engine: pitch of every registration, octave and solo sound, envelope times, split, level, and stability of
 // the whole chain at all sample rates and extreme settings.
 // g++ -O2 -std=c++17 test/test_schmelz.cpp -o /tmp/test_schmelz && /tmp/test_schmelz
-#include "../src/schmelz/SchmelzPresets.hpp"
+#include "../shared/src/schmelz/SchmelzPresets.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>

@@ -2,7 +2,7 @@
 // time from the clock, and stability of every model × filter at all sample rates and extreme settings.
 // g++ -O2 -std=c++17 test/test_funke.cpp -o /tmp/test_funke && /tmp/test_funke [wav-dir]
 #include <algorithm>
-#include "../src/funke/FunkePresets.hpp"
+#include "../shared/src/funke/FunkePresets.hpp"
 #include <cstdio>
 #include <cstring>
 #include <memory>

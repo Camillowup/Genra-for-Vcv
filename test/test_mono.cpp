@@ -1,7 +1,7 @@
 // GENRA MONO engine: pitch, stability of every filter at full resonance and drive, self-oscillation, envelopes.
 // g++ -O2 -std=c++17 test/test_mono.cpp -o /tmp/test_mono && /tmp/test_mono
 #include <algorithm>
-#include "../src/mono/MonoPresets.hpp"
+#include "../shared/src/mono/MonoPresets.hpp"
 #include <cstdio>
 #include <vector>
 using namespace gmono;
