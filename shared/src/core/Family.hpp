@@ -5,6 +5,7 @@
 // look with the same code. The shared modules include this, never a plugin's plugin.hpp.
 #pragma once
 #include <rack.hpp>
+#include "Palette.hpp"
 
 using namespace rack;
 

@@ -30,3 +30,12 @@ Kein Release aus den neuen Abläufen; Release erst auf Bastians „Release“.
   kopiert, mit seinen Engine-Tests im Ablauf `build-chop.yml`. Seine Kopie von `link/` bleibt vorerst; sie wird durch den
   gemeinsamen Code ersetzt, sobald die gemeinsamen Module von GENRA abgekoppelt sind. Syntaxprüfung und Engine-Tests ok.
 - 2c: GENRA CHOP benutzt jetzt den gemeinsamen Link-Code (`shared/src/link`, `shared/src/Follow.cpp` über `chop/src/shared.cpp`); die eigene Kopie `chop/src/link/` ist weg. Prüfung: alle Dateien übersetzen, keine fehlenden Funktionen.
+- 2d: Die gemeinsamen Module (SCHLAG, DRUM-X, MONO, FUNKE, SCHMELZ) brauchen nichts mehr vom GENRA-Hauptmodul:
+  - `core/Family.hpp`: Regler, `pluginInstance`, Modelle der gemeinsamen Module (statt GENRAs `plugin.hpp`).
+  - `core/GmDrums.hpp`: GM-Drum-Noten auf die acht Stimmen (vorher in GENRAs Engine).
+  - Link-Hub Version 3: `SongPub` (Position, Drum-Schritte, SONG-Pad, Pad-Name). SCHLAG liest daraus statt aus der
+    Genra-Klasse; GENRA CHOP füllt sie schon (Position, Drum-Schritte; SONG-Pad kommt in Schritt 3).
+  - Probe: alle fünf Module zusammen mit GENRA CHOP übersetzt, keine fehlenden Funktionen.
+- 2e: `core/Palette.hpp`: Farben pro Paket über `GENRA_LOOK` im Makefile (0 TECHNO, 1 RETRO; CHOP setzt 1).
+  Bildschirm, Hervorhebung und Spurfarben je Look; Felder und Knöpfe bleiben in beiden dunkel.
+- **Schritt 2 erledigt.** Weiter mit Schritt 3 (GENRA CHOP).
