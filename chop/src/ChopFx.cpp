@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA CHOP FX: two effect buses to play live, after the idea of the SP-404, in GENRA CHOP's look (36 HP).
+// GENRA CHOP FX: two effect buses to play live, after the idea of the SP-404, in GENRA CHOP's look (46 HP: with HALL and ECHO, Umbau 2026).
 //
 // Eight sources come in on their own (IN L/R, KICK, SNR, CH, OH, BASS, MEL L/R, PADS L/R); a selector over each says
 // where it goes: DRY, bus 1, bus 2 or both. Every source comes out again on its own jack (for WING-LINK: one fader each),
@@ -20,6 +20,8 @@
 #include "ChopFxLayout.hpp"
 #include "MidiLearn.hpp"
 #include "fx/FxEngine.hpp"
+#include "../../shared/src/Follow.hpp"
+#include "../../shared/src/schlag/SchlagLink.hpp"
 #include <atomic>
 
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
@@ -116,7 +118,10 @@ static std::string shortName(int f) {
 
 struct ChopFx : Module {
 	enum ParamId { IN_PARAM, OUT_PARAM, ENUMS(FX_PARAM, 2), ENUMS(C_PARAM, 6), FILT_PARAM, NUM_PARAMS,
-	                BTN_PARAM = NUM_PARAMS, FLD_PARAM = BTN_PARAM + 26, MAP_END = FLD_PARAM + 4 }; // 2.8: MIDI-MAP
+	                BTN_PARAM = NUM_PARAMS, FLD_PARAM = BTN_PARAM + 26, MAP_END = FLD_PARAM + 4, // 2.8: MIDI-MAP
+	                // Umbau 2026: HALL and ECHO (after GENRA FX). TYPE and TIME are selects (0..1 over the list)
+	                H_TYPE_PARAM = MAP_END, H_FREEZE_PARAM, H_PRE_PARAM, H_DAMP_PARAM, H_WIDTH_PARAM, H_SHIM_PARAM,
+	                E_MODE_PARAM, E_PING_PARAM, E_TONE_PARAM, E_TAPE_PARAM, E_DUCK_PARAM, E_WIDTH_PARAM, DET_END };
 	enum InputId {
 		INL_INPUT, INR_INPUT, KICK_INPUT, SNR_INPUT, CH_INPUT, OH_INPUT, BASS_INPUT, MELL_INPUT, MELR_INPUT, PADSL_INPUT,
 		PADSR_INPUT, CLK_INPUT, RST_INPUT,
@@ -141,7 +146,7 @@ struct ChopFx : Module {
 	// where the sound (at IN) and the clock come from (saved): the cables, or a GENRA CHOP without cables
 	enum Source { SRC_CABLES = 0, SRC_CHOP, SRC_CHOP_BRK, NUM_SOURCE_KINDS };
 	enum ClockSource { CLKSRC_CABLES = 0, CLKSRC_CHOP, NUM_CLOCK_KINDS };
-	std::atomic<int> audioSource{SRC_CABLES}, clockSource{CLKSRC_CABLES};
+	std::atomic<int> audioSource{SRC_CABLES}, clockSource{CLKSRC_CHOP}; // (Umbau 2026: the tempo from GENRA CHOP unless a cable comes)
 	int64_t linkedId = -1; // the GENRA CHOP (-1: automatic)
 	std::atomic<GenraChop*> host{nullptr}; // found by the panel; checked against the registry when one goes
 	std::atomic<bool> hostChanged{true};
@@ -177,6 +182,13 @@ struct ChopFx : Module {
 	std::atomic<int> activeBus{0};
 	ml::CtrlIn ctrl[ml::CTRLS];
 
+	// HALL and ECHO (Umbau 2026): what the buses' reverb and echoes take (audio thread)
+	SpaceDetail detail;
+	// SCHLAG's SEND A / SEND B without cables (Umbau 2026): A to bus 1, B to bus 2
+	follow::Ref schlagRef;
+	std::atomic<bool> takeSchlag{true};
+	std::atomic<bool> schlagNow{false}; // (for the LCD)
+	void onRemove(const RemoveEvent& e) override { follow::gone(this); }
 	// the tempo
 	Tempo tempo;
 	dsp::SchmittTrigger clkTrig, rstTrig;
@@ -188,7 +200,23 @@ struct ChopFx : Module {
 	float filtSeen = -1.f;
 
 	ChopFx() {
-		config(MAP_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		config(DET_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		configParam(H_TYPE_PARAM, 0.f, 1.f, 0.f, "HALL type (HALL, ROOM, PLATE, SPACE)");
+		paramQuantities[H_TYPE_PARAM]->randomizeEnabled = false;
+		configSwitch(H_FREEZE_PARAM, 0.f, 1.f, 0.f, "HALL freeze (holds the tail, the input closed)", {"Off", "On"});
+		configParam(H_PRE_PARAM, 0.f, 250.f, 0.f, "HALL pre-delay", " ms");
+		configParam(H_DAMP_PARAM, 0.f, 1.f, 0.f, "HALL damping (as TONE .. dark)", "%", 0.f, 100.f);
+		configParam(H_WIDTH_PARAM, 0.f, 1.5f, 1.f, "HALL width", "%", 0.f, 100.f);
+		configParam(H_SHIM_PARAM, 0.f, 1.f, 0.f, "HALL shimmer (an octave up in the tail)", "%", 0.f, 100.f);
+		configParam(E_MODE_PARAM, 0.f, 1.f, 0.f, "ECHO time (STRAIGHT, DOTTED, TRIPLET, FREE)");
+		paramQuantities[E_MODE_PARAM]->randomizeEnabled = false;
+		configSwitch(E_PING_PARAM, 0.f, 1.f, 0.f, "ECHO ping-pong (DELAY and TAPE ECHO)", {"Off", "On"});
+		configParam(E_TONE_PARAM, -1.f, 1.f, 0.f, "ECHO tone (dark .. thin, in the feedback)", "%", 0.f, 100.f);
+		configParam(E_TAPE_PARAM, 0.f, 1.f, 0.f, "ECHO tape (wow, flutter, saturation)", "%", 0.f, 100.f);
+		configParam(E_DUCK_PARAM, 0.f, 1.f, 0.f, "ECHO duck (the echoes step back while the input plays)", "%", 0.f, 100.f);
+		configParam(E_WIDTH_PARAM, 0.f, 1.5f, 1.f, "ECHO width", "%", 0.f, 100.f);
+		for (Bus& b : bus)
+			b.det = &detail;
 		configMapCtls(this, BTN_PARAM, 26, FLD_PARAM, 4);
 		configParam(IN_PARAM, 0.f, 2.f, 1.f, "Input level", "%", 0.f, 100.f);
 		configParam(OUT_PARAM, 0.f, 2.f, 1.f, "Output level", "%", 0.f, 100.f);
@@ -363,6 +391,18 @@ struct ChopFx : Module {
 	}
 
 	void readControls(float sr) {
+		detail.hallType = clamp((int) std::round(params[H_TYPE_PARAM].getValue() * 3.f), 0, 3);
+		detail.freeze = params[H_FREEZE_PARAM].getValue() > 0.5f;
+		detail.pre = params[H_PRE_PARAM].getValue();
+		detail.damp = params[H_DAMP_PARAM].getValue();
+		detail.hWidth = params[H_WIDTH_PARAM].getValue();
+		detail.shimmer = params[H_SHIM_PARAM].getValue();
+		detail.timeMode = clamp((int) std::round(params[E_MODE_PARAM].getValue() * 3.f), 0, 3);
+		detail.ping = params[E_PING_PARAM].getValue() > 0.5f;
+		detail.tone = params[E_TONE_PARAM].getValue();
+		detail.tape = params[E_TAPE_PARAM].getValue();
+		detail.duck = params[E_DUCK_PARAM].getValue();
+		detail.eWidth = params[E_WIDTH_PARAM].getValue();
 		for (int b = 0; b < 2; b++) {
 			int f = (int) std::round(params[FX_PARAM + b].getValue());
 			Input& fxIn = inputs[FXCV_INPUT + b];
@@ -456,6 +496,20 @@ struct ChopFx : Module {
 				if (to[b])
 					in[b][0] += src[s][0], in[b][1] += src[s][1];
 		}
+		// SCHLAG's sends without cables: A to bus 1, B to bus 2 (only the effect: SCHLAG plays its dry sound itself)
+		{
+			bool any = false;
+			Module* sm = takeSchlag.load() ? schlagRef.to.load() : nullptr;
+			if (sm)
+				for (int side = 0; side < 2; side++) {
+					float l = 0.f, r = 0.f;
+					if (schlag_link::sendFrame(sm, side, l, r, args.frame)) {
+						in[side][0] += l * 0.2f * gin, in[side][1] += r * 0.2f * gin; // (volts to the buses' level)
+						any = true;
+					}
+				}
+			schlagNow = any;
+		}
 		float ret[2][2], keep[2];
 		if (!serial) {
 			for (int b = 0; b < 2; b++) {
@@ -540,6 +594,7 @@ struct ChopFx : Module {
 		json_object_set_new(r, "preset", json_integer(preset));
 		json_object_set_new(r, "freeBpm", json_real(freeBpm));
 		json_object_set_new(r, "audioSource", json_integer(audioSource.load()));
+		json_object_set_new(r, "takeSchlag", json_boolean(takeSchlag.load()));
 		json_object_set_new(r, "clockSource", json_integer(clockSource.load()));
 		json_object_set_new(r, "linkedId", json_integer(linkedId));
 		json_object_set_new(r, "on1", json_boolean(latch[0]));
@@ -572,7 +627,9 @@ struct ChopFx : Module {
 		if (json_t* j = json_object_get(r, "freeBpm"))
 			freeBpm = clamp((float) json_number_value(j), 40.f, 240.f);
 		audioSource = clamp(gi("audioSource", SRC_CABLES), 0, NUM_SOURCE_KINDS - 1);
-		clockSource = clamp(gi("clockSource", CLKSRC_CABLES), 0, NUM_CLOCK_KINDS - 1);
+		if (json_t* ts = json_object_get(r, "takeSchlag"))
+			takeSchlag = json_boolean_value(ts);
+		clockSource = clamp(gi("clockSource", CLKSRC_CHOP), 0, NUM_CLOCK_KINDS - 1);
 		linkedId = gi("linkedId", -1);
 		hostChanged = true;
 		latch[0] = json_is_true(json_object_get(r, "on1"));
@@ -637,6 +694,8 @@ struct FxLcd : widget::Widget {
 			if (x != SEL_DRY)
 				l2 += string::f("%s>%s  ", SRC_NAMES[s], SEL_NAMES[x]);
 		}
+		if (m && m->schlagNow.load())
+			l2 = "SCHLAG A>1 B>2  " + l2;
 		if (l2.empty())
 			l2 = "ALL DRY";
 		if (m) {
@@ -769,6 +828,38 @@ struct WirelessLights : widget::TransparentWidget {
 	}
 };
 
+/** A key that holds a switch (FREEZE, PING-PONG): the param is the state, so MIDI-MAP can take it (over half: on). */
+struct LatchKey : app::ParamWidget {
+	std::string text;
+	void draw(const DrawArgs& args) override {
+		bool on = module && paramId >= 0 && module->params[paramId].getValue() > 0.5f;
+		nvgBeginPath(args.vg);
+		nvgRoundedRect(args.vg, 0, 0, box.size.x, box.size.y, 2.4f);
+		nvgFillColor(args.vg, on ? C_RED : C_GRAPH);
+		nvgFill(args.vg);
+		label(args.vg, uiBold(), box.size.x / 2, box.size.y / 2 + 0.5f, text, 7.5f, C_CREAM);
+		ParamWidget::draw(args);
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && (e.mods & RACK_MOD_MASK) == 0 && module) {
+			if (engine::ParamQuantity* q = getParamQuantity()) {
+				float old = q->getValue();
+				q->setValue(old > 0.5f ? 0.f : 1.f);
+				history::ParamChange* h = new history::ParamChange;
+				h->name = "toggle " + text;
+				h->moduleId = module->id;
+				h->paramId = paramId;
+				h->oldValue = old;
+				h->newValue = q->getValue();
+				APP->history->push(h);
+			}
+			e.consume(this);
+			return;
+		}
+		ParamWidget::onButton(e);
+	}
+};
+
 struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 	bool mapDone = false;
 	ml::Learner learn;
@@ -888,6 +979,48 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		knob<HHKnobSmall>(cfx::IN, m, M::IN_PARAM, "IN");
 		knob<HHKnobSmall>(cfx::FILT, m, M::FILT_PARAM, "DJ FILTER");
 		knob<HHKnobSmall>(cfx::OUT, m, M::OUT_PARAM, "OUT");
+		// ---- HALL and ECHO (Umbau 2026)
+		{
+			static const char* const TYPES[4] = {"HALL", "ROOM", "PLATE", "SPACE"};
+			static const char* const TIMES[4] = {"STRAIGHT", "DOTTED", "TRIPLET", "FREE"};
+			auto pick = [&](const float* r, int pid, const char* lab, const char* const* names) {
+				HHField* f = at<HHField>(r);
+				f->count = []() { return 4; };
+				f->current = [=]() { return m ? clamp((int) std::round(m->params[pid].getValue() * 3.f), 0, 3) : 0; };
+				f->item = [=](int i) { return std::string(names[i]); };
+				f->value = [=]() {
+					int i = m ? clamp((int) std::round(m->params[pid].getValue() * 3.f), 0, 3) : 0;
+					return std::string(lab) + "  " + names[i];
+				};
+				f->choose = [=](int i) {
+					if (m)
+						m->params[pid].setValue(i / 3.f);
+				};
+				if (m)
+					f->map(m, pid, &m->mapCode);
+				learnField(f, string::f("p%d", pid), lab);
+			};
+			pick(cfx::HTYPE, M::H_TYPE_PARAM, "TYPE", TYPES);
+			pick(cfx::EMODE, M::E_MODE_PARAM, "TIME", TIMES);
+			auto latchKey = [&](const float* r, int pid, const char* t) {
+				LatchKey* k = createParam<LatchKey>(Vec(r[0], r[1]), m, pid);
+				k->box.size = Vec(r[2], r[3]);
+				k->text = t;
+				addParam(k);
+			};
+			latchKey(cfx::FREEZE, M::H_FREEZE_PARAM, "FREEZE");
+			latchKey(cfx::PING, M::E_PING_PARAM, "PING-PONG");
+			const float* HK[4] = {cfx::HALL_0, cfx::HALL_1, cfx::HALL_2, cfx::HALL_3};
+			const float* EK[4] = {cfx::ECHO_0, cfx::ECHO_1, cfx::ECHO_2, cfx::ECHO_3};
+			const int HP[4] = {M::H_PRE_PARAM, M::H_DAMP_PARAM, M::H_WIDTH_PARAM, M::H_SHIM_PARAM};
+			const int EP[4] = {M::E_TONE_PARAM, M::E_TAPE_PARAM, M::E_DUCK_PARAM, M::E_WIDTH_PARAM};
+			const char* HN[4] = {"HALL PRE", "HALL DAMP", "HALL WIDTH", "HALL SHIMMER"};
+			const char* EN[4] = {"ECHO TONE", "ECHO TAPE", "ECHO DUCK", "ECHO WIDTH"};
+			for (int i = 0; i < 4; i++) {
+				knob<HHKnobSmall>(HK[i], m, HP[i], HN[i]);
+				knob<HHKnobSmall>(EK[i], m, EP[i], EN[i]);
+			}
+		}
 		FxLcd* lcd = at<FxLcd>(cfx::LCD);
 		lcd->m = m;
 		lcd->msg = &msg;
@@ -1123,6 +1256,21 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		ChopFx* m = dynamic_cast<ChopFx*>(module);
 		if (m) {
 			findHost(m);
+			// SCHLAG (its sends A / B; the first one in the patch)
+			Module* sm = m->schlagRef.to.load();
+			if (!m->takeSchlag.load()) {
+				if (sm)
+					follow::point(m->schlagRef, m, nullptr);
+			}
+			else if (!sm) {
+				for (int64_t id : APP->engine->getModuleIds()) {
+					Module* x = APP->engine->getModule(id);
+					if (schlag_link::isSchlag(x)) {
+						follow::point(m->schlagRef, m, x);
+						break;
+					}
+				}
+			}
 			learn.step();
 			for (int i = 0; i < QUICKS; i++)
 				if (quickBtn[i])
@@ -1157,6 +1305,9 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		ChopFx* m = dynamic_cast<ChopFx*>(module);
 		if (!m)
 			return;
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createCheckMenuItem("SCHLAG's SEND A / B without cables (A > bus 1, B > bus 2)", "",
+		                                   [=]() { return m->takeSchlag.load(); }, [=]() { m->takeSchlag = !m->takeSchlag.load(); }));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Tempo"));
 		menu->addChild(createSubmenuItem("Tempo without a clock", string::f("%.0f BPM", m->freeBpm), [=](Menu* sub) {

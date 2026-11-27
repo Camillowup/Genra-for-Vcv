@@ -14,7 +14,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HP = 36
+HP = 46
 W = HP * 5.08
 H = 128.5
 PX = 75 / 25.4
@@ -100,7 +100,7 @@ comp("ROUTE", W * 0.62 + 0.5, 21.6, W * 0.38 - 3.5, 6.0)
 
 DJW = 36.0
 NB = 2
-BW = (W - 6 - DJW - 2 * NB) / NB
+BW = (36 * 5.08 - 6 - DJW - 2 * NB) / NB
 BY, BH = 29.8, 54.0
 J = 9.4
 for b in range(NB):
@@ -119,6 +119,22 @@ for b in range(NB):
         text(kx, BY + 31.2, f"CV {i + 1}", 1.2, INK, 700)
     comp(f"ON{b}", x0 + 1.6, BY + 43.4, BW - 3.2, 7.4)
 dx = W - 3 - DJW
+# HALL and ECHO: the details of the reverb and the echoes (from GENRA FX), for whichever bus plays them
+sx0 = 3 + NB * (BW + 2)
+SW = dx - 2 - sx0
+for hi, (nm, fld, btn, ks) in enumerate((("HALL", "HTYPE", "FREEZE", ("PRE", "DAMP", "WIDTH", "SHIMMER")),
+                                         ("ECHO", "EMODE", "PING", ("TONE", "TAPE", "DUCK", "WIDTH")))):
+    yy = BY + hi * 27.5
+    rect(sx0, yy, SW, 26.5, SECTION, 1.0, EDGE, 0.4)
+    rect(sx0, yy, SW, 4.6, GRAPH, 1.0)
+    rect(sx0, yy + 2.4, SW, 2.2, GRAPH, 0)
+    text(sx0 + SW / 2, yy + 3.4, nm, 1.7, CREAM, 700, sp=0.35)
+    comp(fld, sx0 + 1.6, yy + 6.0, SW * 0.62 - 2.4, 4.8)
+    comp(btn, sx0 + SW * 0.62, yy + 6.0, SW * 0.38 - 1.6, 4.8)
+    for i, kn in enumerate(ks):
+        kx = sx0 + SW / 8 + i * SW / 4
+        comp(f"{nm}_{i}", kx, yy + 16.2)
+        text(kx, yy + 23.4, kn, 1.2, INK, 700)
 rect(dx, BY, DJW, BH, GRAPH, 1.0)
 text(dx + DJW / 2, BY + 3.8, "DJ PADS", 1.6, CREAM, 700, sp=0.35)
 PWD, PHD = (DJW - 4.2) / 2, 10.6
@@ -222,6 +238,20 @@ if "--preview" in sys.argv:
     for k, v in comps.items():
         if k.startswith("LINK"):
             continue
+        if k in ("HTYPE", "EMODE", "FREEZE", "PING"):
+            x, y, w, h = v
+            lab = {"HTYPE": "TYPE  Plate  v", "EMODE": "TIME  Dotted  v", "FREEZE": "FREEZE", "PING": "PING-PONG"}[k]
+            col = {"PING": RED}.get(k, GRAPH)
+            rect(x, y, w, h, col, 0.6)
+            if k in ("HTYPE", "EMODE"):
+                text(x + 1.4, y + h / 2 + 0.55, lab, 1.4, CREAM, 700, "start", check=False)
+            else:
+                text(x + w / 2, y + h / 2 + 0.55, lab, 1.3, CREAM, 700, check=False)
+            continue
+        if k.startswith(("HALL_", "ECHO_")):
+            r = 3.0
+            e(f'<circle cx="{v[0]}" cy="{v[1]}" r="{r}" fill="#2e2d2b"/><circle cx="{v[0]}" cy="{v[1]}" r="{r * 0.86}" fill="{GRAPH}"/><rect x="{v[0] - 0.3}" y="{v[1] - r * 0.84}" width="0.6" height="{r * 0.62}" rx="0.3" fill="{CREAM}"/>')
+            continue
         if len(v) == 2:
             if k.endswith(("_IN", "_OUT")):
                 e(f'<circle cx="{v[0]}" cy="{v[1]}" r="3.9" fill="#1e1d1c" stroke="#c9c4b6" stroke-width="0.6"/><circle cx="{v[0]}" cy="{v[1]}" r="1.6" fill="#000"/>')
@@ -233,7 +263,7 @@ if "--preview" in sys.argv:
         if k == "LCD":
             rect(x, y, w, h, LCD, 0.4)
             text(x + 1.6, y + 3.4, "1 VINYL SIM   ON      2 TAPE ECHO   1/8D", 1.9, "#24301a", 700, "start", check=False)
-            text(x + 1.6, y + 6.6, "IN>1  SNR>2  CH>1  OH>1  MEL>2  PADS>2", 1.7, "#24301a", 700, "start", check=False)
+            text(x + 1.6, y + 6.6, "CHOP>1  SCHLAG A>1 B>2  (OHNE KABEL)", 1.7, "#24301a", 700, "start", check=False)
             text(x + 1.6, y + 9.3, "TEMPO 92 BPM (CLK)", 1.6, "#3a4a2a", 700, "start", check=False)
         elif k in ("PRESET", "ROUTE") or k.startswith("FX"):
             lab = {"PRESET": "PRESET  Dusty Basement", "ROUTE": "ROUTE  1 > 2", "FX0": "VINYL SIM", "FX1": "TAPE ECHO", "FX2": "REVERB"}[k]

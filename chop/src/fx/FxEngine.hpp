@@ -102,6 +102,28 @@ struct SVF {
 	void reset() { ic1 = ic2 = 0.f; }
 };
 
+/** HALL and ECHO (Umbau 2026, after GENRA FX): the details of the reverb and of the echoes (DELAY, TAPE ECHO,
+ *  PING PONG, REVERSE DELAY), for the bus that plays them. The defaults sound as before. */
+struct SpaceDetail {
+	int hallType = 0;     // 0 HALL, 1 ROOM, 2 PLATE, 3 SPACE
+	bool freeze = false;  // the tail holds, the input is closed
+	float pre = 0.f;      // pre-delay, ms (0..250)
+	float damp = 0.f;     // 0 as the TONE knob says .. 1 dark
+	float hWidth = 1.f;   // 0 mono .. 1 as it is .. 1.5 wide
+	float shimmer = 0.f;  // an octave up in the tail
+	int timeMode = 0;     // 0 straight, 1 dotted, 2 triplet, 3 free (TIME: 10 ms .. 2 s)
+	bool ping = false;    // DELAY and TAPE ECHO bounce left / right
+	float tone = 0.f;     // -1 dark .. 0 .. +1 thin (in the feedback)
+	float tape = 0.f;     // wow, flutter, saturation
+	float duck = 0.f;     // the echoes step back while the input plays
+	float eWidth = 1.f;
+	bool same(const SpaceDetail& o) const {
+		return hallType == o.hallType && freeze == o.freeze && pre == o.pre && damp == o.damp && hWidth == o.hWidth &&
+		       shimmer == o.shimmer && timeMode == o.timeMode && ping == o.ping && tone == o.tone && tape == o.tape &&
+		       duck == o.duck && eWidth == o.eWidth;
+	}
+};
+
 /** One bus: one effect, three controls, ON. The module sets want / on / c and calls process() per sample. */
 struct Bus {
 	// ---- set by the module
@@ -109,6 +131,7 @@ struct Bus {
 	bool on = false;
 	float c[3] = {0.5f, 0.5f, 0.5f};
 	bool retrigger = false; // the one-shots (stops, spins) start again (a quick key on the same effect)
+	const SpaceDetail* det = nullptr; // HALL and ECHO (set by the module; nullptr: the defaults)
 
 	/** ringPow: the ring for loops and echoes, 2^ringPow samples per side (19: 11 s at 48 kHz). */
 	explicit Bus(int ringPow = 19);
@@ -151,6 +174,14 @@ struct Bus {
 	int rvApW[4] = {}, rvApLen[4] = {};
 	float rvLp[8] = {};
 	float subState[2] = {}, subSign[2] = {1.f, 1.f}, subLast[2] = {};
+	// HALL and ECHO
+	SpaceDetail ds;                       // what the coefficients were made for
+	float amtNow = 0.f;                   // the bus's fade (the pre-delay reads the ring, which is fed while off)
+	float preS = 0.f;                     // pre-delay in samples
+	bool revFreeze = false;
+	float shimHp[2] = {}, shimLast[2] = {}, fbTone[2] = {}, duckEnv = 0.f;
+	double tapePh = 0.0;
+	float toneA = 1.f;                    // the tone filter's coefficient in the feedback
 
 	// coefficients (prep)
 	float k1 = 0.f, k2 = 0.f, k3 = 0.f, k4 = 0.f, k5 = 0.f, k6 = 0.f;

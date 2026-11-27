@@ -321,6 +321,8 @@ void Bus::reset() {
 
 /** Coefficients from the controls (and the tempo, the LFOs of the filters): every 16 samples, only when needed. */
 void Bus::prep(const Tempo& t) {
+	static const SpaceDetail NONE;
+	ds = det ? *det : NONE;
 	for (int i = 0; i < 3; i++)
 		cs[i] = c[i];
 	spbSeen = t.spb;
@@ -436,8 +438,14 @@ void Bus::prep(const Tempo& t) {
 		case PINGPONG:
 		case REVDELAY: {
 			float beats = DIV_BEATS[pick(a, NUM_DIVS)];
+			if (ds.timeMode == 1)
+				beats *= 1.5f; // dotted
+			else if (ds.timeMode == 2)
+				beats *= 2.f / 3.f; // triplet
 			float maxD = (float) ring[0].size() * (cur == REVDELAY ? 0.45f : 0.95f);
-			k1 = clampf(beats * t.spb, 16.f, maxD);
+			k1 = clampf(ds.timeMode == 3 ? (0.01f + 1.99f * a * a) * sr : beats * t.spb, 16.f, maxD); // FREE: 10 ms .. 2 s
+			// ECHO's TONE in the feedback: a low-pass (dark) or a high-pass (thin)
+			toneA = ds.tone < 0.f ? onePoleA(18000.f * std::pow(0.06f, -ds.tone), sr) : onePoleA(20.f * std::pow(60.f, ds.tone), sr);
 			if (fdel < 0.f)
 				fdel = k1;
 			k2 = 0.95f * b;
@@ -446,14 +454,20 @@ void Bus::prep(const Tempo& t) {
 			break;
 		}
 		case REVERB: {
-			float sc = sr / 44100.f * (0.6f + 1.0f * a);
-			float t60 = 0.4f + 6.f * a * a;
+			// HALL's TYPE: the size and the length of the room (HALL as before)
+			static const float SC_MUL[4] = {1.f, 0.55f, 0.8f, 1.05f}, T60_MUL[4] = {1.f, 0.35f, 0.8f, 2.6f},
+			                   BRIGHT[4] = {1.f, 0.9f, 1.6f, 1.2f};
+			int ty = std::max(0, std::min(3, ds.hallType));
+			float sc = sr / 44100.f * (0.6f + 1.0f * a) * SC_MUL[ty];
+			float t60 = (0.4f + 6.f * a * a) * T60_MUL[ty];
+			revFreeze = ds.freeze;
 			for (int i = 0; i < 8; i++) {
 				rvLen[i] = std::max(8, std::min((int) rv[i].size() - 2, (int) (REV_BASE[i] * sc)));
-				// per line: the gain that makes it die away in t60
-				lp[i / 4][i % 4] = std::pow(0.001f, rvLen[i] / (t60 * sr));
+				// per line: the gain that makes it die away in t60 (FREEZE: it never does)
+				lp[i / 4][i % 4] = revFreeze ? 1.f : std::pow(0.001f, rvLen[i] / (t60 * sr));
 			}
-			k1 = onePoleA(2000.f * std::pow(8.f, b), sr);
+			k1 = revFreeze ? 1.f : onePoleA(2000.f * std::pow(8.f, b) * BRIGHT[ty] * std::pow(0.12f, ds.damp), sr);
+			preS = clampf(ds.pre * 0.001f * sr, 0.f, (float) ring[0].size() * 0.5f);
 			break;
 		}
 		case CHORUS:
@@ -608,11 +622,14 @@ void Bus::process(float& L, float& R, const Tempo& t) {
 	// ---- coefficients
 	if (--blockLeft <= 0) {
 		blockLeft = 16;
-		if (alwaysPrep(cur) || cs[0] != c[0] || cs[1] != c[1] || cs[2] != c[2] || spbSeen != t.spb)
+		static const SpaceDetail NONE;
+		const SpaceDetail& dn = det ? *det : NONE;
+		if (alwaysPrep(cur) || cs[0] != c[0] || cs[1] != c[1] || cs[2] != c[2] || spbSeen != t.spb || !dn.same(ds))
 			prep(t);
 	}
 	if (in.tail) {
 		float wL = 0.f, wR = 0.f;
+		amtNow = amt;
 		runSpace(L * amt, R * amt, wL, wR, t);
 		float mix = c[2];
 		float dry = 1.f - amt * std::max(0.f, 2.f * mix - 1.f);
@@ -1131,19 +1148,71 @@ float Bus::reverbTick(float inL, float inR, float& outR) {
 	return outL * 0.4f;
 }
 
+/** M/S width: 0 mono .. 1 as it is .. 1.5 wide. */
+static void widen(float& l, float& r, float w) {
+	if (w == 1.f)
+		return;
+	float m = 0.5f * (l + r), s = 0.5f * (l - r) * w;
+	l = m + s, r = m - s;
+}
+
 void Bus::runSpace(float inL, float inR, float& wL, float& wR, const Tempo& t) {
 	(void) t;
 	if (cur == REVERB) {
+		if (preS >= 1.f) { // the pre-delay: the live input as the ring has it (the bus writes it), faded as the bus
+			inL = ring[0].tap(preS) * amtNow;
+			inR = ring[1].tap(preS) * amtNow;
+		}
+		if (revFreeze)
+			inL = inR = 0.f;
+		else if (ds.shimmer > 0.f) { // an octave up: the tail rectified (twice the frequency), its DC taken out
+			float sa = onePoleA(80.f, sr);
+			for (int ch = 0; ch < 2; ch++) {
+				float x = std::fabs(shimLast[ch]);
+				shimHp[ch] += (x - shimHp[ch]) * sa;
+				(ch ? inR : inL) += ds.shimmer * 0.9f * (x - shimHp[ch]);
+			}
+		}
 		wL = reverbTick(inL, inR, wR);
+		shimLast[0] = wL, shimLast[1] = wR;
+		widen(wL, wR, ds.hWidth);
 		return;
 	}
-	// the delay time glides (a turn of TIME bends like tape)
+	// the delay time glides (a turn of TIME bends like tape); ECHO's TAPE: wow and flutter
 	fdel += (k1 - fdel) * (300.f / sr);
+	float dtap = fdel;
+	if (ds.tape > 0.f) {
+		tapePh += 0.6 / sr;
+		if (tapePh >= 1.0)
+			tapePh -= 1.0;
+		dtap += ds.tape * 0.003f * sr * std::sin(2.f * PI * (float) tapePh) + ds.tape * 0.0004f * sr * std::sin(2.f * PI * 7.f * (float) tapePh);
+		dtap = std::max(16.f, dtap);
+	}
+	// the feedback as ECHO wants it: its TONE, its TAPE saturation
+	auto fb = [&](int ch, float x) {
+		if (ds.tone < -0.02f) {
+			fbTone[ch] += (x - fbTone[ch]) * toneA;
+			x = fbTone[ch];
+		}
+		else if (ds.tone > 0.02f) {
+			fbTone[ch] += (x - fbTone[ch]) * toneA;
+			x = x - fbTone[ch];
+		}
+		if (ds.tape > 0.f)
+			x = (1.f - ds.tape) * x + ds.tape * ftanh(x * 1.6f) / 1.3f;
+		return x;
+	};
 	switch (cur) {
 		case DELAY: {
-			float a0 = ring[0].tap(fdel), a1 = ring[1].tap(fdel);
-			ring[0].push(inL + a0 * k2);
-			ring[1].push(inR + a1 * k2);
+			float a0 = fb(0, ring[0].tap(dtap)), a1 = fb(1, ring[1].tap(dtap));
+			if (ds.ping) { // PING-PONG: in the middle, then left and right in turn
+				ring[0].push(0.5f * (inL + inR) + a1 * k2);
+				ring[1].push(a0);
+			}
+			else {
+				ring[0].push(inL + a0 * k2);
+				ring[1].push(inR + a1 * k2);
+			}
 			wL = a0, wR = a1;
 			break;
 		}
@@ -1151,18 +1220,21 @@ void Bus::runSpace(float inL, float inR, float& wL, float& wR, const Tempo& t) {
 			ph += 0.7 / sr;
 			if (ph >= 1.0)
 				ph -= 1.0;
-			float d = fdel + 0.0007f * sr * std::sin(2.f * PI * (float) ph);
-			float a[2] = {ring[0].tap(d), ring[1].tap(d)};
+			float d = dtap + 0.0007f * sr * std::sin(2.f * PI * (float) ph);
+			float a[2] = {fb(0, ring[0].tap(d)), fb(1, ring[1].tap(d))};
 			float ins[2] = {inL, inR};
+			if (ds.ping)
+				ins[0] = 0.5f * (inL + inR), ins[1] = 0.f;
 			for (int ch = 0; ch < 2; ch++) {
 				lp[ch][0] += (a[ch] - lp[ch][0]) * k3;
-				ring[ch].push(ftanh(ins[ch] + lp[ch][0] * k2 * 1.05f));
+				float back = ds.ping ? lp[1 - ch][0] : lp[ch][0];
+				ring[ch].push(ftanh(ins[ch] + back * k2 * 1.05f));
 			}
 			wL = lp[0][0], wR = lp[1][0];
 			break;
 		}
 		case PINGPONG: {
-			float a0 = ring[0].tap(fdel), a1 = ring[1].tap(fdel);
+			float a0 = fb(0, ring[0].tap(dtap)), a1 = fb(1, ring[1].tap(dtap));
 			ring[0].push(0.5f * (inL + inR) + a1 * k2);
 			ring[1].push(a0);
 			wL = a0, wR = a1;
@@ -1189,6 +1261,14 @@ void Bus::runSpace(float inL, float inR, float& wL, float& wR, const Tempo& t) {
 		default:
 			wL = wR = 0.f;
 	}
+	// ECHO's DUCK: the echoes step back while the input plays; its WIDTH
+	if (ds.duck > 0.f) {
+		float e = std::fabs(inL) + std::fabs(inR);
+		duckEnv += (e - duckEnv) * (e > duckEnv ? 0.01f : 1.f / (0.15f * sr));
+		float k = 1.f - ds.duck * clampf(duckEnv * 0.6f, 0.f, 1.f);
+		wL *= k, wR *= k;
+	}
+	widen(wL, wR, ds.eWidth);
 }
 
 // ---------------------------------------------------------------- presets: bus 1, bus 2, route

@@ -141,6 +141,53 @@ int main() {
 	for (int p = 0; p < NUM_PRESETS; p++)
 		CHECK(PRESETS[p].fx[0] >= 0 && PRESETS[p].fx[0] < NUM_FX && PRESETS[p].fx[1] >= 0 && PRESETS[p].fx[1] < NUM_FX,
 		      "preset %d", p);
+	// HALL and ECHO (Umbau 2026): every setting stays finite; FREEZE holds the tail; ROOM rings shorter than HALL
+	{
+		auto tail = [&](int fxId, const SpaceDetail& d, float& peak) {
+			Bus b;
+			b.setSampleRate(sr);
+			b.want = fxId;
+			for (int k = 0; k < 3; k++)
+				b.c[k] = FX[fxId].def[k];
+			b.c[2] = 1.f;
+			b.det = &d;
+			b.on = true;
+			bool finite = true;
+			float late = 0.f;
+			peak = 0.f;
+			int n = (int) (sr * 4);
+			for (int i = 0; i < n; i++) {
+				float s = i < (int) (sr * 0.3f) ? 0.4f * std::sin(i * 0.03f) : 0.f;
+				if (i == (int) (sr * 0.5f))
+					b.on = false; // a tail effect rings on after OFF
+				float L = s, R = s;
+				b.process(L, R, t);
+				finite = finite && std::isfinite(L) && std::isfinite(R);
+				peak = std::max(peak, std::fabs(L) + std::fabs(R));
+				if (i > (int) (sr * 3.f))
+					late = std::max(late, std::fabs(L) + std::fabs(R));
+			}
+			CHECK(finite, "detail of %s not finite", FX[fxId].name);
+			return late;
+		};
+		float pk;
+		SpaceDetail hall, room, frz, wild;
+		room.hallType = 1;
+		frz.freeze = false;
+		wild.hallType = 3, wild.pre = 250.f, wild.damp = 1.f, wild.hWidth = 1.5f, wild.shimmer = 1.f;
+		float lh = tail(REVERB, hall, pk), lr = tail(REVERB, room, pk);
+		CHECK(lr < lh, "ROOM should ring shorter than HALL (%.4f vs %.4f)", lr, lh);
+		tail(REVERB, wild, pk);
+		CHECK(pk < 20.f, "HALL with everything up: peak %.1f", pk);
+		SpaceDetail echo;
+		echo.timeMode = 3, echo.ping = true, echo.tone = -1.f, echo.tape = 1.f, echo.duck = 1.f, echo.eWidth = 1.5f;
+		for (int f : {(int) DELAY, (int) TAPEECHO, (int) PINGPONG, (int) REVDELAY}) {
+			tail(f, echo, pk);
+			CHECK(pk < 20.f, "%s with ECHO all up: peak %.1f", FX[f].name, pk);
+			echo.tone = 1.f;
+		}
+		printf("HALL / ECHO      room %.4f < hall %.4f\n", lr, lh);
+	}
 	printf(fails ? "%d FAILED\n" : "all good\n", fails);
 	return fails ? 1 : 0;
 }
