@@ -104,3 +104,4 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   Tests. `GenraFxDsp.hpp` (Hall/Delay von MIAOU) nach `instruments/src/miaou/`. Instruments nehmen `core/Family.hpp`.
   Die Tests der gemeinsamen Module (MONO, SCHMELZ, FUNKE, SCHLAG, Klanggruppen) laufen im TECHNO-Build. `README.md` neu
   (Überblick), das alte nach `docs/archiv/`. Code bleibt in `dev`/`main`.
+- MAP-X: findet beide Hauptmodule (das eigene Paket zuerst), Namen MAP-X CHOP / MAP-X TECHNO (27.11., Entscheid Bastian). Gebaut wird mit der nächsten Änderung.

@@ -116,8 +116,8 @@
     },
     {
       "slug": "GenraMapX",
-      "name": "GENRA MAP-X",
-      "description": "MIDI mapper for the GENRA family: maps notes, CCs, program changes and SysEx of two controllers to any parameter. Ready-made maps for Akai MIDImix and MPD218 on GENRA or GENRA CHOP (bank B: the looper SCHLEIFE), Novation Launchpad X on GENRA CHOP.",
+      "name": "MAP-X CHOP",
+      "description": "MIDI mapper for GENRA CHOP and GENRA TECHNO: maps notes, CCs, program changes and SysEx of two controllers to any parameter. Ready-made maps for Akai MIDImix and MPD218 (both main modules) and Novation Launchpad X (GENRA TECHNO); this package's main module first.",
       "tags": [
         "External",
         "Controller",

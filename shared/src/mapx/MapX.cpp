@@ -454,7 +454,7 @@ static const std::vector<PEntry>& CHOPMAP() {
 
 /** Which ready-made map (right-click): from what is in the rack, or one of the two for good. */
 enum Engine { E_AUTO, E_GENRA, E_TECHNO, NUM_ENGINES };
-static const char* const ENGINE_NAME[NUM_ENGINES] = {"Automatic (what is in the rack)", "GENRA", "GENRA TECHNO"};
+static const char* const ENGINE_NAME[NUM_ENGINES] = {"Automatic (what is in the rack)", "GENRA CHOP", "GENRA TECHNO"}; // (E_GENRA: GENRA CHOP since the Umbau 2026)
 
 /** The name of a control on the panel of a known controller (else NOTE / CC / PC / SYSEX and the number). */
 static std::string srcName(const Src& s, int devType) {
@@ -950,19 +950,12 @@ struct MapX : Module {
 			isLpx[d].store(devType[d] == D_LPX);
 		}
 		// the main module: GENRA or GENRA TECHNO (automatic: GENRA if there is one, else GENRA TECHNO)
-#if GENRA_LOOK == 1
-		// the package GENRA CHOP (Umbau 2026): GENRA CHOP's map
-		int64_t gid = findChop();
-		techno = false;
-		chop = true;
-#else
-		int64_t gid = engineSel == E_TECHNO ? -1 : findGenra();
-		techno = false;
-		if (gid < 0 && engineSel != E_GENRA) {
-			gid = findTechno();
-			techno = gid >= 0 || engineSel == E_TECHNO;
-		}
-#endif
+		// the main module (Umbau 2026): the package's own first (GENRA CHOP in MAP-X CHOP, GENRA TECHNO in MAP-X TECHNO),
+		// else the other one, each with its own ready-made map; then GENRA (old patches)
+		int64_t gc = engineSel == E_TECHNO ? -1 : findChop(), gt = engineSel == E_GENRA ? -1 : findTechno();
+		int64_t gid = GENRA_LOOK == 1 ? (gc >= 0 ? gc : gt) : (gt >= 0 ? gt : gc);
+		chop = gid >= 0 && gid == gc;
+		techno = gid >= 0 && gid == gt;
 		genraId = gid;
 		genraFound = genraId >= 0;
 		loopId = findLoop();
@@ -1485,7 +1478,7 @@ std::string MapXDisplay::headLine() {
 		return "LEARN · CONTROL + PARAMETER";
 	int d = m->lastDev.load();
 	if (d < 0)
-		return m->genraFound || m->preset == P_OFF ? "WAITING FOR MIDI" : "NO GENRA / TECHNO IN THE RACK";
+		return m->genraFound || m->preset == P_OFF ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
 	static const char* DN[4] = {"MIX", "MPD", "", "LPX"};
 	std::string dn = d < NDEV && m->devType[d] != D_OTHER ? DN[m->devType[d]] : string::f("IN%d", d + 1);
 	int k = m->lastKind.load(), num = m->lastNum.load() % 128, ch = m->lastCh.load(); // (Launchpad: num carries the channel)
@@ -1719,22 +1712,17 @@ struct MapXWidget : ModuleWidget {
 			m->users.clear();
 			m->dirty = true;
 		}, m->users.empty()));
-#if GENRA_LOOK == 1
-		menu->addChild(createMenuLabel(m->genraFound ? "Ready-made map: GENRA CHOP" : "Ready-made map: no GENRA CHOP in the rack"));
-		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
-		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1; bank B SCHLEIFE, bank C the SONG pads)"));
-#else
 		menu->addChild(createIndexSubmenuItem(
 		    "Ready-made map for", std::vector<std::string>(ENGINE_NAME, ENGINE_NAME + NUM_ENGINES),
 		    [=]() -> size_t { return (size_t) m->engineSel; }, [=](size_t i) {
 			    m->engineSel = (int) i;
 			    m->dirty = true;
 		    }));
-		menu->addChild(createMenuLabel(m->genraFound ? (m->techno ? "Now: GENRA TECHNO" : "Now: GENRA") : "Now: none in the rack"));
+		menu->addChild(createMenuLabel(m->genraFound ? (m->chop ? "Now: GENRA CHOP" : "Now: GENRA TECHNO") : "Now: none in the rack"));
 		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
 		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1)"));
-		menu->addChild(createMenuLabel("Launchpad X (GENRA TECHNO): Custom 1 = channel 1, Custom 2 = channel 2"));
-#endif
+		menu->addChild(createMenuLabel("GENRA CHOP: MPD218 bank B SCHLEIFE, bank C the SONG pads"));
+		menu->addChild(createMenuLabel("GENRA TECHNO: Launchpad X Custom 1 = channel 1, Custom 2 = channel 2"));
 	}
 };
 
