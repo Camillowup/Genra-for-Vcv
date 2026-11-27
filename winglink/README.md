@@ -1,7 +1,7 @@
 # WING-LINK für VCV Rack
 
 Eine Brücke von VCV Rack zum Behringer **WING** (gebaut und getestet für die WING COMPACT) über **ein USB-Kabel**,
-im Look des GENRA-Plugins. Plugin-Version **2.10.0**, 8 Module (WING-LINK, WING-LINK X, WING-FX, WING-EQ, WING-DYN, WING-KNOBS, WING-IN, WING-REC).
+im Look des GENRA-Plugins. Plugin-Version **2.11.0**, 8 Module (WING-LINK, WING-LINK X, WING-FX, WING-EQ, WING-DYN, WING-KNOBS, WING-IN, WING-REC).
 
 ![Panel](docs/panels/winglink.png)
 
@@ -75,7 +75,9 @@ Audiogerät in WING-LINK *Core Audio* › *WING* wählen. Noch nicht auf einem M
 - **START CH − / +** blättert die **Ansicht**: welche WING-Kanäle die Fader, Regler und Displays zeigen (CH 41–48 sind
   an der WING die AUX-Kanäle 1–8). Der Ton der AUDIO-Buchsen bleibt dabei, wo er ist: **SYNC** legt ihn fest (ab dem
   Kanal, auf dem START CH beim Drücken steht). Jedes WING-LINK X hat ein eigenes START CH (folgt sonst WING-LINK + 16, + 8 pro X davor).
-- **MIRROR** übernimmt alles von der WING, auch welchen USB-Eingang jeder Kanal nimmt. Kanäle auf eigenen Eingängen der
+- **ST** zwischen zwei Spuren macht sie zu einem **Stereo-Paar**: an der WING ein Kanal mit einem Fader (Quelle zwei
+  USB-Eingänge, z. B. USB 9/10), in Rack zwei Buchsen AUDIO L / R, alle Regler gelinkt. SYNC stellt die WING ein.
+- **MIRROR** übernimmt alles von der WING (auch Stereo-Kanäle als Paare; WING-LINK X hat einen eigenen für seine 8 Spuren), auch welchen USB-Eingang jeder Kanal nimmt. Kanäle auf eigenen Eingängen der
   WING (z. B. CH 13–16 auf LCL 1–4) behalten diese: ihre AUDIO-Buchse bleibt frei, SYNC ändert dort nichts. Das
   Display jeder Spur zeigt die Quelle („CH 13 · LCL 1“).
 - **Namen, Farben, Icons gehören zum WING-Kanal** und gehen in beide Richtungen: am Pult benannt erscheint es in Rack,

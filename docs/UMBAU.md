@@ -108,3 +108,4 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
 - Seite SONG v2 gebaut (TECHNO 2.1.1), MAP-X CHOP/TECHNO gebaut (CHOP 2.9.2), 27.11.
 - WING-LINK 2.10.0 (27.11., Skizze freigegeben): Hauptmodul 16 Spuren (`NSM`), MIRROR (WING › RACK, auch Routing; Kanäle auf
   WING-Eingängen behalten ihre Quelle: `Strip::keep`, eigene USB-Nummer `Strip::usb`), WING-LINK X verkettbar (`xMods[4]`, bis 48).
+- WING-LINK 2.11.0 (27.11., Skizzen freigegeben): ST-Paare (`ST_PARAM` je Paar, angehängt; `slotCache`: ein Paar zählt als ein WING-Kanal; SYNC setzt `io.in.USB.n.mode=ST`), MIRROR erkennt Stereo (`M_MODE` immer abgefragt), WING-LINK X mit eigenem `MIRROR_PARAM`.

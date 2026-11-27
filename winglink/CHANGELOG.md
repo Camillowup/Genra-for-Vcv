@@ -1,5 +1,15 @@
 # WING-LINK – Änderungen
 
+## 2.11.0 (27. Nov. 2026, Zweig `umbau`, kein Release)
+
+- **Stereo-Paare**: Schalter **ST** zwischen zwei Spuren (1|2, 3|4 …, auf WING-LINK und WING-LINK X). An: die zwei
+  Spuren sind ein Stereo-Kanal der WING mit einem Fader (z. B. Spur 9 + 10 = CH 9 ← USB 9/10). Jede Spur behält ihre
+  Regler und ihre Buchse (AUDIO L / AUDIO R), gelinkt bewegen sich alle zusammen. Ein Display über beide Spuren mit
+  STEREO und „L + R LINKED“. Die Spuren danach rücken auf (die WING zählt das Paar als einen Kanal). ST aus: wieder
+  zwei Mono-Spuren. **SYNC** stellt an der WING die USB-Quelle auf Stereo und den Kanal darauf. Per MIDI-MAP lernbar.
+- **MIRROR** erkennt Stereo-Kanäle der WING und macht daraus Paare.
+- **WING-LINK X** hat einen eigenen **MIRROR** (nur seine 8 Spuren).
+
 ## 2.10.0 (27. Nov. 2026, Zweig `umbau`, kein Release)
 
 - **WING-LINK hat 16 Spuren** (63 HP). SD-Karten und TRACKS sitzen weiter rechts.

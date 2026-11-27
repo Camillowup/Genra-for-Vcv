@@ -163,7 +163,7 @@ struct WingLink : Module {
 	// Umbau 2026 (MIDI-MAP): the two SD cards, START CH's STEP, per strip the colour and icon, appended
 	// 2.10: 16 strips; MIRROR (WING › RACK) appended
 	enum ParamId { DOWN_PARAM = NSM * NF, UP_PARAM, SYNC_PARAM, TRACKS_PARAM, ENUMS(SD_PARAM, 2), CHSTEP_PARAM, ENUMS(COL_PARAM, NSM),
-		           ENUMS(ICON_PARAM, NSM), MIRROR_PARAM, NUM_PARAMS };
+		           ENUMS(ICON_PARAM, NSM), MIRROR_PARAM, ENUMS(ST_PARAM, NSM / 2), NUM_PARAMS };  // 2.11: ST per pair
 	enum InputId { NUM_INPUTS = NSM * NCI };
 	enum OutputId { NUM_OUTPUTS = NSM * NCO };
 	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NSM, SYNC_LIGHT = SOLO_LIGHT + NSM, MIRROR_LIGHT, NUM_LIGHTS };
@@ -244,6 +244,12 @@ struct WingLink : Module {
 	float routeTimer = 0.f;
 	std::atomic<bool> routeWrong{false};  // the WING's channels don't take AUDIO from here: SYNC would fix it
 	std::atomic<bool> mirrorNow{false};  // MIRROR pressed: take the WING's routing (and everything else)
+	int mirrorA = 0, mirrorB = NT;       // (control thread) the strips MIRROR takes (all, or one WING-LINK X's)
+	dsp::BooleanTrigger xMirrorTs[NXM];
+	// 2.11: stereo pairs (ST): strips 2p and 2p+1 are one WING channel. slotCache[s]: the WING channels before strip s
+	// (a pair's right strip is none); updated in the control tick
+	int slotCache[NT + 1] = {};
+	bool pairSeen[NT / 2] = {};
 	bool mirrorPending = false;          // (control thread) waiting for every channel's source
 	float mirrorWait = 0.f, mirrorFlash = 0.f;
 	dsp::BooleanTrigger mirrorT;
@@ -299,6 +305,11 @@ struct WingLink : Module {
 		configButton(CHSTEP_PARAM, "START CH moves by 1 / 8");
 		configStripMap(this, COL_PARAM, ICON_PARAM, 0, NSM);
 		configButton(MIRROR_PARAM, "MIRROR: take everything from the WING (names, colours, icons, faders, mutes and its routing)");
+		for (int p = 0; p < NSM / 2; p++)
+			configSwitch(ST_PARAM + p, 0.f, 1.f, 0.f, string::f("Strips %d + %d: stereo (linked, one WING channel)", 2 * p + 1, 2 * p + 2),
+			             {"Off (two mono strips)", "On (stereo pair)"});
+		for (int s = 0; s < NT; s++)
+			slotCache[s] = s;
 		ctl.setDivision(32);
 		noRandomize(this);
 		fillMeta();
@@ -392,17 +403,62 @@ struct WingLink : Module {
 		return n;
 	}
 	int stripsNow() { return NSM + numX() * NS; }
-	/** WING-LINK X number k's first input: its own START CH, or WING-LINK's + 16 + 8 per X before it. */
+	/** (2.11) Strips 2p and 2p+1 are a stereo pair (ST on the panel they are on). */
+	bool pairOn(int p) {
+		int j;
+		Module* m = owner(2 * p, &j);
+		if (!m)
+			return false;
+		int st0 = m == this ? (int) ST_PARAM : (int) WingLinkX::ST_PARAM;
+		return m->params[st0 + j / 2].getValue() > 0.5f;
+	}
+	void setPair(int p, bool on) {
+		int j;
+		Module* m = owner(2 * p, &j);
+		if (!m)
+			return;
+		int st0 = m == this ? (int) ST_PARAM : (int) WingLinkX::ST_PARAM;
+		m->params[st0 + j / 2].setValue(on ? 1.f : 0.f);
+	}
+	bool paired(int s) { return s >= 0 && s < NT && pairOn(s / 2); }
+	/** The right strip of a pair: it has no WING channel of its own (it shows and moves its left one's). */
+	bool rightOf(int s) { return (s & 1) && paired(s); }
+	int lead(int s) { return rightOf(s) ? s - 1 : s; }
+	/** (control thread) The WING channels before each strip; true if a pair changed. */
+	bool updateSlots() {
+		bool changed = false;
+		int n = 0;
+		for (int s = 0; s < NT; s++) {
+			slotCache[s] = n;
+			if (!rightOf(s))
+				n++;
+		}
+		slotCache[NT] = n;
+		for (int p = 0; p < NT / 2; p++) {
+			bool on = pairOn(p);
+			if (on != pairSeen[p])
+				changed = true;
+			pairSeen[p] = on;
+		}
+		return changed;
+	}
+	int slotsBefore(int s) { return slotCache[clamp(s, 0, NT)]; }
+	/** Where strip s's AUDIO goes on the WING (SYNC routes it there): from AUDIO's start, a pair counts once. */
+	int homeCh(int s) { return audioStart + slotsBefore(s); }
+	/** WING-LINK X number k's first input: its own START CH, or after WING-LINK's channels and those of the X before it. */
 	int xStartNow(int k = 0) {
 		WingLinkX* x = xm(k);
 		int v = x ? x->xStart.load() : -1;
-		return v > 0 ? v : wingStart + NSM + NS * k;
+		return v > 0 ? v : wingStart + slotsBefore(NSM + NS * k);
 	}
 	P::Tgt target(int s) {
 		int ty = st[s].tType;
 		if (ty > P::T_NONE)
 			return P::tgt(ty, st[s].tNum);
-		return P::inputTgt(s < NSM ? wingStart + s : xStartNow((s - NSM) / NS) + (s - NSM) % NS);
+		if (s < NSM)
+			return P::inputTgt(wingStart + slotsBefore(s));
+		int k = (s - NSM) / NS, b0 = NSM + NS * k;
+		return P::inputTgt(xStartNow(k) + slotsBefore(s) - slotsBefore(b0));
 	}
 	static int metaKey(const P::Tgt& t) { return t.type * 100 + t.n; }
 	static P::Tgt keyTgt(int k) { return P::tgt(k / 100, k % 100); }
@@ -483,6 +539,8 @@ struct WingLink : Module {
 		auto it = meta.find(metaKey(target(s)));
 		if (it == meta.end() || it->second.grp.empty() || it->second.grp == "OFF" || it->second.in <= 0)
 			return "";
+		if (paired(s) && it->second.stereo != 0)
+			return it->second.grp + string::f(" %d/%d", it->second.in, it->second.in + 1);
 		return it->second.grp + string::f(" %d", it->second.in);
 	}
 	int fxVisible(int slot) {  // its place on WING-FX (0..3), −1 if not shown
@@ -557,13 +615,40 @@ struct WingLink : Module {
 		std::unique_lock<std::mutex> lock(metaMutex, std::try_to_lock);
 		if (!lock.owns_lock())
 			return;
+		// MIRROR: when every channel's source (and whether it is stereo) is known, or after a while: those known
+		if (mirrorPending) {
+			int want = 0, n = 0;
+			for (int s = mirrorA; s < mirrorB; s++) {
+				if (!active(s) || st[s].tType != 0)
+					continue;
+				want++;
+				auto it = meta.find(metaKey(target(s)));
+				if (it == meta.end() || it->second.grp.empty())
+					continue;
+				const Meta& m = it->second;
+				if (m.grp != "OFF" && (m.in <= 0 || m.stereo < 0))
+					continue;
+				n++;
+			}
+			if (n > 0 && (n == want || mirrorWait <= 0.f)) {
+				applyMirror();
+				mirrorPending = false;
+				fresh = false;
+				routeWrong = false;
+			}
+			else if (mirrorWait <= 0.f)
+				mirrorPending = false;  // (the WING didn't say: nothing to take)
+			else
+				routeWrong = false;
+			return;
+		}
 		// the strips whose channel takes their AUDIO jack (the channel = AUDIO's home; paged away: not these)
 		int n = 0, fits = 0, k = -1, want = 0;
 		bool same = true;
 		for (int s = 0; s < NT; s++) {
-			if (!active(s) || st[s].tType != 0)
+			if (!active(s) || st[s].tType != 0 || rightOf(s))
 				continue;
-			P::Tgt t = target(s), home = P::inputTgt(audioStart + s);
+			P::Tgt t = target(s), home = P::inputTgt(homeCh(s));
 			if (t.type != home.type || t.n != home.n)
 				continue;
 			want++;
@@ -572,24 +657,15 @@ struct WingLink : Module {
 				continue;  // (its source isn't known yet)
 			const Meta& m = it->second;
 			n++;
-			if (st[s].keep || (m.grp == "USB" && m.in == usbOf(s)))
+			bool stOk = m.stereo < 0 || (m.stereo == 1) == paired(s);  // (2.11: a pair wants a stereo source)
+			if (st[s].keep || (m.grp == "USB" && m.in == usbOf(s) && stOk))
 				fits++;  // (a strip that keeps the WING's own input: right as it is)
 			int d = m.grp == "USB" ? m.in - s : -1;
 			if (d < 1 || (k >= 0 && d != k))
 				same = false;
 			k = d;
 		}
-		// MIRROR: when every channel's source is known (or after a while: those known)
-		if (mirrorPending && n > 0 && (n == want || mirrorWait <= 0.f)) {
-			applyMirror();
-			mirrorPending = false;
-			fresh = false;
-			routeWrong = false;
-			return;
-		}
-		if (mirrorPending && mirrorWait <= 0.f && n == 0)
-			mirrorPending = false;  // (the WING didn't say: nothing to take)
-		if (mirrorPending || port.deviceNumOutputs <= 0 || n == 0) {
+		if (port.deviceNumOutputs <= 0 || n == 0) {
 			routeWrong = false;  // (no audio to the WING: nothing to route)
 			return;
 		}
@@ -613,52 +689,102 @@ struct WingLink : Module {
 		routeWrong = fits < n;
 	}
 
-	/** (metaMutex held) MIRROR: the strips take the WING's routing. A channel on USB: its AUDIO goes to that USB input;
-	 *  a channel on one of the WING's own inputs (LCL, A, B, C, AES …): it keeps it, its AUDIO jack is not sent and SYNC
+	/** (control thread) MIRROR pressed (WING-LINK: all strips; a WING-LINK X: its 8): no pairs there for now (so every
+	 *  strip shows a channel and its source is asked), then wait for the answers (checkRouting › applyMirror). */
+	void startMirror(int a, int b) {
+		mirrorA = a;
+		mirrorB = b;
+		mirrorFlash = 0.3f;
+		audioStart = wingStart.load();
+		for (int p = a / 2; p < b / 2; p++)
+			setPair(p, false);
+		updateSlots();
+		{
+			std::lock_guard<std::mutex> lock(metaMutex);
+			for (int s = a; s < b; s++) {
+				if (!active(s) || st[s].tType != 0)
+					continue;
+				Meta& m = meta[metaKey(target(s))];
+				m.grp.clear();
+				m.in = 0;
+				m.stereo = -1;
+			}
+		}
+		mirrorPending = true;
+		mirrorWait = 8.f;
+		metaPoll = 0.f;
+		resetSync();
+	}
+
+	/** (metaMutex held) MIRROR: the strips take the WING's routing, one WING channel after the other. A stereo channel
+	 *  takes two strips (a pair, ST on). A channel on USB: its AUDIO goes to that USB input (a pair: n and n + 1); a
+	 *  channel on one of the WING's own inputs (LCL, A, B, C, AES …): it keeps it, its AUDIO jack is not sent and SYNC
 	 *  leaves it alone. */
 	void applyMirror() {
 		struct U {
 			int s, in;
 		};
 		std::vector<U> usb;
-		int d = 0, own = 0;
-		bool same = true;
-		for (int s = 0; s < NT; s++) {
-			if (!active(s) || st[s].tType != 0)
+		int own = 0, pairs = 0;
+		for (int mod = 0; mod <= NXM; mod++) {
+			int a = mod == 0 ? 0 : NSM + NS * (mod - 1), b = mod == 0 ? NSM : a + NS;
+			if (b <= mirrorA || a >= mirrorB)
 				continue;
-			P::Tgt t = target(s), home = P::inputTgt(audioStart + s);
-			if (t.type != home.type || t.n != home.n)
+			int j;
+			if (!owner(a, &j))
 				continue;
-			auto it = meta.find(metaKey(t));
-			if (it == meta.end() || it->second.grp.empty())
-				continue;
-			const Meta& m = it->second;
-			st[s].usb = 0;
-			st[s].keep = m.grp != "USB" && m.grp != "OFF";
-			if (st[s].keep)
-				own++;
-			if (m.grp == "USB" && m.in > 0) {
-				int dd = m.in - s;
-				if (!usb.empty() && dd != d)
-					same = false;
-				d = dd;
-				usb.push_back({s, m.in});
+			int c = mod == 0 ? wingStart.load() : xStartNow(mod - 1);
+			int s = a;
+			while (s < b && c <= P::NUM_IN) {
+				if (st[s].tType != 0) {
+					// (a strip on a channel of its own choice: as it is)
+					s++;
+					c++;
+					continue;
+				}
+				auto it = meta.find(metaKey(P::inputTgt(c)));
+				bool known = it != meta.end() && !it->second.grp.empty();
+				const Meta* m = known ? &it->second : nullptr;
+				bool stereo = known && m->stereo == 1 && ((s - a) & 1) == 0 && s + 1 < b && st[s + 1].tType == 0;
+				if (((s - a) & 1) == 0)
+					setPair(s / 2, stereo);
+				bool keep = known && m->grp != "USB" && m->grp != "OFF";
+				int in = known && m->grp == "USB" ? m->in : 0;
+				for (int q = 0; q < (stereo ? 2 : 1); q++) {
+					st[s + q].keep = keep;
+					st[s + q].usb = 0;
+					if (in > 0)
+						usb.push_back({s + q, in + q});
+				}
+				own += keep ? 1 : 0;
+				pairs += stereo ? 1 : 0;
+				s += stereo ? 2 : 1;
+				c++;
 			}
+		}
+		updateSlots();
+		// USB in order (strip n → USB d + n)? Then from USB d; else each strip to its own
+		bool same = true;
+		int d = 0, u0 = 48;
+		for (size_t i = 0; i < usb.size(); i++) {
+			int dd = usb[i].in - usb[i].s;
+			if (i > 0 && dd != d)
+				same = false;
+			d = dd;
+			u0 = std::min(u0, usb[i].in);
 		}
 		if (!usb.empty()) {
 			if (same && d >= 1)
-				usbMode = d == audioStart ? 0 : d;  // (in order: USB d … )
+				usbMode = d == audioStart ? 0 : d;
 			else {
-				int u0 = 48;
-				for (const U& u : usb)
-					u0 = std::min(u0, u.in);
 				usbMode = u0;
 				for (const U& u : usb)
-					st[u.s].usb = u.in;  // (each to its own)
+					st[u.s].usb = u.in;
 			}
 		}
 		if (logging())
-			logLine(string::f("--   MIRROR: %d channels from USB, %d keep the WING's own inputs", (int) usb.size(), own));
+			logLine(string::f("--   MIRROR: %d strips from USB, %d stereo pairs, %d channels keep the WING's own inputs",
+			                  (int) usb.size(), pairs, own));
 	}
 
 	/** After the channels changed (start, connect, load): take the panels as they are, ask the WING. */
@@ -761,8 +887,7 @@ struct WingLink : Module {
 			queries.push_back({3, k, M_LINK});
 			queries.push_back({3, k, M_GRP});
 			queries.push_back({3, k, M_IN});
-			if (recMod.load())
-				queries.push_back({3, k, M_MODE});
+			queries.push_back({3, k, M_MODE});  // (2.11: stereo pairs, WING-REC)
 		}
 		queries.push_back({3, k, M_NAME});
 		queries.push_back({3, k, M_COL});
@@ -1872,6 +1997,9 @@ struct WingLink : Module {
 
 	// ---- the control tick (every 32 samples)
 	void control(float dt) {
+		// 2.11: the stereo pairs (ST): a change gives the strips other channels: read them again
+		if (updateSlots())
+			resetSync();
 		midiOut.channel = -1;  // (a pick in the MIDI menu may set one: keep our own channels)
 		midiIn.channel = -1;
 		port.wantOffset = portOffset();
@@ -1930,28 +2058,21 @@ struct WingLink : Module {
 			syncNow = true;
 		if (mirrorT.process(params[MIRROR_PARAM].getValue() > 0.f))
 			mirrorNow = true;
-		if (mirrorNow.exchange(false)) {
-			// MIRROR (WING › RACK): read everything again, and the channels' sources; then the routing (checkRouting)
-			mirrorFlash = 0.3f;
-			audioStart = wingStart.load();
-			{
-				std::lock_guard<std::mutex> lock(metaMutex);
-				for (int s = 0; s < NT; s++) {
-					if (!active(s) || st[s].tType != 0)
-						continue;
-					Meta& m = meta[metaKey(target(s))];
-					m.grp.clear();
-					m.in = 0;
-				}
-			}
-			mirrorPending = true;
-			mirrorWait = 8.f;
-			metaPoll = 0.f;
-			resetSync();
-		}
+		// MIRROR (WING › RACK): read everything again, and the channels' sources; then the routing (checkRouting)
+		if (mirrorNow.exchange(false))
+			startMirror(0, NT);
+		for (int k = 0; k < NXM; k++)
+			if (WingLinkX* x = xm(k))
+				if (xMirrorTs[k].process(x->params[WingLinkX::MIRROR_PARAM].getValue() > 0.f))
+					startMirror(NSM + NS * k, NSM + NS * (k + 1));
 		mirrorWait = std::max(0.f, mirrorWait - dt);
 		mirrorFlash = std::max(0.f, mirrorFlash - dt);
-		lights[MIRROR_LIGHT].setBrightness(mirrorFlash > 0.f || mirrorPending ? 1.f : 0.f);
+		lights[MIRROR_LIGHT].setBrightness(mirrorFlash > 0.f || (mirrorPending && mirrorA == 0) ? 1.f : 0.f);
+		for (int k = 0; k < NXM; k++)
+			if (WingLinkX* x = xm(k)) {
+				bool here = mirrorPending && mirrorA == NSM + NS * k;
+				x->lights[WingLinkX::MIRROR_LIGHT].setBrightness(here || (mirrorFlash > 0.f && mirrorA == NSM + NS * k) ? 1.f : 0.f);
+			}
 		syncFlash = std::max(0.f, syncFlash - dt);
 		routeTimer -= dt;
 		if (routeTimer <= 0.f) {
@@ -1960,6 +2081,25 @@ struct WingLink : Module {
 		}
 		lights[SYNC_LIGHT].setBrightness(syncFlash > 0.f ? 1.f : 0.f);
 
+		// 2.11: a pair's two strips are linked: what moved on one goes to the other
+		for (int p = 0; p < NT / 2; p++) {
+			if (!pairOn(p))
+				continue;
+			int jl, jr;
+			Module* ml = owner(2 * p, &jl);
+			Module* mr = owner(2 * p + 1, &jr);
+			if (!ml || !mr)
+				continue;
+			for (int f = 0; f < NF; f++) {
+				float vl = ml->params[pid(jl, f)].getValue(), vr = mr->params[pid(jr, f)].getValue();
+				if (vl == vr)
+					continue;
+				if (vr != st[2 * p + 1].f[f].local && vl == st[2 * p].f[f].local)
+					ml->params[pid(jl, f)].setValue(vr);  // (the right one moved)
+				else
+					mr->params[pid(jr, f)].setValue(vl);
+			}
+		}
 		// the strips
 		const float envFall = std::pow(0.5f, dt / 0.12f);
 		for (int s = 0; s < NT; s++) {
@@ -1984,7 +2124,7 @@ struct WingLink : Module {
 				float v = m->params[pid(j, f)].getValue();
 				if (v != y.local) {
 					y.local = v;
-					if (on && connected && has(s, f) && !(std::fabs(v - y.wing) < 1e-4f)) {
+					if (on && connected && !rightOf(s) && has(s, f) && !(std::fabs(v - y.wing) < 1e-4f)) {
 						y.dirty = true;
 						y.hold = 0.4f;
 					}
@@ -2058,14 +2198,23 @@ struct WingLink : Module {
 				int j;
 				if (!owner(s, &j))
 					continue;
-				P::Tgt home = P::inputTgt(audioStart + s);
+				if (rightOf(s))
+					continue;  // (a pair's right strip: its left one routes both)
+				P::Tgt home = P::inputTgt(homeCh(s));
 				if (home.ok() && !st[s].keep) {
-					outbox.push_back(P::tgtNode(home) + string::f(".in.conn.grp=USB,in=%d", usbOf(s)));
+					// 2.11: a pair: the USB input becomes a stereo source (n and n + 1); a mono strip on an odd USB
+					// input: mono again (it may have been a pair)
+					bool pr = paired(s);
+					int u = usbOf(s);
+					if (pr || (u & 1))
+						outbox.push_back(string::f("io.in.USB.%d.mode=%s", u, pr ? "ST" : "M"));
+					outbox.push_back(P::tgtNode(home) + string::f(".in.conn.grp=USB,in=%d", u));
 					// (its source is known now: USB n)
 					std::lock_guard<std::mutex> lock(metaMutex);
 					Meta& m = meta[metaKey(home)];
 					m.grp = "USB";
-					m.in = usbOf(s);
+					m.in = u;
+					m.stereo = pr ? 1 : 0;
 					m.srcBad = false;
 				}
 			}
@@ -2225,7 +2374,7 @@ struct WingLink : Module {
 				selAsked = false;
 				metaPoll = 6.f;
 				for (int s = 0; s < NT; s++)
-					if (active(s)) {
+					if (active(s) && !rightOf(s)) {
 						for (int f = 0; f < NF; f++)
 							if (has(s, f))
 								queries.push_back({0, s, f});
@@ -2256,7 +2405,7 @@ struct WingLink : Module {
 				if (withMeta)
 					metaPoll = 6.f;
 				for (int s = 0; s < NT; s++)
-					if (active(s)) {
+					if (active(s) && !rightOf(s)) {
 						for (int f : {SOLO, FX1, FX2})
 							if (has(s, f))
 								queries.push_back({0, s, f});
@@ -2790,6 +2939,10 @@ WingLinkX::WingLinkX() {
 	configButton(UP_PARAM, "Start channel up");
 	configButton(XSTEP_PARAM, "START CH moves by 1 / 8");
 	configStripMap(this, COL_PARAM, ICON_PARAM, NSM);
+	for (int p = 0; p < NS / 2; p++)
+		configSwitch(ST_PARAM + p, 0.f, 1.f, 0.f, string::f("Strips %d + %d of this X: stereo (linked, one WING channel)", 2 * p + 1, 2 * p + 2),
+		             {"Off (two mono strips)", "On (stereo pair)"});
+	configButton(MIRROR_PARAM, "MIRROR: take its 8 strips from the WING (names, faders, routing, stereo)");
 	noRandomize(this);
 }
 json_t* WingLinkX::dataToJson() {
@@ -2924,6 +3077,7 @@ struct WingFader : app::SvgSlider {
 template <int R, int G, int B>
 using Lit = VCVLightBezelLatch<ColorLight<R, G, B>>;
 
+static const NVGcolor STEREO_C = nvgRGB(0x3d, 0xc9, 0xff);  // (2.11) MIRROR, ST, stereo pairs, kept inputs
 static NVGcolor colourOf(int c) {
 	if (c < 1 || c > P::NUM_COLOURS)
 		return nvgRGB(0x4a, 0x4c, 0x57);
@@ -3101,10 +3255,34 @@ struct ScribbleWidget : OpaqueWidget {
 			// (2.10) and where the WING's channel takes its signal from: "CH 3 · USB 3", "CH 13 · LCL 1"
 			std::string src = h && !fixed ? h->srcLabel(s) : "";
 			bool own = h && h->st[s].keep;
+			bool pair = h && h->paired(s);  // (2.11: this display spans both strips of the pair)
 			if (!src.empty())
 				ch += " · " + src;
-			text(vg, boldFont(), cx, mm2px(10.4f), fixed ? ch + " •" : ch, ch.size() > 12 ? 6.f : 7.f,
-			     fixed ? TXT : (own ? nvgRGB(0x3d, 0xc9, 0xff) : FAINT), NVG_ALIGN_CENTER, 0.2f);
+			if (pair)
+				ch = "WING " + ch;
+			text(vg, boldFont(), cx, mm2px(10.4f), fixed ? ch + " •" : ch, !pair && ch.size() > 12 ? 6.f : 7.f,
+			     fixed ? TXT : ((own || pair) ? STEREO_C : FAINT), NVG_ALIGN_CENTER, 0.2f);
+			if (pair) {
+				// STEREO, and under the display: the two strips move together
+				float bw = mm2px(7.2f), bx = box.size.x - bw - mm2px(1.3f), by = mm2px(3.6f), bh = mm2px(2.6f);
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, bx, by, bw, bh, mm2px(1.f));
+				nvgFillColor(vg, nvgRGB(0x0d, 0x1a, 0x20));
+				nvgFill(vg);
+				nvgStrokeColor(vg, STEREO_C);
+				nvgStrokeWidth(vg, 0.8f);
+				nvgStroke(vg);
+				text(vg, boldFont(), bx + bw / 2, by + bh / 2 + 2.1f, "STEREO", 5.6f, STEREO_C, NVG_ALIGN_CENTER, 0.4f);
+				float ly = box.size.y + mm2px(0.35f), lh = mm2px(1.25f);
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, 0, ly, box.size.x, lh, mm2px(0.6f));
+				nvgFillColor(vg, nvgRGB(0x0d, 0x1a, 0x20));
+				nvgFill(vg);
+				nvgStrokeColor(vg, STEREO_C);
+				nvgStrokeWidth(vg, 0.6f);
+				nvgStroke(vg);
+				text(vg, boldFont(), box.size.x / 2, ly + lh / 2 + 1.6f, "L + R LINKED", 4.6f, STEREO_C, NVG_ALIGN_CENTER, 0.4f);
+			}
 		}
 		OpaqueWidget::drawLayer(args, layer);
 	}
@@ -3230,27 +3408,98 @@ struct MeterWidget : Widget {
 	}
 };
 
-/** (2.10) A strip's widgets follow its place: WING-LINK X's strips are 17–24, 25–32 … by its place in the chain. */
+/** (2.11) ST between two strips: they become a stereo pair (one WING channel, linked). A switch: MIDI-MAP learns it. */
+struct StSwitch : app::ParamWidget {
+	void draw(const DrawArgs& args) override {}
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer == 1) {
+			engine::ParamQuantity* q = getParamQuantity();
+			bool on = q && q->getValue() > 0.5f;
+			NVGcontext* vg = args.vg;
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, 0.5f, 0.5f, box.size.x - 1.f, box.size.y - 1.f, box.size.y / 2);
+			nvgFillColor(vg, on ? nvgRGB(0x0d, 0x1a, 0x20) : nvgRGB(0x0d, 0x0e, 0x11));
+			nvgFill(vg);
+			nvgStrokeColor(vg, on ? STEREO_C : nvgRGB(0x3a, 0x3c, 0x44));
+			nvgStrokeWidth(vg, 0.9f);
+			nvgStroke(vg);
+			text(vg, boldFont(), box.size.x / 2, box.size.y / 2 + 2.4f, "ST", 7.f, on ? STEREO_C : FAINT, NVG_ALIGN_CENTER, 0.5f);
+		}
+		ParamWidget::drawLayer(args, layer);
+	}
+	void onButton(const ButtonEvent& e) override {
+		engine::ParamQuantity* q = getParamQuantity();
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && q) {
+			APP->scene->rack->setTouchedParam(this);
+			q->setValue(q->getValue() > 0.5f ? 0.f : 1.f);
+			e.consume(this);
+			return;
+		}
+		ParamWidget::onButton(e);
+	}
+};
+
+/** (2.11) A pair: AUDIO L / AUDIO R over the jack's label. */
+struct AudioLabel : TransparentWidget {
+	std::function<WingLink*()> getHost;
+	int s = 0;
+	void drawLayer(const DrawArgs& args, int layer) override {
+		WingLink* h = layer == 1 && getHost ? getHost() : nullptr;
+		if (h && h->paired(s)) {
+			nvgBeginPath(args.vg);
+			nvgRect(args.vg, 0, 0, box.size.x, box.size.y);
+			nvgFillColor(args.vg, nvgRGB(0x21, 0x23, 0x29));
+			nvgFill(args.vg);
+			text(args.vg, boldFont(), box.size.x / 2, box.size.y / 2 + 1.9f, (s & 1) ? "AUDIO R" : "AUDIO L", 5.2f, STEREO_C,
+			     NVG_ALIGN_CENTER, 0.4f);
+		}
+		Widget::drawLayer(args, layer);
+	}
+};
+
+/** (2.10) A strip's widgets follow its place: WING-LINK X's strips are 17–24, 25–32 … by its place in the chain.
+ *  (2.11) A pair: the left strip's display spans both, the right one's is hidden. */
 struct StripIndex : Widget {
 	std::function<int()> base;
+	std::function<WingLink*()> getHost;
 	int j = 0;
 	std::vector<int*> to;
+	Widget *sc = nullptr, *nf = nullptr, *cb = nullptr, *ib = nullptr;
+	float scW = 0.f, nfW = 0.f, cbW = 0.f;
 	void step() override {
 		int v = base() + j;
 		for (int* p : to)
 			*p = v;
+		WingLink* h = getHost ? getHost() : nullptr;
+		bool pr = h && h->paired(v), right = pr && (v & 1), left = pr && !right;
+		float wide = mm2px(wllayout::SP);
+		if (sc) {
+			sc->visible = !right;
+			sc->box.size.x = scW + (left ? wide : 0.f);
+		}
+		if (nf) {
+			nf->visible = !right;
+			nf->box.size.x = nfW + (left ? wide : 0.f) - (left ? mm2px(9.f) : 0.f);
+		}
+		if (cb) {
+			cb->visible = !right;
+			cb->box.size.x = cbW + (left ? wide : 0.f);
+		}
+		if (ib)
+			ib->visible = !right;
 		Widget::step();
 	}
 };
 
 static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getBase, int n, std::function<WingLink*()> getHost,
-                      int colParam, int iconParam) {
+                      int colParam, int iconParam, int stParam) {
 	// (the strips are the same on both panels, one every SP mm: strip 1's places, moved)
 	auto at = [](const float* p, int j) { return Vec(p[0] + j * wllayout::SP, p[1]); };
 	auto mmAt = [&](const float* p, int j) { return mm2px(at(p, j)); };
 	for (int j = 0; j < n; j++) {
 		StripIndex* ix = new StripIndex;
 		ix->base = getBase;
+		ix->getHost = getHost;
 		ix->j = j;
 		w->addChild(ix);
 		const float* sc4 = L::SCRIB1;
@@ -3278,6 +3527,8 @@ static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getB
 		sc->getHost = getHost;
 		w->addChild(sc);
 		ix->to.push_back(&sc->s);
+		ix->sc = sc;
+		ix->scW = sc->box.size.x;
 		// MIDI-MAP (Umbau 2026): the colour bar and the icon as buttons of their own (over the scribble strip)
 		MapButton* cb = createParam<MapButton>(mm2px(sp), module, colParam + j);
 		cb->box.size = mm2px(Vec(sz.x, 2.6f));
@@ -3288,6 +3539,8 @@ static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getB
 				h->setColour(ss, h->getMeta(ss).colour % P::NUM_COLOURS + 1);
 		};
 		w->addParam(cb);
+		ix->cb = cb;
+		ix->cbW = cb->box.size.x;
 		MapButton* ib = createParam<MapButton>(mm2px(sp.plus(Vec(0.f, 2.6f))), module, iconParam + j);
 		ib->box.size = mm2px(Vec(ICON_W, 9.f - 2.6f));
 		ib->under = sc;
@@ -3297,6 +3550,7 @@ static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getB
 				h->setIcon(ss, P::nextIconGroup(h->getMeta(ss).icon));
 		};
 		w->addParam(ib);
+		ix->ib = ib;
 		NameField* nf = new NameField;
 		nf->box.pos = mm2px(sp.plus(Vec(5.4f, 3.4f)));
 		nf->box.size = mm2px(Vec(sz.x - 5.8f, 4.4f));
@@ -3304,6 +3558,14 @@ static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getB
 		nf->getHost = getHost;
 		w->addChild(nf);
 		ix->to.push_back(&nf->s);
+		ix->nf = nf;
+		ix->nfW = nf->box.size.x;
+		AudioLabel* al = new AudioLabel;
+		al->box.size = mm2px(Vec(8.8f, 2.4f));
+		al->box.pos = mmAt(L::AUDIO1, j).plus(mm2px(Vec(-4.4f, 4.3f)));
+		al->getHost = getHost;
+		w->addChild(al);
+		ix->to.push_back(&al->s);
 		MeterWidget* mw = new MeterWidget;
 		mw->box.pos = mm2px(at(vu4, j));
 		mw->box.size = mm2px(Vec(vu4[2], vu4[3]));
@@ -3334,6 +3596,14 @@ static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getB
 			w->addChild(l);
 		}
 	}
+	// 2.11: ST between strips 1 | 2, 3 | 4 … (on the line under SOLO)
+	for (int q = 0; q < n / 2; q++) {
+		StSwitch* sw = createParam<StSwitch>(Vec(0, 0), module, stParam + q);
+		sw->box.size = mm2px(Vec(6.4f, 2.3f));
+		float x = L::SCRIB1[0] - 1.1f + (2 * q + 1) * wllayout::SP;
+		sw->box.pos = mm2px(Vec(x - 3.2f, 81.9f));
+		w->addParam(sw);
+	}
 	const float* bl[2] = {L::BUSLBL1, L::BUSLBL2};
 	for (int k = 0; k < 2; k++) {
 		BusLabel* b = new BusLabel;
@@ -3363,8 +3633,13 @@ struct StatusDisplay : Widget {
 				Widget::drawLayer(args, layer);
 				return;
 			}
-			int a = module->wingStart, b = std::min(P::NUM_IN, a + NSM - 1);
+			int a = module->wingStart, b = std::min(P::NUM_IN, a + module->slotsBefore(NSM) - 1);
 			std::string chs = P::label(a) + " – " + P::label(b);
+			int np = 0;
+			for (int p = 0; p < NSM / 2; p++)
+				np += module->pairOn(p) ? 1 : 0;
+			if (np > 0)
+				chs += string::f(" · %d ST", np);
 			int nx = module->numX();
 			if (nx > 0)
 				chs += string::f("  +  %d X", nx);
@@ -3636,7 +3911,8 @@ struct WingLinkWidget : ModuleWidget {
 		tw->box.size = mm2px(Vec(L::TRACKS[2] + 2.8f, 2.8f));
 		tw->box.pos = mm2px(Vec(L::TRACKS[0] - 1.4f, L::TRACKS[1] - 1.4f));
 		addParam(tw);
-		addStrips(this, module, []() { return 0; }, NSM, [module]() { return module; }, WingLink::COL_PARAM, WingLink::ICON_PARAM);
+		addStrips(this, module, []() { return 0; }, NSM, [module]() { return module; }, WingLink::COL_PARAM, WingLink::ICON_PARAM,
+		          WingLink::ST_PARAM);
 	}
 
 	void step() override {
@@ -3900,7 +4176,11 @@ struct WingLinkXWidget : ModuleWidget {
 		addStepMap(this, sw, module, WingLinkX::XSTEP_PARAM);
 		addStrips(this, module, [module]() { return NSM + NS * (module ? clamp(module->chainPos.load(), 0, NXM - 1) : 0); }, NS,
 		          [module]() { return module ? module->hostSafe() : nullptr; }, WingLinkX::COL_PARAM,
-		          WingLinkX::ICON_PARAM);
+		          WingLinkX::ICON_PARAM, WingLinkX::ST_PARAM);
+		// 2.11: its own MIRROR (its 8 strips)
+		addParam(createLightParamCentered<VCVLightBezel<ColorLight<0x3d, 0xc9, 0xff>>>(mm(wllayout::wlx::MIRROR), module,
+		                                                                               WingLinkX::MIRROR_PARAM,
+		                                                                               WingLinkX::MIRROR_LIGHT));
 	}
 	void step() override {
 		ModuleWidget::step();

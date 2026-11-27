@@ -209,8 +209,10 @@ struct Satellite : Module {
 
 struct WingLinkX : Satellite {
 	// Umbau 2026 (MIDI-MAP): STEP, and per strip the colour and icon (the scribble strip's click), appended
-	enum ParamId { DOWN_PARAM = NS * NF, UP_PARAM, XSTEP_PARAM, ENUMS(COL_PARAM, NS), ENUMS(ICON_PARAM, NS), NUM_PARAMS };
-	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, NUM_LIGHTS = SOLO_LIGHT + NS };
+	// 2.11: per pair of strips ST (stereo, linked), MIRROR (WING › RACK, its 8 strips), appended
+	enum ParamId { DOWN_PARAM = NS * NF, UP_PARAM, XSTEP_PARAM, ENUMS(COL_PARAM, NS), ENUMS(ICON_PARAM, NS), ENUMS(ST_PARAM, NS / 2),
+		           MIRROR_PARAM, NUM_PARAMS };
+	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, MIRROR_LIGHT = SOLO_LIGHT + NS, NUM_LIGHTS };
 	std::atomic<int> xStart{-1};  // its first WING input (1..48); −1: follows WING-LINK (its START CH + 16 + 8 per X before it)
 	std::atomic<int> chainPos{0}; // (UI) its place in the chain: 0 docked to WING-LINK, 1 docked to that X …
 	std::atomic<int> xStep{8};    // START CH − / + move by 1 or 8
