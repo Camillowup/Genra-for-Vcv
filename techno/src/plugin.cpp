@@ -15,4 +15,11 @@ void init(Plugin* p) {
 	p->addModel(modelTechnoAblauf);
 	p->addModel(modelTechnoMod);
 	p->addModel(modelTechnoKugel);
+	// the shared modules (Umbau 2026)
+	p->addModel(modelSchlag);
+	p->addModel(modelDrumX);
+	p->addModel(modelGenraMono);
+	p->addModel(modelFunke);
+	p->addModel(modelSchmelz);
+	p->addModel(modelMapX);
 }

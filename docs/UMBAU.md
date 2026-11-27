@@ -64,3 +64,8 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
 ## Schritt 4: GENRA TECHNO (27. Nov. 2026)
 - 4a: Technogen `dev` (2.0.10) nach `techno/` kopiert; die eigene Link-Kopie ist weg (`techno/src/shared.cpp`, gemeinsame
   Knöpfe über `core/Family.hpp`); GENRA TECHNO füllt `SongPub` (Position, Drum-Schritte) für SCHLAG.
+- 4b: SCHLAG, DRUM-X, MONO, FUNKE, SCHMELZ, MAP-X in GENRA TECHNO (`techno/src/shared_*.cpp`). TECHNO-Panels aus den
+  dunklen Vorlagen mit `tools/panels/techno.py` (Kopf wie TECHNO, Felder in der Modulfarbe; FUNKE türkis wie LEAD, MAP-X rot).
+  FUNKE ist jetzt überall türkis (`FUNKE_RGB` 5fe0c8). KUGEL: BALL X / BALL Y als Parameter (schmale Streifen am Rand des
+  Feldes zum Lernen in MIDI-MAP; Regler bewegen die Kugel, losgelassen fliegt sie weiter).
+- Skizzen TECHNO (Seite SONG, GRID, FX): Project-2501 `entwuerfe/genra-techno-umbau/`, von Bastian freigegeben.

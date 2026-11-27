@@ -99,6 +99,8 @@ struct TechnoKugel : Module {
 		ENUMS(BTN_PARAM, 4),
 		PRESETSEL_PARAM,
 		ENUMS(FLD_PARAM, 3),
+		BALLX_PARAM, // Umbau 2026: BALL X / Y for MIDI-MAP (a knob moves the ball there; let go: it is thrown on)
+		BALLY_PARAM,
 		NUM_PARAMS
 	};
 	enum InputId { GATE_INPUT, VEL_INPUT, CLK_INPUT, RST_INPUT, GRAV_INPUT, TILT_INPUT, FRIC_INPUT, BNC_INPUT, PUSHX_INPUT,
@@ -174,6 +176,10 @@ struct TechnoKugel : Module {
 		configParam(SMOOTH_PARAM, 0.f, 1.f, 0.1f, "Smooth (glide of X, Y, SPEED)", " %", 0.f, 100.f);
 		tui::configButtons(this, BTN_PARAM, BTNS, NUM_BTNS);
 		configParam(PRESETSEL_PARAM, 0.f, 1.f, 0.f, "Preset select (for MIDI-MAP: a knob goes through the presets)", " %", 0.f, 100.f);
+		configParam(BALLX_PARAM, -1.f, 1.f, 0.f, "Ball X (for MIDI-MAP: moves the ball; let go and it flies on)");
+		configParam(BALLY_PARAM, -1.f, 1.f, 0.f, "Ball Y (for MIDI-MAP: moves the ball; let go and it flies on)");
+		paramQuantities[BALLX_PARAM]->randomizeEnabled = false;
+		paramQuantities[BALLY_PARAM]->randomizeEnabled = false;
 		paramQuantities[PRESETSEL_PARAM]->randomizeEnabled = false;
 		paramQuantities[PRESETSEL_PARAM]->resetEnabled = false;
 		tui::configSelects(this, FLD_PARAM, FLDS, NUM_FLDS);
@@ -267,8 +273,35 @@ struct TechnoKugel : Module {
 		pubHits.fetch_add(1);
 	}
 
+	// BALL X / Y from a controller (MIDI-MAP): the ball goes where the knobs say; 0.12 s after they rest it flies on
+	float bxSeen = -9.f, bySeen = -9.f, ctlHold = 0.f, ctlVx = 0.f, ctlVy = 0.f;
+
 	/** One step of the ball. */
 	void physics(float dt, float g, float tiltDeg, float fric, float mass, float bnc, float pushX, float pushY, bool& hitNow) {
+		{
+			float bx = params[BALLX_PARAM].getValue(), by = params[BALLY_PARAM].getValue();
+			if (bxSeen < -5.f)
+				bxSeen = bx, bySeen = by;
+			if (std::fabs(bx - bxSeen) > 1e-4f || std::fabs(by - bySeen) > 1e-4f) {
+				float d = std::max(dt, 1e-4f);
+				ctlVx = 0.6f * ctlVx + 0.4f * clamp((bx - bxSeen) / d, -14.f, 14.f);
+				ctlVy = 0.6f * ctlVy + 0.4f * clamp(-(by - bySeen) / d, -14.f, 14.f);
+				bxSeen = bx, bySeen = by;
+				ctlHold = 0.12f;
+			}
+			if (ctlHold > 0.f && !dragOn.load()) {
+				ctlHold -= dt;
+				px = clamp(bx, -1.f, 1.f), py = clamp(-by, -1.f, 1.f); // (screen y points down, BALL Y up)
+				vx = vy = 0.f;
+				stuck = false;
+				kickPending = false;
+				if (ctlHold <= 0.f) { // let go: it flies on as the knobs moved it
+					vx = ctlVx, vy = ctlVy;
+					ctlVx = ctlVy = 0.f;
+				}
+				return;
+			}
+		}
 		if (dragOn.load()) {
 			float nx = clamp(dragX.load(), -1.f, 1.f), ny = clamp(dragY.load(), -1.f, 1.f);
 			vx = 0.f, vy = 0.f;
@@ -749,6 +782,48 @@ struct TiltKnob : app::ParamWidget {
 };
 
 /** The pad: the ball, its way, the direction of gravity; drag the ball and let go to throw it. */
+struct PadView;
+/** BALL X or BALL Y for MIDI-MAP (Umbau 2026): a thin strip over the pad's edge. A click touches the param (MIDI-MAP
+ * learns it) and then goes on to the pad, so the pad works as before; the ball shows where the controller puts it. */
+struct BallStrip : app::ParamWidget {
+	widget::Widget* pad = nullptr;
+	int axis = 0;
+	void draw(const DrawArgs& args) override {
+		// a faint line: here BALL X / Y can be learned
+		nvgBeginPath(args.vg);
+		if (axis == 0)
+			nvgRect(args.vg, 4.f, box.size.y - 2.f, box.size.x - 8.f, 1.f);
+		else
+			nvgRect(args.vg, box.size.x - 2.f, 4.f, 1.f, box.size.y - 8.f);
+		nvgFillColor(args.vg, nvgRGBA(0x5e, 0xc8, 0xe6, 0x50));
+		nvgFill(args.vg);
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && module && (e.mods & RACK_MOD_MASK) == 0)
+			ParamWidget::onButton(e); // touch (MIDI-MAP learns it)
+		if (pad && e.button == GLFW_MOUSE_BUTTON_LEFT) {
+			ButtonEvent f = e;
+			f.pos = e.pos.plus(box.pos).minus(pad->box.pos);
+			pad->onButton(f);
+			return;
+		}
+		if (e.button == GLFW_MOUSE_BUTTON_RIGHT)
+			ParamWidget::onButton(e);
+	}
+	void onDragStart(const DragStartEvent& e) override {
+		if (pad)
+			pad->onDragStart(e);
+	}
+	void onDragMove(const DragMoveEvent& e) override {
+		if (pad)
+			pad->onDragMove(e);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (pad)
+			pad->onDragEnd(e);
+	}
+};
+
 struct PadView : widget::OpaqueWidget {
 	TechnoKugel* mod = nullptr;
 	struct Pt {
@@ -1049,6 +1124,20 @@ struct TechnoKugelWidget : ModuleWidget {
 
 		PadView* pad = place<PadView>(this, L::DISP_PAD);
 		pad->mod = module;
+		// BALL X / Y for MIDI-MAP: a thin strip under the pad (X) and right of it (Y); a click there in MIDI-MAP learns it
+		for (int k = 0; k < 2; k++) {
+			BallStrip* st = new BallStrip;
+			st->pad = pad;
+			st->axis = k;
+			Rect r = pad->box;
+			st->box = k == 0 ? Rect(Vec(r.pos.x, r.pos.y + r.size.y - 9.f), Vec(r.size.x, 9.f))
+			                 : Rect(Vec(r.pos.x + r.size.x - 9.f, r.pos.y), Vec(9.f, r.size.y - 9.f));
+			if (module) {
+				st->module = module;
+				st->paramId = k == 0 ? TechnoKugel::BALLX_PARAM : TechnoKugel::BALLY_PARAM;
+			}
+			addChild(st);
+		}
 		Drawn* info = place<Drawn>(this, L::DISP_INFO);
 		info->paintLit = [=](const DrawArgs& a) { drawInfo(a.vg, info->box.size); };
 		Drawn* ln = place<Drawn>(this, L::A_LINK);
