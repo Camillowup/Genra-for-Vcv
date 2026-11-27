@@ -44,6 +44,13 @@ jobs:
             make zip tar zstd sed
             mingw-w64-x86_64-gcc
 
+      - name: Tests (protocol, WING-REC's files)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          cd winglink
+          g++ -std=c++11 -O2 -Isrc test/test_proto.cpp -o t.exe && ./t.exe
+          mkdir -p rt && g++ -std=c++11 -O2 -Isrc test/test_rec.cpp -o tr.exe && ./tr.exe rt
+
       - name: Build plugin WING-LINK
         if: steps.check.outputs.ok == 'true'
         run: |
@@ -57,6 +64,7 @@ jobs:
         run: |
           ls -la winglink/dist/WingLink winglink/dist/WingLink/res
           test -f winglink/dist/WingLink/plugin.dll
+          for m in WingLink WingLinkX WingFx WingEq WingDyn WingKnobs WingIn WingRec; do test -f winglink/dist/WingLink/res/$m.svg || { echo "missing res/$m.svg"; exit 1; }; done
           if objdump -p winglink/dist/WingLink/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 
       - uses: actions/upload-artifact@v4

@@ -93,3 +93,9 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   `shared/src` (kein `make genra-src`), Regler in `neon/res/knob`. **KEHLE** dazu (aus `genra-kehle/` 2.1.0, gleiche
   `src/neon`-Teile, schon im NEON-TERRAIN-Look), **GLANZ** raus (Code, Panel, Panelskript). Tests `neon_test` und
   `kehle_test` im Build. Slug bleibt `GenraNeon`.
+- 7: **WING-LINK 2.9.0** in `winglink/` (aus `wing-link-for-vcv-rack`, main 2.8.0). MIDI-MAP-Lücken geschlossen (Entscheid
+  27.11.): `Ui.hpp` `MapButton` (Taste über einem gezeichneten Teil) und `MapList` (Feld: Regler durch die Liste, nach
+  0,3 s Ruhe; Klick öffnet das Menü und lässt MIDI-MAP lernen). Neue Parameter hinten: WING-LINK `SD_PARAM` ×2,
+  `CHSTEP_PARAM`, `COL_PARAM`/`ICON_PARAM` ×8; WING-LINK X `XSTEP_PARAM`, `COL`/`ICON` ×8; WING-FX `MODEL_PARAM` ×4,
+  `STEP_PARAM`; WING-IN `SRC_PARAM` ×8; WING-REC: die grosse REC-Taste ist jetzt `REC_PARAM`. WING-REC folgt GENRA
+  TECHNO / CHOP (Takt = läuft, BAR, „New song row“ = Marker). Tests `test_proto`, `test_rec` im Build.

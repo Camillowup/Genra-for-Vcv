@@ -1,0 +1,96 @@
+{
+  "slug": "WingLink",
+  "name": "WING-LINK",
+  "version": "2.9.0",
+  "license": "GPL-3.0-only",
+  "brand": "WING-LINK",
+  "author": "Bastian Ofner",
+  "authorEmail": "",
+  "authorUrl": "https://github.com/Camillowup",
+  "pluginUrl": "https://github.com/Camillowup/Genra-for-Vcv/tree/main/winglink",
+  "manualUrl": "https://github.com/Camillowup/Genra-for-Vcv/tree/main/winglink#readme",
+  "sourceUrl": "https://github.com/Camillowup/Genra-for-Vcv",
+  "donateUrl": "",
+  "changelogUrl": "",
+  "modules": [
+    {
+      "slug": "WingLink",
+      "name": "WING-LINK",
+      "description": "Bridge to a Behringer WING over USB: 8 tracks as USB audio, names, colours and icons on the WING channels, faders, pan, sends, mute and solo both ways, CV in and out",
+      "tags": [
+        "External",
+        "Mixer",
+        "Controller"
+      ]
+    },
+    {
+      "slug": "WingLinkX",
+      "name": "WING-LINK X",
+      "description": "Expander for WING-LINK: 8 more WING channels (docks right of WING-LINK, or links by right-click)",
+      "tags": [
+        "External",
+        "Mixer",
+        "Expander"
+      ]
+    },
+    {
+      "slug": "WingFx",
+      "name": "WING-FX",
+      "description": "The WING's 16 effects from Rack, 4 at a time: model, on, mix and four parameters both ways, CV, delays in Rack's tempo or the WING's tempo as a clock (a panel of WING-LINK)",
+      "tags": [
+        "External",
+        "Effect",
+        "Controller",
+        "Clock generator"
+      ]
+    },
+    {
+      "slug": "WingEq",
+      "name": "WING-EQ",
+      "description": "The STD EQ and the filters of a WING channel from Rack: six bands with gain, frequency and Q, low and high cut, the curve, both ways, CV; the channel follows a strip, SELECT on the WING or pages with buttons (a panel of WING-LINK)",
+      "tags": [
+        "External",
+        "Equalizer",
+        "Controller"
+      ]
+    },
+    {
+      "slug": "WingDyn",
+      "name": "WING-DYN",
+      "description": "The gate and the compressor (STD models) of a WING channel from Rack: threshold, range, ratio, gain, mix, knee, times, both ways, CV, the curve and the envelopes; the channel follows a strip, SELECT on the WING or pages with buttons (a panel of WING-LINK)",
+      "tags": [
+        "External",
+        "Dynamics",
+        "Controller"
+      ]
+    },
+    {
+      "slug": "WingKnobs",
+      "name": "WING-KNOBS",
+      "description": "The WING's custom controls as CV: 8 knobs (0-10 V) and 8 buttons (gates) learned from the WING's MIDI, each with a level (a panel of WING-LINK)",
+      "tags": [
+        "External",
+        "Controller"
+      ]
+    },
+    {
+      "slug": "WingIn",
+      "name": "WING-IN",
+      "description": "Audio from the WING into Rack: 8 USB outputs of the WING as 8 strips, each with its source on the WING (an input, or a channel, bus, main or matrix through a user signal), SYNC writes the routing, meters, levels (a panel of WING-LINK)",
+      "tags": [
+        "External",
+        "Mixer"
+      ]
+    },
+    {
+      "slug": "WingRec",
+      "name": "WING-REC",
+      "description": "Recorder for WING-LINK: every track (WING-LINK, X, WING-IN or IN 1-16) as its own WAV in Rack, one folder per take with markers (ABLAUF rows), a marker list and an Ableton Live 12 set; drives the WING's SD recorder (REC, play, markers, sessions); SPLIT cuts an SD session into one WAV per track",
+      "tags": [
+        "External",
+        "Recording",
+        "Utility"
+      ]
+    }
+  ]
+}
