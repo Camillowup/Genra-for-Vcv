@@ -7,8 +7,8 @@
 #include "hh/Chop.hpp"
 #include "warp/Stretch.hpp"
 #include "MidiLearn.hpp"
-#include "link/Hub.hpp"
-#include "link/GenraPorts.hpp"
+#include "../../shared/src/link/Hub.hpp"
+#include "../../shared/src/link/GenraPorts.hpp"
 #include <osdialog.h>
 #include <algorithm>
 #include <atomic>

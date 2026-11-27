@@ -29,3 +29,4 @@ Kein Release aus den neuen Abläufen; Release erst auf Bastians „Release“.
 - Schritt 2b (27.11.): GENRA CHOP 2.8.0 (Stand dev des Repos Genra-Chop, Commit 50cd89b) unverändert nach `chop/`
   kopiert, mit seinen Engine-Tests im Ablauf `build-chop.yml`. Seine Kopie von `link/` bleibt vorerst; sie wird durch den
   gemeinsamen Code ersetzt, sobald die gemeinsamen Module von GENRA abgekoppelt sind. Syntaxprüfung und Engine-Tests ok.
+- 2c: GENRA CHOP benutzt jetzt den gemeinsamen Link-Code (`shared/src/link`, `shared/src/Follow.cpp` über `chop/src/shared.cpp`); die eigene Kopie `chop/src/link/` ist weg. Prüfung: alle Dateien übersetzen, keine fehlenden Funktionen.
