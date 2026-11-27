@@ -89,3 +89,7 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   K-WASUB und UMLAUF ebenso (die Probe-Skizzen waren nur die Richtung). Bilder `instruments/docs/panels/`.
   **Follow nur noch GENRA CHOP und GENRA TECHNO** (`Follow.hpp` `isSource`; automatisch zuerst das Hauptmodul des eigenen
   Pakets, Menü „Follow GENRA TECHNO / CHOP“).
+- 6: **GENRA Neon Punk 2.3.0** in `neon/` (aus testmodulesvcv, Zweig `neon-punk`, Stand 2.2.0): gemeinsamer Code direkt aus
+  `shared/src` (kein `make genra-src`), Regler in `neon/res/knob`. **KEHLE** dazu (aus `genra-kehle/` 2.1.0, gleiche
+  `src/neon`-Teile, schon im NEON-TERRAIN-Look), **GLANZ** raus (Code, Panel, Panelskript). Tests `neon_test` und
+  `kehle_test` im Build. Slug bleibt `GenraNeon`.

@@ -1,0 +1,9 @@
+sdk/
+sdk.zip
+dist/
+build/
+plugin.dll
+plugin.so
+plugin.dylib
+test/*.bin
+test/out/
