@@ -82,3 +82,10 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   (Farben je Look, `LK()` für die festen Farben, `UiKnob`). TECHNO GRID (alt) entfernt; GENRA TECHNO FX neu (`TechnoFx`).
   Panels: `chop/tools/grid_panel.py` und `fx_panel.py` mit `--techno` (Farbtabelle `tools/panels/retro2techno.py` aus
   den freigegebenen Skizzen). Layout-Kopf gemeinsam (`gridx/GridLayout.hpp`, `fxx/FxLayout.hpp`). CHOP 2.9.1, TECHNO 2.1.0.
+- 5: **GENRA Instruments 2.42.0**: GRUND und GRUND FX aus dem Plugin GENRA nach `instruments/src/grund` (Panels
+  `instruments/res`, Test `instruments/test/grund_test.cpp`, aus GENRA entfernt). Alle 22 Panels im Look von GENRA
+  TECHNO: `tools/panels/instruments.py` (wie `techno.py`: Kopf mit grossem Namen, rotem Strich, „GENRA INSTRUMENTS“,
+  Untertitel; Felder in der Instrumentfarbe; Inhalt bleibt, Layout-Köpfe gültig; Markierung, damit es nur einmal läuft).
+  K-WASUB und UMLAUF ebenso (die Probe-Skizzen waren nur die Richtung). Bilder `instruments/docs/panels/`.
+  **Follow nur noch GENRA CHOP und GENRA TECHNO** (`Follow.hpp` `isSource`; automatisch zuerst das Hauptmodul des eigenen
+  Pakets, Menü „Follow GENRA TECHNO / CHOP“).

@@ -21,6 +21,7 @@ SOURCES += miaoucore/miaoucore.c
 SOURCES += $(wildcard src/saurus/*.cpp)
 SOURCES += $(wildcard src/fumi/*.cpp)
 SOURCES += $(wildcard src/kessel/*.cpp)
+SOURCES += $(wildcard src/grund/*.cpp)
 
 DISTRIBUTABLES += res
 DISTRIBUTABLES += $(wildcard LICENSE*)

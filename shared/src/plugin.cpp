@@ -19,8 +19,6 @@ void init(Plugin* p) {
 	p->addModel(modelStotter);
 	p->addModel(modelSchlag);
 	p->addModel(modelDrumX);
-	p->addModel(modelGrund);
-	p->addModel(modelGrundFx);
 	p->addModel(modelGenraMono);
 	p->addModel(modelFunke);
 	p->addModel(modelSchmelz);

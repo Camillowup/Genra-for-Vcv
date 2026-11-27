@@ -1,8 +1,8 @@
 // GRUND engine: every model and every preset plays a finite, audible note at the right pitch, stays in a sane
 // level, is silent after the release; stability at all sample rates and extreme knobs; the octaver and the sidechain.
-// g++ -O2 -std=c++17 test/test_grund.cpp -o /tmp/test_grund && /tmp/test_grund [wav-dir]
+// g++ -O2 -std=c++17 test/grund_test.cpp -o /tmp/test_grund && /tmp/test_grund [wav-dir]
 #include <algorithm>
-#include "../shared/src/grund/GrundPresets.hpp"
+#include "../src/grund/GrundPresets.hpp"
 #include <cstdio>
 #include <memory>
 #include <vector>

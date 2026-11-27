@@ -38,7 +38,7 @@ Unter [Releases](https://github.com/Camillowup/Genra-for-Vcv/releases) liegen be
 
 ### K-WASUB: Modern-Bass-Synth (Firmware von Omnipotard)
 
-![K-WASUB](../docs/panels/kwasub.png)
+![K-WASUB](docs/panels/kwasub.png)
 
 Die Firmware [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) für den M-VAVE FM-1 von Omnipotard (GPL-3.0)
 als Modul, 38 HP, Farbe **säuregrün**. Der Klang ist die Original-Firmware, unverändert (`kwasub/`): Sie läuft als
@@ -64,7 +64,7 @@ eigene kleine Bibliothek (`res/kwcore.*`, eine Kopie pro Modul) mit 44,1 kHz, da
 
 ### K-WASUB FX: Effekt-Expander
 
-![K-WASUB FX](../docs/panels/kwasub_fx.png)
+![K-WASUB FX](docs/panels/kwasub_fx.png)
 
 Rechts neben K-WASUB setzen (LINK leuchtet), 41 HP: alle Einstellungen des Effekt-Racks der Firmware. SATURATE (Typ, Amount,
 Mix), CRUSH, CHORUS, PHASER, DELAY (Typ, Zeit im Tempo, Feedback, Ton, Mix), REVERB (Typ, Grösse, Dämpfung, Mix),
@@ -74,7 +74,7 @@ folgen einander. Ohne Expander gelten die Effekte des Presets.
 
 ### GOLANA: analoger Poly-Synth (Firmware von Gadlele)
 
-![GOLANA](../docs/panels/golana.png)
+![GOLANA](docs/panels/golana.png)
 
 Die Firmware [Golana](https://github.com/Gadlele/Golana) für den M-VAVE FM-1 von Gadlele (GPL-3.0, ein Fork von
 Felucca) als Modul, 45 HP, Farbe **cyan** (GENRAs Melodiefarbe). Ein analoger Synth im Aufbau des microKORG. Der Klang
@@ -121,7 +121,7 @@ ist die Original-Firmware, unverändert (`golana/`): Sie läuft wie K-WASUB als 
 
 ### GOLANA FX: Effekt-Expander
 
-![GOLANA FX](../docs/panels/golana_fx.png)
+![GOLANA FX](docs/panels/golana_fx.png)
 
 Rechts neben GOLANA setzen (LINK leuchtet), 14 HP: **MOD FX** (Typ: Chorus, Flanger, Ensemble, Phaser, Metal; RATE,
 DEPTH), **DELAY** (Typ: Stereo, Cross, L/R; Zeit in Notenwerten im Tempo; FDBK, COLOR, MIX), **REVERB** (Typ: Room,
@@ -130,7 +130,7 @@ die CV-Eingänge unten. Ohne Expander gelten die Effekte des Presets.
 
 ### MONK: die zwölf Sänger
 
-![MONK](../docs/panels/monk.png)
+![MONK](docs/panels/monk.png)
 
 Der Vokal-Synthesizer (26 HP) aus der FM-1-Firmware [MONK-1](https://github.com/charlesvestal/fm1-monk) (Charles Vestal, GPL-3.0), dessen Klang [MonkSynth](https://github.com/JonET/monksynth) ist (Jonathan Taylor, MIT; eine Hommage an Delay Lama). FOF-Formantsynthese: pro Periode ein Korn aus drei abklingenden Formant-Sinus plus Atem, fünf Vokale OO–OH–AH–EH–EE. Farbe: **safran**.
 
@@ -144,7 +144,7 @@ Der Vokal-Synthesizer (26 HP) aus der FM-1-Firmware [MONK-1](https://github.com/
 
 ### UMLAUF: Orbit-Vektor-Synth (Engine von VADER)
 
-![UMLAUF](../docs/panels/umlauf.png)
+![UMLAUF](docs/panels/umlauf.png)
 
 Die Engine von [VADER](https://github.com/sunskiefer/VADER) (L'Cronx, MIT) als Modul, 54 HP, Farbe **Sith-Rot**. Ein
 Punkt, der **Orbiter**, läuft auf einer Bahn in einem Quadrat; in den vier Ecken spielt je ein Klang, und wo der
@@ -199,7 +199,7 @@ Orbiter gerade ist, entscheidet, wie viel man von jeder Ecke hört. Die Engine l
 
 ### UMLAUF FX: Expander
 
-![UMLAUF FX](../docs/panels/umlauf_fx.png)
+![UMLAUF FX](docs/panels/umlauf_fx.png)
 
 Rechts neben UMLAUF setzen (LINK leuchtet), 39 HP. ENVELOPE (ADSR) · VOICE (UNISON 1/2/4/8, VOICES 8/16, DETUNE, GLIDE, OCTAVE,
 VELOCITY, Vibrato und Tremolo mit Rate) · ARPEGGIATOR (ON, LATCH, Richtung UP/DOWN/U·D/RND/ORDER/CHORD, RATE im
@@ -212,9 +212,9 @@ CV-Eingänge. Beim Andocken übernehmen die Regler den aktuellen Klang; ohne Exp
 
 | VOICE | DRUM-X | ANIMAL |
 |---|---|---|
-| ![VOICE](../docs/panels/jiant_voice.png) | ![DRUM-X](../docs/panels/jiant_drumx.png) | ![ANIMAL](../docs/panels/jiant_animal.png) |
+| ![VOICE](docs/panels/jiant_voice.png) | ![DRUM-X](../docs/panels/jiant_drumx.png) | ![ANIMAL](docs/panels/jiant_animal.png) |
 
-![VOICE BEND](../docs/panels/jiant_voicebend.png)
+![VOICE BEND](docs/panels/jiant_voicebend.png)
 
 Drei Klangerzeuger aus der Firmware von [JIANT FM](https://github.com/juanjiant-bit/JIANT) (Juan Jiant, ein Fork von [Felucca](https://github.com/hugelton/Felucca), GPL-3.0), im GENRA-Look und jeweils in einer eigenen Farbe: **VOICE rot**, **DRUM-X blau-violett** (GENRAs Drum-Farbe), **ANIMAL grün**. Das Display zeigt links die Zeichnung der Firmware (Vokaltrakt, Kit-Kolonie, Kreatur), rechts Preset bzw. Kit und die Einstellungen.
 
@@ -314,7 +314,7 @@ es leiser bis still; vorher brauchte es je nach WHL deutlich mehr.
 
 ### SWARM
 
-![SWARM](../docs/panels/swarm.png)
+![SWARM](docs/panels/swarm.png)
 
 Der Schwarm aus der JIANT-Firmware: Jedes Gerät in der Nähe ist eine Stimme. Hier ohne echtes Bluetooth: die Geräte
 sind **virtuell** und schicken der unveränderten Engine erfundene Funkpakete. Ihre Adresse ist der Ton, der
@@ -338,7 +338,7 @@ Rechtsklick: Follow GENRA, Clock-Eingang, Root und Scale der Geräte-Töne, Pres
 
 ### LIED
 
-![LIED](../docs/panels/lied.png)
+![LIED](docs/panels/lied.png)
 
 Ein Textsänger (25 HP): Du tippst bis zu vier Zeilen Liedtext direkt aufs Panel, **eSpeak NG** spricht sie, und LIED
 singt sie Silbe für Silbe auf die Töne von V/OCT. Jedes Gate singt die nächste Silbe, der Vokal hält, solange das Gate
@@ -389,7 +389,7 @@ und Hall. Text und Einstellungen werden im Patch gespeichert.
 
 ### CANTA
 
-![CANTA](../docs/panels/canta.png)
+![CANTA](docs/panels/canta.png)
 
 Die Singstimme aus der FM-1-Firmware **MIKU-FM** (26 HP): eine Formant-Stimme, die japanische Silben (Morae) singt.
 Nur die Stimme; die Band von MIKU-FM (Akkorde, Bass, Drums) und ihr Sequencer sind nicht dabei, das übernimmt GENRA.
@@ -439,7 +439,7 @@ werden im Patch gespeichert.
 
 ### MIAOU
 
-![MIAOU](../docs/panels/miaou.png)
+![MIAOU](docs/panels/miaou.png)
 
 Das Spielzeug-Keyboard aus der FM-1-Firmware **MIAOU** (19 HP): fünf Klänge, polyphon (bis 16 Stimmen über ein
 Poly-Kabel). Nur die Klänge und der kleine Lautsprecher; Rhythmen, Kinderlieder, Recorder, Arpeggiator und Sequencer
@@ -466,7 +466,7 @@ angezerrt, 8 Bit; 0 = sauber). Mitte bzw. Standard = wie in MIAOU. **FX:** CHORU
 (CV, 2 V pro Klang, zum Schalter addiert), L/R (nur L gesteckt: Mono). Ohne Kabel: Rechtsklick › Follow GENRA.
 ### SAURUS
 
-![SAURUS](../docs/panels/saurus.png)
+![SAURUS](docs/panels/saurus.png)
 
 Die Kreaturenrufe aus der FM-1-Firmware **PALEOTONE** (die SAURUS-Engine, 22 HP): eine brummende Kehle durch drei
 Formanten, von einem kleinen Vogel bis zum Sauropoden. Jeder Ton ist ein Ruf: Tonhöhe, Maul und Lautstärke folgen der
@@ -497,7 +497,7 @@ DELAY, REVERB.
 GENRA; solange SAURUS einem GENRA folgt, läuft das Delay in dessen Tempo (sonst 120 BPM). Kein CLOCK/RESET.
 ### FUMI
 
-![FUMI](../docs/panels/fumi.png)
+![FUMI](docs/panels/fumi.png)
 
 Die Shigin-Begleitung aus der FM-1-Firmware **FuMi-1** (25 HP), nach dem Suiko ST-50: Koto und verwandte Klänge auf
 einer 6-Operator-FM-Engine, gestimmt wie das Vorbild. Der Looper von FuMi-1 ist nicht dabei, das übernimmt GENRA.
@@ -537,7 +537,7 @@ und **A4** (430–445 Hz).
 
 ### KESSEL
 
-![KESSEL](../docs/panels/kessel.png) ![KESSEL FX](../docs/panels/kessel_fx.png)
+![KESSEL](docs/panels/kessel.png) ![KESSEL FX](docs/panels/kessel_fx.png)
 
 Drum-Modul mit der Klang-Engine der Open-Source-Firmware des **LXR** von Erica Synths (26 HP; nicht von Erica
 Synths, nur ihre freie Engine). Sechs Stimmen: drei Drum-Stimmen (Kick, Rim, Tom), Snare, Becken und Hi-Hat. Look wie

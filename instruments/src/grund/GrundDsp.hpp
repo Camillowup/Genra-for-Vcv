@@ -4,11 +4,11 @@
 // width, reverb) whose details GRUND FX shows. Plain C++ without Rack, so test/test_grund.cpp can run it.
 // The voice runs at 2× the sample rate (strings, oscillators, filter), the bus at the sample rate.
 #pragma once
-#include "../mono/MonoDsp.hpp"
-#include "../schmelz/SchmelzDsp.hpp"
+#include "../../../shared/src/mono/MonoDsp.hpp"
+#include "../../../shared/src/schmelz/SchmelzDsp.hpp"
 #include <algorithm>
 #include <cmath>
-#include "../OutLimit.hpp"
+#include "../../../shared/src/OutLimit.hpp"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>

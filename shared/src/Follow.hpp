@@ -49,8 +49,8 @@ bool isGenraChop(Module* m);
 /** GENRA TECHNO (the techno GENRA, plugin `GenraTechno`, 2.40): like GENRA CHOP it publishes its tracks in GENRA's
  * layout (DRUMS, BASS, LEAD as melody, ATMO as pads) plus its STAB (STAB_* outputs). Not a Genra class: never cast it. */
 bool isGenraTechno(Module* m);
-/** What an instrument can follow: a GENRA, a GENRA BOX, a GENRA CHOP or a GENRA TECHNO. */
-inline bool isSource(Module* m) { return isGenra(m) || isGenraChop(m) || isGenraTechno(m); }
+/** What an instrument can follow (Umbau 2026: only GENRA CHOP and GENRA TECHNO, GENRA and GENRA BOX are gone). */
+inline bool isSource(Module* m) { return isGenraChop(m) || isGenraTechno(m); }
 /** Audio thread, no locks: the module is a GENRA / GENRA BOX of this family (the Genra class), by its model. */
 bool isGenraModel(const Module* m);
 /** GENRA's tempo right now (from its clock: the internal BPM or the CLOCK input), for the tempo-synced effects.

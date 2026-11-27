@@ -96,30 +96,6 @@
       ]
     },
     {
-      "slug": "Grund",
-      "name": "GRUND",
-      "description": "Bass voice for GENRA's bass track: 10 models (upright, arco, finger, pick, slap, fretless, synth, reese, FM, 808), 4 amps, tone filter with envelope, drive, compressor, octaver, chorus, reverb, glide on SLIDE, accent, 30 presets by style",
-      "tags": [
-        "Synth voice",
-        "Physical modeling",
-        "Filter",
-        "Distortion",
-        "Compressor"
-      ]
-    },
-    {
-      "slug": "GrundFx",
-      "name": "GRUND FX",
-      "description": "Expander for GRUND (dock it on the right): compressor with sidechain, drive (tube, FET, fuzz, crush), 3-band EQ with high-pass, chorus, reverb, each with on/off and CV",
-      "tags": [
-        "Expander",
-        "Compressor",
-        "Distortion",
-        "Equalizer",
-        "Reverb"
-      ]
-    },
-    {
       "slug": "GenraMono",
       "name": "GENRA MONO",
       "description": "Monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models (ladder, diode, MS-20, SEM, OTA), two ADSRs, LFO",

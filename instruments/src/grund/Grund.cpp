@@ -2,10 +2,10 @@
 // GRUND – the bass voice for GENRA's bass track, in the GENRA look (accent: GENRA's bass green).
 // Sound engine: GrundDsp.hpp, presets: GrundPresets.hpp, expander: GrundFx.*.
 // Panel: tools/panels/grund_panel.py (res/Grund.svg + GrundLayout.hpp).
-#include "../ui/PresetSelect.hpp"
+#include "../../../shared/src/ui/PresetSelect.hpp"
 #include "../plugin.hpp"
 #include "../Follow.hpp"
-#include "../ui/GenraUI.hpp"
+#include "../../../shared/src/ui/GenraUI.hpp"
 #include "GrundDsp.hpp"
 #include "GrundFx.hpp"
 #include "GrundLayout.hpp"
@@ -751,7 +751,7 @@ struct GrundWidget : ModuleWidget {
 			system::openDirectory(Grund::userDir());
 		}));
 		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuLabel("Patch GENRA's bass outputs, or right-click → Follow GENRA → Bass"));
+		menu->addChild(createMenuLabel("Patch the bass outputs of GENRA TECHNO / CHOP, or right-click → Follow → Bass"));
 		menu->addChild(createMenuLabel("Dock GRUND FX on the right for the effects in detail"));
 		menu->addChild(createMenuLabel(MODEL_HELP[m->modelNow]));
 	}

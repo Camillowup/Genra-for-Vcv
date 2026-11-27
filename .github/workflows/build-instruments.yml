@@ -70,12 +70,17 @@ jobs:
           for c in math kurbel swarm canta saurus fumi kessel; do
             gcc -std=gnu11 -O2 -w test/${c}core_test.c -o t_$c.exe -lm && cp res/${c}core.dll . && ./t_$c.exe ./${c}core.dll || exit 1
           done
+          g++ -O2 -std=c++17 -D_USE_MATH_DEFINES test/grund_test.cpp -o grt.exe && ./grt.exe
 
       - name: Check the package
         if: steps.check.outputs.ok == 'true'
         run: |
           ls -la instruments/dist/GenraInstruments instruments/dist/GenraInstruments/res
           test -f instruments/dist/GenraInstruments/plugin.dll
+          for f in Kwasub KwasubFx Golana GolanaFx Umlauf UmlaufFx Monk JiantVoice JiantVoiceBend JiantAnimal Math Kurbel Swarm Lied Canta Miaou Saurus Fumi Kessel KesselFx Grund GrundFx; do
+            test -f instruments/dist/GenraInstruments/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }
+            grep -q "look: GENRA TECHNO" instruments/dist/GenraInstruments/res/$f.svg || { echo "res/$f.svg not in GENRA TECHNO's look"; exit 1; }
+          done
           if objdump -p instruments/dist/GenraInstruments/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 
       - uses: actions/upload-artifact@v4

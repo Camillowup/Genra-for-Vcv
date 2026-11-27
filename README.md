@@ -365,7 +365,7 @@ Melodie-Ausgängen: V/OCT, GATE, VEL, ACC, SLIDE und CLOCK.
 
 ### GRUND: Bassstimme
 
-![GRUND](docs/panels/grund.png)
+![GRUND](instruments/docs/panels/grund.png)
 
 Die Stimme für GENRAs Bassspur, 30 HP, Farbe **grün** (GENRAs Bassfarbe). Eingänge wie bei FUNKE: V/OCT, GATE, VEL,
 ACC, SLIDE, MOD; ohne Kabel über Rechtsklick → Follow GENRA → Bass.
@@ -395,7 +395,7 @@ ACC, SLIDE, MOD; ohne Kabel über Rechtsklick → Follow GENRA → Bass.
 
 ### GRUND FX: Effekt-Expander
 
-![GRUND FX](docs/panels/grund_fx.png)
+![GRUND FX](instruments/docs/panels/grund_fx.png)
 
 14 HP, rechts an GRUND andocken (LINK leuchtet). Fünf Sektionen, jede mit Ein/Aus-Taster und ihrem CV-Eingang direkt
 in der Sektion: **COMP** (THRESH, RATIO, ATK, REL, Sidechain-Eingang SC: eine Kick duckt den Bass, GR-Anzeige) ·
@@ -458,7 +458,7 @@ Eine Sample-Drum-Maschine für GENRAs Drumspur, 46 HP, blau-violett. Keine Pad-M
 
 | VOICE | DRUM-X | ANIMAL |
 |---|---|---|
-| ![VOICE](docs/panels/jiant_voice.png) | ![DRUM-X](docs/panels/jiant_drumx.png) | ![ANIMAL](docs/panels/jiant_animal.png) |
+| ![VOICE](instruments/docs/panels/jiant_voice.png) | ![DRUM-X](docs/panels/jiant_drumx.png) | ![ANIMAL](instruments/docs/panels/jiant_animal.png) |
 
 DRUM-X ist einer von drei Klangerzeugern aus der Firmware von [JIANT FM](https://github.com/juanjiant-bit/JIANT) (Juan Jiant, ein Fork von [Felucca](https://github.com/hugelton/Felucca), GPL-3.0), im GENRA-Look und jeweils in einer eigenen Farbe: **VOICE rot**, **DRUM-X blau-violett** (GENRAs Drum-Farbe), **ANIMAL grün**. Das Display zeigt links die Zeichnung der Firmware (Vokaltrakt, Kit-Kolonie, Kreatur), rechts Preset bzw. Kit und die Einstellungen.
 

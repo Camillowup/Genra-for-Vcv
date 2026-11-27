@@ -234,30 +234,18 @@ void Follower::uiStep(Module* self, float dt) {
 		if (now && id < 0)
 			want = now; // still there
 		else {
-			for (int64_t mid : APP->engine->getModuleIds()) {
-				Module* m = APP->engine->getModule(mid);
-				if (isGenra(m)) {
-					want = m;
-					break;
+			// Umbau 2026: the package's own main module first (GENRA CHOP in RETRO, GENRA TECHNO else), then the other
+			for (int pass = 0; pass < 2 && !want; pass++) {
+				bool chopFirst = palette::LOOK == palette::RETRO;
+				bool wantChop = (pass == 0) == chopFirst;
+				for (int64_t mid : APP->engine->getModuleIds()) {
+					Module* m = APP->engine->getModule(mid);
+					if (wantChop ? isGenraChop(m) : isGenraTechno(m)) {
+						want = m;
+						break;
+					}
 				}
 			}
-			// no GENRA in the patch: a GENRA CHOP (2.39), then a GENRA TECHNO (2.40)
-			if (!want)
-				for (int64_t mid : APP->engine->getModuleIds()) {
-					Module* m = APP->engine->getModule(mid);
-					if (isGenraChop(m)) {
-						want = m;
-						break;
-					}
-				}
-			if (!want)
-				for (int64_t mid : APP->engine->getModuleIds()) {
-					Module* m = APP->engine->getModule(mid);
-					if (isGenraTechno(m)) {
-						want = m;
-						break;
-					}
-				}
 		}
 	}
 	if (want != now)
@@ -305,7 +293,7 @@ void Follower::appendMenu(Menu* menu, Module* self) {
 	Follower* f = this;
 	int t = track.load();
 	menu->addChild(new MenuSeparator);
-	menu->addChild(createSubmenuItem(palette::LOOK == palette::RETRO ? "Follow GENRA CHOP" : "Follow GENRA", t < 0 ? "Off" : TRACK_NAMES[t], [=](Menu* sub) {
+	menu->addChild(createSubmenuItem(palette::LOOK == palette::RETRO ? "Follow GENRA CHOP" : "Follow GENRA TECHNO / CHOP", t < 0 ? "Off" : TRACK_NAMES[t], [=](Menu* sub) {
 		sub->addChild(createCheckMenuItem("Off (cables only)", "", [=]() { return f->track.load() < 0; },
 		                                  [=]() { f->track = -1; }));
 		for (int k = 0; k < NUM_TRACKS; k++) {
@@ -317,25 +305,23 @@ void Follower::appendMenu(Menu* menu, Module* self) {
 			}));
 		}
 		sub->addChild(new MenuSeparator);
-		sub->addChild(createCheckMenuItem("Presets follow GENRA (NEW picks one for the genre)", "",
+		sub->addChild(createCheckMenuItem("Presets follow the main module (NEW picks one for the genre)", "",
 		                                  [=]() { return f->presets.load(); }, [=]() { f->presets = !f->presets.load(); }));
 		sub->addChild(new MenuSeparator);
-		sub->addChild(createMenuLabel("Which GENRA"));
+		sub->addChild(createMenuLabel("Which one"));
 		sub->addChild(createCheckMenuItem("Automatic (the only / first one)", "", [=]() { return f->genraId.load() < 0; },
 		                                  [=]() {
 			                                  f->genraId = -1;
 			                                  point(f->genra, self, nullptr);
 			                                  f->uiTimer = 0.f;
 		                                  }));
-		int n = 0, nc = 0, nt = 0;
+		int nc = 0, nt = 0;
 		for (int64_t id : APP->engine->getModuleIds()) {
 			Module* gm = APP->engine->getModule(id);
 			bool chop = isGenraChop(gm), techno = isGenraTechno(gm);
-			if (!chop && !techno && !isGenra(gm))
+			if (!chop && !techno)
 				continue;
-			bool box = gm && gm->model && gm->model->slug == "GenraBox";
-			std::string name = chop ? string::f("GENRA CHOP #%d", ++nc)
-			                        : techno ? string::f("GENRA TECHNO #%d", ++nt) : string::f(box ? "GENRA BOX #%d" : "GENRA #%d", ++n);
+			std::string name = chop ? string::f("GENRA CHOP #%d", ++nc) : string::f("GENRA TECHNO #%d", ++nt);
 			sub->addChild(createCheckMenuItem(name, "", [=]() { return f->genraId.load() == id; },
 			                                  [=]() {
 				                                  f->genraId = id;

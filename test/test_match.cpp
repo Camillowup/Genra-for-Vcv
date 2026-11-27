@@ -4,7 +4,7 @@
 // g++ -std=gnu++17 -O2 -Isrc test/test_match.cpp src/genra/Engine.cpp src/genra/Genres.cpp src/genra/Edit.cpp src/genra/Store.cpp src/genra/Midi.cpp
 #include "genra/Engine.hpp"
 #include "GenreMatch.hpp"
-#include "grund/GrundPresets.hpp"
+#include "../instruments/src/grund/GrundPresets.hpp"
 #include "funke/FunkePresets.hpp"
 #include "schmelz/SchmelzPresets.hpp"
 #include "mono/MonoPresets.hpp"

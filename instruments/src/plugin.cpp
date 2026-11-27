@@ -30,4 +30,6 @@ void init(Plugin* p) {
 	p->addModel(modelFumi);
 	p->addModel(modelKessel);
 	p->addModel(modelKesselFx);
+	p->addModel(modelGrund);
+	p->addModel(modelGrundFx);
 }

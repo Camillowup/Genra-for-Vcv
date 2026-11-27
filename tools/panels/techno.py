@@ -37,7 +37,7 @@ def mixc(a, b, f):
     return "#" + "".join(f"{round(B[i] + (A[i] - B[i]) * f):02x}" for i in range(3))
 
 
-def convert(svg, name, sub, acc_d, acc):
+def convert(svg, name, sub, acc_d, acc, brand="GENRA TECHNO", short=("GENRA", "TECHNO")):
     head = re.search(r"<svg[^>]*>", svg).group(0)
     body = re.findall(r"<(?!svg)[a-z]+\b[^>]*?/>", svg[svg.index(head) + len(head):])
     W = float(re.search(r'viewBox="0 0 ([0-9.]+)', head).group(1))
@@ -70,13 +70,13 @@ def convert(svg, name, sub, acc_d, acc):
     bx = 4.5 + twidth(name, size, 900, 0.3) + 1.8
     hdr.append(f'<rect x="{bx:.2f}" y="2.8" width="0.9" height="6.6" rx="0.2" fill="{RED}"/>')
     room = hdr_right - (bx + 2.6)
-    if twidth("GENRA TECHNO", 1.7, 800, 0.45) <= room:
-        hdr.append(text(bx + 2.6, 5.6, "GENRA TECHNO", 1.7, TXT, 800, sp=0.45))
+    if twidth(brand, 1.7, 800, 0.45) <= room:
+        hdr.append(text(bx + 2.6, 5.6, brand, 1.7, TXT, 800, sp=0.45))
         if twidth(sub, 1.3, 700, 0.35) <= room:
             hdr.append(text(bx + 2.6, 8.9, sub, 1.3, DIM, 700, sp=0.35))
     elif twidth("GENRA", 1.5, 800, 0.3) <= room:
-        hdr.append(text(bx + 2.6, 5.6, "GENRA", 1.5, TXT, 800, sp=0.3))
-        hdr.append(text(bx + 2.6, 8.9, "TECHNO", 1.3, DIM, 700, sp=0.3))
+        hdr.append(text(bx + 2.6, 5.6, short[0], 1.5, TXT, 800, sp=0.3))
+        hdr.append(text(bx + 2.6, 8.9, short[1], 1.3, DIM, 700, sp=0.3))
     return "\n".join([head] + out[:1] + hdr + out[1:] + ["</svg>"])
 
 

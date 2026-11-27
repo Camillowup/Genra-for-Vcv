@@ -3,7 +3,7 @@
 // drive, EQ, chorus, reverb). It holds knobs only: GRUND (to its left) reads them; LINK lights when it does.
 // Panel: tools/panels/grundfx_panel.py (res/GrundFx.svg + GrundFxLayout.hpp).
 #include "../plugin.hpp"
-#include "../ui/GenraUI.hpp"
+#include "../../../shared/src/ui/GenraUI.hpp"
 #include "GrundFx.hpp"
 #include "GrundFxLayout.hpp"
 

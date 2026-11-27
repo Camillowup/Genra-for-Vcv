@@ -16,7 +16,7 @@ Rechen-Engine gibt) einen Test ohne Rack. Panel-Bilder für README und Entwürfe
 | STOTTER (`GenraStotter`) | `src/stotter/` | `stotter_panel.py` | `Stotter.svg` | `stotter.png` | `test_stotter` |
 | SCHLAG (`Schlag`) | `src/schlag/` | `schlag_panel.py` | `Schlag.svg` | `schlag.png` | `test_schlag` |
 | DRUM-X (`DrumX`) | `src/jiant/` (`DrumX.cpp`, `DrumCore.*`), Kern `jiantcore/drumcore.c` | `jiant_panel.py` | `JiantDrumX.svg` | `jiant_drumx.png` | – |
-| GRUND (`Grund`), GRUND FX (`GrundFx`) | `src/grund/` | `grund_panel.py`, `grundfx_panel.py` | `Grund.svg`, `GrundFx.svg` | `grund.png`, `grund_fx.png` | `test_grund` |
+| GRUND (`Grund`), GRUND FX (`GrundFx`) – Umbau 2026: in GENRA Instruments | `instruments/src/grund/` | `grund_panel.py`, `grundfx_panel.py` | `Grund.svg`, `GrundFx.svg` | `grund.png`, `grund_fx.png` | `test_grund` |
 | GENRA MONO (`GenraMono`) | `src/mono/` | `mono_panel.py` | `GenraMono.svg` | `genra_mono.png` (+ `_menu`, `_presets`) | `test_mono` |
 | FUNKE (`Funke`) | `src/funke/` | `funke_panel.py` | `Funke.svg` | `funke.png` | `test_funke` |
 | SCHMELZ (`Schmelz`) | `src/schmelz/` | `schmelz_panel.py` | `Schmelz.svg` | `schmelz.png` | `test_schmelz` |
