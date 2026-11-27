@@ -66,6 +66,62 @@
         "Distortion",
         "Stereo"
       ]
+    },
+    {
+      "slug": "Schlag",
+      "name": "SCHLAG Sample Drums",
+      "description": "Sample drum machine for GENRA CHOP's drum track, after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step from the folder, 4 knobs per track with 18 functions (tune, start/end, decay, filter, drive, bits, sends, repeat, chance, action), MIDI in, PRINT to ABLAUF",
+      "tags": [
+        "Drum",
+        "Sampler",
+        "Random"
+      ]
+    },
+    {
+      "slug": "DrumX",
+      "name": "JIANT DRUM-X",
+      "description": "The JIANT FM firmware's DRUM-X drum synth: 8 synthesized sounds with A/B morph, 9 kits, individual outputs, its kit of creatures drawn live",
+      "tags": [
+        "Drum",
+        "Synth voice",
+        "Polyphonic"
+      ]
+    },
+    {
+      "slug": "GenraMono",
+      "name": "GENRA MONO",
+      "description": "Monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models (ladder, diode, MS-20, SEM, OTA), two ADSRs, LFO",
+      "tags": [
+        "Synth voice",
+        "Oscillator",
+        "Filter",
+        "Envelope generator",
+        "LFO"
+      ]
+    },
+    {
+      "slug": "Funke",
+      "name": "FUNKE",
+      "description": "Melody voice for GENRA CHOP's melody track: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute), the 8 filters of GENRA MONO, glide on SLIDE, accent, delayed vibrato, lo-fi, chorus, clocked echo, reverb",
+      "tags": [
+        "Synth voice",
+        "Polyphonic",
+        "Filter",
+        "Delay",
+        "Reverb"
+      ]
+    },
+    {
+      "slug": "Schmelz",
+      "name": "SCHMELZ",
+      "description": "String machine in the spirit of the 70s/80s: morphing strings registration with octaves and ensemble, a polyphonic solo section (bass, e-piano, clavi, synth, bell), animate, phaser and reverb",
+      "tags": [
+        "Synth voice",
+        "Polyphonic",
+        "Chorus",
+        "Phaser",
+        "Reverb"
+      ]
     }
   ]
 }

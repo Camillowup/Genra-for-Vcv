@@ -18,7 +18,7 @@ using namespace gschmelz;
 
 // keep in step with tools/panels/schmelz_panel.py (ACC)
 #define SCHMELZ_RGB 0xe0, 0x77, 0x9e
-static const NVGcolor ACCENT = nvgRGB(SCHMELZ_RGB);
+static const NVGcolor ACCENT = palette::PADS; // the pad track (muted in GENRA CHOP)
 static const int MAXV = 16;
 
 struct Schmelz : Module, follow::Host {
@@ -411,10 +411,10 @@ struct Display : Widget {
 		int m, o;
 		float t;
 		morph(reg, NUM_REGS, m, o, t);
-		ui::text(vg, bold, mm2px(4.f), mm2px(7.6f), REG_NAMES[m], 15.5f, ui::WHITE, NVG_ALIGN_LEFT, 0.8f);
+		ui::text(vg, bold, mm2px(4.f), mm2px(7.6f), REG_NAMES[m], 15.5f, palette::SCREEN_TXT, NVG_ALIGN_LEFT, 0.8f);
 		int pct = (int) std::lround(t * 100.f);
 		if (pct > 0)
-			ui::text(vg, bold, mm2px(4.f), mm2px(11.7f), string::f("> %s %d%%", REG_NAMES[o], pct), 6.4f, ACCENT,
+			ui::text(vg, bold, mm2px(4.f), mm2px(11.7f), string::f("> %s %d%%", REG_NAMES[o], pct), 6.4f, palette::onScreen(ACCENT),
 			         NVG_ALIGN_LEFT, 0.9f);
 
 		// the morph bar
@@ -422,38 +422,38 @@ struct Display : Widget {
 		nvgBeginPath(vg);
 		nvgMoveTo(vg, bx, by);
 		nvgLineTo(vg, bx + bw, by);
-		nvgStrokeColor(vg, ui::EDGE);
+		nvgStrokeColor(vg, palette::SCREEN_LINE);
 		nvgStrokeWidth(vg, 1.4f);
 		nvgStroke(vg);
 		for (int i = 0; i < NUM_REGS; i++) {
 			float x = bx + i * bw / (NUM_REGS - 1);
 			nvgBeginPath(vg);
 			nvgCircle(vg, x, by, 2.f);
-			nvgFillColor(vg, nvgRGB(0x3a, 0x3c, 0x46));
+			nvgFillColor(vg, palette::SCREEN_OFF);
 			nvgFill(vg);
 			bool near = i == m || (pct > 0 && i == o);
-			ui::text(vg, bold, x, mm2px(10.9f), REG_SHORT[i], 5.6f, near ? ui::TXT : ui::DIM, NVG_ALIGN_CENTER, 0.6f);
+			ui::text(vg, bold, x, mm2px(10.9f), REG_SHORT[i], 5.6f, near ? palette::SCREEN_TXT : palette::SCREEN_DIM, NVG_ALIGN_CENTER, 0.6f);
 		}
 		nvgBeginPath(vg);
 		nvgCircle(vg, bx + clamp(reg, 0.f, 1.f) * bw, by, 4.f);
-		nvgFillColor(vg, ACCENT);
+		nvgFillColor(vg, palette::onScreen(ACCENT));
 		nvgFill(vg);
 
 		// solo sound
 		int sm, so;
 		float st;
 		morph(snd, NUM_SOUNDS, sm, so, st);
-		ui::text(vg, bold, mm2px(90.f), mm2px(5.1f), "SOLO", 5.8f, ui::DIM, NVG_ALIGN_LEFT, 0.9f);
-		ui::text(vg, bold, mm2px(90.f), mm2px(10.7f), SOUND_NAMES[sm], 10.f, ui::WHITE, NVG_ALIGN_LEFT, 0.8f);
+		ui::text(vg, bold, mm2px(90.f), mm2px(5.1f), "SOLO", 5.8f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.9f);
+		ui::text(vg, bold, mm2px(90.f), mm2px(10.7f), SOUND_NAMES[sm], 10.f, palette::SCREEN_TXT, NVG_ALIGN_LEFT, 0.8f);
 
 		// voices
 		int on = module ? module->voicesOn : 4;
-		ui::text(vg, bold, mm2px(114.f), mm2px(5.1f), string::f("VOICES %d", on), 5.6f, ui::DIM, NVG_ALIGN_LEFT, 0.9f);
+		ui::text(vg, bold, mm2px(114.f), mm2px(5.1f), string::f("VOICES %d", on), 5.6f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.9f);
 		for (int i = 0; i < MAXV; i++) {
 			bool lit = module ? module->voiceOn[i] : i < 4;
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, mm2px(114.f + i * 1.2f), mm2px(8.5f), mm2px(0.9f), mm2px(2.2f), 0.6f);
-			nvgFillColor(vg, lit ? ACCENT : ui::OFF);
+			nvgFillColor(vg, lit ? palette::onScreen(ACCENT) : palette::SCREEN_OFF);
 			nvgFill(vg);
 		}
 		Widget::drawLayer(args, layer);

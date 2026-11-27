@@ -34,7 +34,7 @@ inline float text(NVGcontext* vg, const std::shared_ptr<window::Font>& f, float 
 /** The light of a lit button, in the module's colour. */
 template <int R, int G, int B>
 struct AccentLight : GrayModuleLightWidget {
-	AccentLight() { addBaseColor(nvgRGB(R, G, B)); }
+	AccentLight() { addBaseColor(palette::inLook(nvgRGB(R, G, B))); }
 };
 
 /** A row of lamps for a switch parameter: the one in use lit; a click picks one. The names are on the panel.

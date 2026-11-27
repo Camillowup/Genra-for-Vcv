@@ -157,9 +157,16 @@ struct Canvas565 {
 			for (int i = 0; i < w * h; i++) {
 				uint16_t v = px[i];
 				uint16_t p = (uint16_t) ((v >> 8) | (v << 8));
-				rgba[i * 4 + 0] = (uint8_t) (((p >> 11) & 31) * 255 / 31);
-				rgba[i * 4 + 1] = (uint8_t) (((p >> 5) & 63) * 255 / 63);
-				rgba[i * 4 + 2] = (uint8_t) ((p & 31) * 255 / 31);
+				uint8_t r = (uint8_t) (((p >> 11) & 31) * 255 / 31), g = (uint8_t) (((p >> 5) & 63) * 255 / 63),
+				        bl = (uint8_t) ((p & 31) * 255 / 31);
+				if (palette::LOOK == palette::RETRO) { // on GENRA CHOP's green LCD: the picture in the LCD's ink
+					float l = std::min(1.f, (0.3f * r + 0.59f * g + 0.11f * bl) / 160.f);
+					NVGcolor c = nvgLerpRGBA(palette::SCREEN, palette::SCREEN_INK, l);
+					r = (uint8_t) (c.r * 255), g = (uint8_t) (c.g * 255), bl = (uint8_t) (c.b * 255);
+				}
+				rgba[i * 4 + 0] = r;
+				rgba[i * 4 + 1] = g;
+				rgba[i * 4 + 2] = bl;
 				rgba[i * 4 + 3] = 255;
 			}
 			if (image < 0) {
@@ -194,7 +201,7 @@ inline void drawStatus(NVGcontext* vg, const std::string& s, float w) {
 /** The light of a lit button, in the module's colour. */
 template <int R, int G, int B>
 struct AccentLight : GrayModuleLightWidget {
-	AccentLight() { addBaseColor(nvgRGB(R, G, B)); }
+	AccentLight() { addBaseColor(palette::inLook(nvgRGB(R, G, B))); }
 };
 
 /** A row of lamps for a switch parameter (POLY · MONO · LEGATO): the one in use lit; a click picks one. The names are

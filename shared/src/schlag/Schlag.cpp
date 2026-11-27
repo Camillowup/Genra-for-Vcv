@@ -30,7 +30,7 @@ namespace schlag {
 namespace L = glayout;
 namespace gui = genra_ui;
 
-static const NVGcolor ACCENT = nvgRGB(0x7b, 0x6c, 0xff); // the drum track's colour (as DRUM-X)
+static const NVGcolor ACCENT = palette::DRUMS; // the drum track's colour (as DRUM-X; muted in GENRA CHOP)
 static const NVGcolor ROLLED = nvgRGB(0xff, 0xd3, 0x4d); // steps with a rolled sample
 static const NVGcolor FXCOL = nvgRGB(0x8f, 0xd3, 0xff);  // GENRA FX
 static const int NUM_SLOTS = 128;                         // ABLAUF: 4 banks of 32 pads
@@ -1630,7 +1630,7 @@ void Display::drawLayer(const DrawArgs& args, int layer) {
 		if (t) {
 			nvgBeginPath(vg);
 			nvgRect(vg, x0, mm2px(2.f), 1.f, H - mm2px(4.f));
-			nvgFillColor(vg, nvgRGB(0x1e, 0x20, 0x26));
+			nvgFillColor(vg, palette::SCREEN_LINE);
 			nvgFill(vg);
 		}
 		Bank* b = module->bank[t].load();
@@ -1654,34 +1654,34 @@ void Display::drawLayer(const DrawArgs& args, int layer) {
 			for (int i = 63; i >= 0; i--)
 				nvgLineTo(vg, wx + ww * (i + 0.5f) / 64.f, wy + wa * s->peaks[i]);
 			nvgClosePath(vg);
-			nvgFillColor(vg, nvgTransRGBAf(ACCENT, 0.7f + 0.3f * fl));
+			nvgFillColor(vg, nvgTransRGBAf(palette::onScreen(ACCENT), 0.7f + 0.3f * fl));
 			nvgFill(vg);
 		}
 		// name and place
 		std::string name, place;
-		NVGcolor pc = ACCENT;
+		NVGcolor pc = palette::onScreen(ACCENT);
 		if (!b) {
 			name = module->folder[t].empty() ? "CHOOSE SAMPLE" : "LOADING …";
 			place = module->folder[t].empty() ? "CLICK HERE" : "";
 			if (module->folder[t].empty())
-				pc = gui::DIM;
+				pc = palette::SCREEN_DIM;
 		}
 		else if (!b->count()) {
 			name = b->error;
 			place = b->dir.empty() ? "CLICK HERE" : string::uppercase(system::getFilename(b->dir));
-			pc = nvgRGB(0xff, 0x6b, 0x6b);
+			pc = palette::onScreenWarm(nvgRGB(0xff, 0x6b, 0x6b));
 		}
 		else {
 			name = string::uppercase(system::getStem(b->names[base]));
 			place = string::uppercase(system::getFilename(b->dir)) + string::f("  %d/%d", base + 1, b->count());
 			if (b->skipped > 0) { // the 1 GB of sample memory is full: the rest of the folder was not loaded
 				place = string::f("MEMORY FULL  -%d", b->skipped);
-				pc = nvgRGB(0xff, 0x6b, 0x6b);
+				pc = palette::onScreenWarm(nvgRGB(0xff, 0x6b, 0x6b));
 			}
 		}
 		nvgSave(vg);
 		nvgScissor(vg, x0 + 2, 0, w - 4, H);
-		gui::text(vg, font, cx, mm2px(9.5f), name, 7.2f, gui::WHITE, NVG_ALIGN_CENTER, 0.4f);
+		gui::text(vg, font, cx, mm2px(9.5f), name, 7.2f, palette::SCREEN_TXT, NVG_ALIGN_CENTER, 0.4f);
 		gui::text(vg, font, cx, mm2px(11.7f), place, 6.f, pc, NVG_ALIGN_CENTER, 0.4f);
 		nvgRestore(vg);
 		// the steps of the bar playing: rolled (yellow), hit (accent), playing (frame)
@@ -1692,7 +1692,8 @@ void Display::drawLayer(const DrawArgs& args, int layer) {
 			bool rolled = module->map[t][s2] >= 0;
 			uint32_t hl = module->hitLoop[t][s2];
 			bool hit = hl && hl + 1 >= loopNow;
-			NVGcolor c = hit ? (rolled ? ROLLED : ACCENT) : (rolled ? nvgTransRGBAf(ROLLED, 0.35f) : nvgRGB(0x26, 0x28, 0x2f));
+			NVGcolor rc = palette::onScreenWarm(ROLLED), ac = palette::onScreen(ACCENT);
+			NVGcolor c = hit ? (rolled ? rc : ac) : (rolled ? nvgTransRGBAf(rc, 0.35f) : palette::SCREEN_OFF);
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, wx + k * cw + 0.4f, sy, cw - 0.8f, sh, 0.8f);
 			nvgFillColor(vg, c);
@@ -1700,7 +1701,7 @@ void Display::drawLayer(const DrawArgs& args, int layer) {
 			if (s2 == step) {
 				nvgBeginPath(vg);
 				nvgRoundedRect(vg, wx + k * cw - 0.2f, sy - 0.8f, cw + 0.4f, sh + 1.6f, 1.f);
-				nvgStrokeColor(vg, gui::WHITE);
+				nvgStrokeColor(vg, palette::SCREEN_TXT);
 				nvgStrokeWidth(vg, 0.8f);
 				nvgStroke(vg);
 			}
@@ -1710,20 +1711,20 @@ void Display::drawLayer(const DrawArgs& args, int layer) {
 	float mx = mm2px(L::MASTER_X - L::DISPLAY[0]), mw = box.size.x - mx, mc = mx + mw / 2;
 	nvgBeginPath(vg);
 	nvgRect(vg, mx - mm2px(0.8f), mm2px(2.f), 1.f, H - mm2px(4.f));
-	nvgFillColor(vg, gui::EDGE);
+	nvgFillColor(vg, palette::SCREEN_LINE);
 	nvgFill(vg);
 	bool linked = module->fol.active();
-	gui::text(vg, font, mc, mm2px(5.5f), linked ? "\xe2\x97\x8f GENRA" : (module->inputs[Schlag::CLOCK_INPUT].isConnected() ? "CLOCK" : "NO LINK"),
-	          6.6f, linked ? ACCENT : gui::DIM, NVG_ALIGN_CENTER, 0.6f);
+	gui::text(vg, font, mc, mm2px(5.5f), linked ? std::string("\xe2\x97\x8f ") + palette::MAIN_NAME : (module->inputs[Schlag::CLOCK_INPUT].isConnected() ? "CLOCK" : "NO LINK"),
+	          6.6f, linked ? palette::onScreen(ACCENT) : palette::SCREEN_DIM, NVG_ALIGN_CENTER, 0.6f);
 	double age = system::getTime() - module->messageAt;
 	if (age < 2.5)
-		gui::text(vg, font, mc, mm2px(10.3f), module->message, 7.f, ROLLED, NVG_ALIGN_CENTER, 0.3f);
+		gui::text(vg, font, mc, mm2px(10.3f), module->message, 7.f, palette::onScreenWarm(ROLLED), NVG_ALIGN_CENTER, 0.3f);
 	else {
 		std::string big = step >= 0 ? string::f("STEP %d", step + 1) : "STOP";
-		gui::text(vg, font, mc, mm2px(10.3f), big, 9.f, gui::WHITE, NVG_ALIGN_CENTER, 0.5f);
+		gui::text(vg, font, mc, mm2px(10.3f), big, 9.f, palette::SCREEN_TXT, NVG_ALIGN_CENTER, 0.5f);
 	}
 	float bpm = module->sr * 60.f / std::max(1.f, module->stepLen()) / 4.f;
-	gui::text(vg, font, mc, mm2px(14.0f), string::f("%.0f BPM", bpm), 6.f, gui::DIM, NVG_ALIGN_CENTER, 0.6f);
+	gui::text(vg, font, mc, mm2px(14.0f), string::f("%.0f BPM", bpm), 6.f, palette::SCREEN_DIM, NVG_ALIGN_CENTER, 0.6f);
 }
 
 /** The field above a knob: its function. Click = the list; while the knob turns, its value. */
@@ -2160,7 +2161,7 @@ struct SendLight : TransparentWidget {
 				any = true;
 			}
 		if (any)
-			gui::text(args.vg, gui::boldFont(), jack[0].x - mm2px(6.5f), jack[0].y + 2.f, "GENRA FX \xe2\x80\xb9", 6.2f, FXCOL,
+			gui::text(args.vg, gui::boldFont(), jack[0].x - mm2px(6.5f), jack[0].y + 2.f, palette::LOOK == palette::RETRO ? "CHOP FX \xe2\x80\xb9" : "FX \xe2\x80\xb9", 6.2f, FXCOL,
 			          NVG_ALIGN_RIGHT, 0.4f);
 	}
 };
@@ -2305,7 +2306,7 @@ struct SchlagWidget : ModuleWidget {
 		if (!m)
 			return;
 		m->fol.appendMenu(menu, m);
-		menu->addChild(createCheckMenuItem("Sends to GENRA FX (without cables)", "", [=]() { return m->sendAuto.load(); },
+		menu->addChild(createCheckMenuItem("Sends to FX (without cables)", "", [=]() { return m->sendAuto.load(); },
 		                                   [=]() { m->sendAuto = !m->sendAuto.load(); }));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("SAMPLE ROOT FOLDER"));

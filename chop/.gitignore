@@ -6,3 +6,6 @@ plugin.dll
 plugin.dylib
 *.exe
 __pycache__/
+res/*core.so
+res/*core.dylib
+res/*core.dll

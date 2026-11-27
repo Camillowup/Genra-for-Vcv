@@ -637,7 +637,7 @@ struct DrumX : Module, follow::Host {
 
 // ------------------------------------------------------------------------------------------------ the panel (GENRA look)
 namespace L = jlayout::drumx;
-static const NVGcolor ACCENT = nvgRGB(JIANT_DRUMX_RGB);
+static const NVGcolor ACCENT = palette::DRUMS; // (JIANT_DRUMX_RGB in TECHNO; muted in GENRA CHOP)
 
 /** The kit's creatures (the firmware's own drawing), drawn in the light layer. */
 struct ScreenWidget : Widget {
@@ -647,7 +647,7 @@ struct ScreenWidget : Widget {
 		if (layer != 1)
 			return;
 		if (!module) {
-			jiant::text(args.vg, jiant::boldFont(), box.size.x / 2, box.size.y / 2 + 5, "DRUM-X", 14.f, ACCENT,
+			jiant::text(args.vg, jiant::boldFont(), box.size.x / 2, box.size.y / 2 + 5, "DRUM-X", 14.f, palette::onScreen(ACCENT),
 			            NVG_ALIGN_CENTER, 2.f);
 			return;
 		}
@@ -674,16 +674,16 @@ struct InfoWidget : Widget {
 		int k = module ? (int) module->shownKit : 0;
 		int s = module ? (int) module->shownSel : 0, ab = module ? (int) module->shownAB : 0;
 		float h = box.size.y;
-		jiant::text(vg, bold, 0, 7.f, string::f("KIT %d / %u", k + 1, a ? a->nkits() : 9u), 5.2f, jiant::DIM, NVG_ALIGN_LEFT, 1.f);
+		jiant::text(vg, bold, 0, 7.f, string::f("KIT %d / %u", k + 1, a ? a->nkits() : 9u), 5.2f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 1.f);
 		jiant::text(vg, bold, w, 7.f, string::f("MORPH %s \xc2\xb7 SOUND %s %s", v(JDX_MORPH).c_str(), LANE_NAMES[s], ab ? "B" : "A"),
-		            5.2f, jiant::DIM, NVG_ALIGN_RIGHT, 1.f);
-		jiant::text(vg, bold, 0, h * 0.64f, a ? a->kit_name((uint32_t) k) : "DRUM-X", 12.f, jiant::WHITE, NVG_ALIGN_LEFT, 0.6f);
+		            5.2f, palette::SCREEN_DIM, NVG_ALIGN_RIGHT, 1.f);
+		jiant::text(vg, bold, 0, h * 0.64f, a ? a->kit_name((uint32_t) k) : "DRUM-X", 12.f, palette::SCREEN_TXT, NVG_ALIGN_LEFT, 0.6f);
 		jiant::text(vg, bold, 0, h - 1.f, string::f("TUNE %s \xc2\xb7 TONE %s \xc2\xb7 DECAY %s", v(JDX_TUNE).c_str(),
 		                                           v(JDX_TONE).c_str(), v(JDX_DECAY).c_str()),
-		            5.2f, ACCENT, NVG_ALIGN_LEFT, 0.8f);
+		            5.2f, palette::onScreen(ACCENT), NVG_ALIGN_LEFT, 0.8f);
 		jiant::text(vg, bold, w, h - 1.f, string::f("DLY %s \xc2\xb7 REV %s \xc2\xb7 LVL %s", v(JDX_DLY).c_str(), v(JDX_REV).c_str(),
 		                                           v(JDX_LEVEL).c_str()),
-		            5.2f, jiant::DIM, NVG_ALIGN_RIGHT, 0.8f);
+		            5.2f, palette::SCREEN_DIM, NVG_ALIGN_RIGHT, 0.8f);
 		(void) mono;
 	}
 };
@@ -722,7 +722,7 @@ struct Pad : app::Switch {
 	}
 	void face(NVGcontext* vg, float lit) {
 		bool sel = module ? module->shownSel == l : l == 0;
-		jiant::roundRect(vg, 0, 0, box.size.x, box.size.y, 2.2f, nvgLerpRGBA(nvgRGB(0x33, 0x35, 0x3e), ACCENT, lit));
+		jiant::roundRect(vg, 0, 0, box.size.x, box.size.y, 2.2f, nvgLerpRGBA(palette::pick(nvgRGB(0x33, 0x35, 0x3e), nvgRGB(0x3b, 0x3a, 0x38)), ACCENT, lit));
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, 0.4f, 0.4f, box.size.x - 0.8f, box.size.y - 0.8f, 2.f);
 		nvgStrokeColor(vg, sel ? jiant::WHITE : nvgRGB(0x0d, 0x0e, 0x11));

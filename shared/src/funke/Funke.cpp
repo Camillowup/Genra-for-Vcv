@@ -18,7 +18,7 @@ using namespace gfunke;
 
 // keep in step with tools/panels/funke_panel.py (ACC)
 #define FUNKE_RGB 0x3d, 0xc9, 0xff
-static const NVGcolor ACCENT = nvgRGB(FUNKE_RGB);
+static const NVGcolor ACCENT = palette::pick(nvgRGB(FUNKE_RGB), palette::MELODY); // the melody track (muted in GENRA CHOP)
 static const int SCOPE = 128;
 static const int PPQN_CHOICES[4] = {1, 2, 4, 24};
 
@@ -385,17 +385,17 @@ struct Display : Widget {
 		auto bold = ui::boldFont();
 		float W = box.size.x;
 		int m = module ? module->modelNow : RHODES;
-		ui::text(vg, bold, mm2px(4.f), mm2px(4.5f), string::f("MODEL %d / %d", m + 1, NUM_MODELS), 5.6f, ui::DIM,
+		ui::text(vg, bold, mm2px(4.f), mm2px(4.5f), string::f("MODEL %d / %d", m + 1, NUM_MODELS), 5.6f, palette::SCREEN_DIM,
 		         NVG_ALIGN_LEFT, 1.1f);
-		ui::text(vg, bold, mm2px(4.f), mm2px(10.5f), MODEL_NAMES[m], 15.5f, ui::WHITE, NVG_ALIGN_LEFT, 0.8f);
-		ui::text(vg, bold, mm2px(4.f), mm2px(13.8f), string::uppercase(MODEL_INFO[m]), 5.6f, ACCENT, NVG_ALIGN_LEFT, 1.2f);
+		ui::text(vg, bold, mm2px(4.f), mm2px(10.5f), MODEL_NAMES[m], 15.5f, palette::SCREEN_TXT, NVG_ALIGN_LEFT, 0.8f);
+		ui::text(vg, bold, mm2px(4.f), mm2px(13.8f), string::uppercase(MODEL_INFO[m]), 5.6f, palette::onScreen(ACCENT), NVG_ALIGN_LEFT, 1.2f);
 
 		// scope
 		float sx = mm2px(49.f), sw = mm2px(42.f), cy = mm2px(7.f), sh = mm2px(4.6f); // 28 HP since 2.33
 		nvgBeginPath(vg);
 		nvgMoveTo(vg, sx, cy);
 		nvgLineTo(vg, sx + sw, cy);
-		nvgStrokeColor(vg, ui::EDGE);
+		nvgStrokeColor(vg, palette::SCREEN_LINE);
 		nvgStrokeWidth(vg, 0.6f);
 		nvgStroke(vg);
 		nvgBeginPath(vg);
@@ -407,7 +407,7 @@ struct Display : Widget {
 			else
 				nvgLineTo(vg, x, y);
 		}
-		nvgStrokeColor(vg, ACCENT);
+		nvgStrokeColor(vg, palette::onScreen(ACCENT));
 		nvgStrokeWidth(vg, 1.3f);
 		nvgLineJoin(vg, NVG_ROUND);
 		nvgStroke(vg);
@@ -416,22 +416,22 @@ struct Display : Widget {
 			static const char* const MODES[NUM_MODES] = {"MONO", "LEGATO", "POLY"};
 			std::string line = std::string(gmono::FILTER_NAMES[p.ftype]) + " · ECHO " + DIV_NAMES[p.div] + " · "
 			                   + MODES[clamp(p.mode, 0, NUM_MODES - 1)];
-			ui::text(vg, bold, sx, mm2px(13.8f), line, 5.6f, ui::DIM, NVG_ALIGN_LEFT, 1.f);
+			ui::text(vg, bold, sx, mm2px(13.8f), line, 5.6f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 1.f);
 		}
 
 		// tempo, note, glide / accent
 		float bpm = module ? module->bpm : 120.f;
 		bool clocked = module && module->inputs[Funke::CLOCK_INPUT].isConnected();
 		ui::text(vg, bold, W - mm2px(4.f), mm2px(4.5f), string::f(clocked ? "%.0f BPM" : "%.0f BPM FREE", bpm), 5.6f,
-		         ui::DIM, NVG_ALIGN_RIGHT, 1.1f);
+		         palette::SCREEN_DIM, NVG_ALIGN_RIGHT, 1.1f);
 		char nn[8] = "C4";
 		if (module)
 			noteName(module->engine->lastNote, nn);
-		ui::text(vg, bold, W - mm2px(4.f), mm2px(10.5f), nn, 15.5f, ui::WHITE, NVG_ALIGN_RIGHT, 0.8f);
+		ui::text(vg, bold, W - mm2px(4.f), mm2px(10.5f), nn, 15.5f, palette::SCREEN_TXT, NVG_ALIGN_RIGHT, 0.8f);
 		bool g = module && module->engine->showGlide, a = module && module->engine->showAcc;
 		float x = W - mm2px(4.f);
-		ui::text(vg, bold, x, mm2px(13.8f), "ACC", 5.6f, a ? ACCENT : ui::LAMP, NVG_ALIGN_RIGHT, 1.1f);
-		ui::text(vg, bold, x - mm2px(7.5f), mm2px(13.8f), "GLIDE", 5.6f, g ? ACCENT : ui::LAMP, NVG_ALIGN_RIGHT, 1.1f);
+		ui::text(vg, bold, x, mm2px(13.8f), "ACC", 5.6f, a ? palette::onScreen(ACCENT) : palette::SCREEN_OFF, NVG_ALIGN_RIGHT, 1.1f);
+		ui::text(vg, bold, x - mm2px(7.5f), mm2px(13.8f), "GLIDE", 5.6f, g ? palette::onScreen(ACCENT) : palette::SCREEN_OFF, NVG_ALIGN_RIGHT, 1.1f);
 		Widget::drawLayer(args, layer);
 	}
 };
