@@ -2,6 +2,8 @@
 #pragma once
 namespace genratechno_layout {
 static const float WIDTH_HP = 48;
+static const float TAB_MAIN[4] = {70.000f, 3.600f, 11.500f, 7.200f}; // button
+static const float TAB_SONG[4] = {82.500f, 3.600f, 11.500f, 7.200f}; // button
 static const float BTN_STOP[4] = {96.000f, 3.600f, 15.000f, 7.200f}; // button
 static const float BTN_PLAY[4] = {113.000f, 3.600f, 15.000f, 7.200f}; // button
 static const float K_BPM[2] = {140.000f, 9.200f}; // knob
@@ -78,6 +80,9 @@ static const float OUT_DRUM4[2] = {124.800f, 107.500f}; // output
 static const float OUT_DRUM5[2] = {134.200f, 107.500f}; // output
 static const float OUT_DRUM6[2] = {143.600f, 107.500f}; // output
 static const float OUT_DRUM7[2] = {153.000f, 107.500f}; // output
+static const float IN_NEXT[2] = {163.000f, 107.500f}; // input
+static const float IN_PADCV[2] = {172.400f, 107.500f}; // input
+static const float IN_ROWCV[2] = {181.800f, 107.500f}; // input
 static const float OUT_CLK[2] = {216.040f, 107.500f}; // output
 static const float OUT_RST[2] = {225.440f, 107.500f}; // output
 static const float OUT_BAR[2] = {234.840f, 107.500f}; // output
@@ -97,6 +102,12 @@ static const float OUT_LEAD4[2] = {125.000f, 121.000f}; // output
 static const float OUT_ATMO0[2] = {136.000f, 121.000f}; // output
 static const float OUT_ATMO1[2] = {145.400f, 121.000f}; // output
 static const float OUT_ATMO2[2] = {154.800f, 121.000f}; // output
+static const float OUT_END[2] = {166.000f, 121.000f}; // output
+static const float OUT_ROW[2] = {175.400f, 121.000f}; // output
+static const float OUT_PART[2] = {184.800f, 121.000f}; // output
+static const float OUT_SBUILD[2] = {194.200f, 121.000f}; // output
+static const float OUT_SDROP[2] = {203.600f, 121.000f}; // output
+static const float OUT_PHRASE[2] = {213.000f, 121.000f}; // output
 static const float OUT_DUCK[2] = {225.440f, 121.000f}; // output
 static const float OUT_RISE[2] = {234.840f, 121.000f}; // output
 }

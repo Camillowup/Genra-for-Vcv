@@ -69,3 +69,8 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   FUNKE ist jetzt überall türkis (`FUNKE_RGB` 5fe0c8). KUGEL: BALL X / BALL Y als Parameter (schmale Streifen am Rand des
   Feldes zum Lernen in MIDI-MAP; Regler bewegen die Kugel, losgelassen fliegt sie weiter).
 - Skizzen TECHNO (Seite SONG, GRID, FX): Project-2501 `entwuerfe/genra-techno-umbau/`, von Bastian freigegeben.
+- 4c: Seite SONG in GENRA TECHNO: `TechnoAblauf.cpp` ist die Engine (gehört GENRA TECHNO: `songNew` …) und die Seite
+  (`SongPage`, Teile an den Plätzen aus `tools/song_layout.py` → `src/TechnoSongLayout.hpp`). ABLAUFs Regler, Tasten und
+  Feld sind Parameter von GENRA TECHNO ab `S_ROW_PARAM` (61), dazu LIVE und die Seite. Buchsen NEXT, PAD CV, ROW CV, END,
+  ROW, PART, BUILD, DROP, PHRASE. ABLAUF als Modul entfernt. MAP-X: Launchpad-Tasten für ABLAUF gehen auf die Seite SONG.
+  Version 2.1.0.

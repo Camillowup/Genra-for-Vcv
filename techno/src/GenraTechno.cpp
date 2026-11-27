@@ -130,8 +130,25 @@ void TechnoLink::fromJson(json_t* root) {
 }
 
 // ================================================================ the module
+void songConfig(GenraTechno* g, int first); // TechnoAblauf.cpp: ABLAUF's params, on GENRA TECHNO
+
 GenraTechno::GenraTechno() {
 	config(NUM_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
+	// Umbau 2026: the pages and the page SONG (ABLAUF's params; TechnoAblauf.cpp: songConfig)
+	configSwitch(PAGE_PARAM, 0.f, 1.f, 0.f, "Page", {"MAIN", "SONG"});
+	paramQuantities[PAGE_PARAM]->randomizeEnabled = false;
+	songConfig(this, S_ROW_PARAM);
+	configButton(S_LIVE_PARAM, "SONG page: LIVE (as LIVE SONG; for MIDI-MAP)");
+	paramQuantities[S_LIVE_PARAM]->randomizeEnabled = false;
+	configInput(NEXT_INPUT, "Next song row (trigger, at the next bar)");
+	configInput(PADCV_INPUT, "Pattern pad CV (0..10 V: pads 1..64, PATT mode)");
+	configInput(ROWCV_INPUT, "Song row CV (0..10 V over all the rows)");
+	configOutput(END_OUTPUT, "End of the song (trigger)");
+	configOutput(ROW_OUTPUT, "New song row (trigger)");
+	configOutput(PART_OUTPUT, "Part (0 V intro, 1 groove, 2 build, 3 drop, 4 break, 5 outro)");
+	configOutput(SBUILD_OUTPUT, "Build (gate)");
+	configOutput(SDROP_OUTPUT, "Drop (trigger)");
+	configOutput(PHRASE_OUTPUT, "Phrase (a trigger every 8 bars)");
 	static_assert(sizeof(BTNS) / sizeof(BTNS[0]) == 29, "BTN_PARAM count");
 	tui::configButtons(this, BTN_PARAM, BTNS, NUM_BTNS);
 	static_assert(sizeof(FLDS) / sizeof(FLDS[0]) == 10, "FLD_PARAM count");
@@ -192,9 +209,12 @@ GenraTechno::GenraTechno() {
 	gi.stepPeriod = &stepPeriod;
 	gi.song = &songPub;
 	genralink::hub().addGenra(this, gi);
+	song = songNew(this);
 }
 
 GenraTechno::~GenraTechno() {
+	songDelete(song);
+	song = nullptr;
 	techno_registry::remove(this);
 	genralink::hub().gone(this);
 	delete incoming.exchange(nullptr);
@@ -726,6 +746,8 @@ void GenraTechno::fireStep(float sr) {
 
 void GenraTechno::process(const ProcessArgs& args) {
 	float sr = args.sampleRate;
+	if (song)
+		songProcess(song, this, args); // the page SONG (its requests are taken below)
 	// ---- PATTERN / LIVE SONG on one button (MAP-X, MIDI-MAP): as the two buttons on the panel
 	if (modeTgl.process(params[MODETGL_PARAM].getValue() > 0.5f)) {
 		if (mainMode.load()) { // as LIVE SONG
@@ -1035,11 +1057,16 @@ json_t* GenraTechno::dataToJson() {
 		json_array_append_new(tr, o);
 	}
 	json_object_set_new(root, "tracks", tr);
+	if (song)
+		json_object_set_new(root, "song", songToJson(song)); // the page SONG (Umbau 2026)
 	return root;
 }
 
 void GenraTechno::dataFromJson(json_t* root) {
 	jsonCode++;
+	if (song)
+		if (json_t* sj = json_object_get(root, "song"))
+			songFromJson(song, sj);
 	if (json_t* j = json_object_get(root, "style"))
 		style = clamp((int) json_integer_value(j), 0, numStyles() - 1);
 	if (json_t* j = json_object_get(root, "key"))
@@ -1080,6 +1107,9 @@ void GenraTechno::dataFromJson(json_t* root) {
 }
 
 // ================================================================ the panel
+widget::Widget* songPageNew(GenraTechno* host, Vec size); // TechnoAblauf.cpp
+void songPageMenu(widget::Widget* page, ui::Menu* menu);
+
 struct GenraTechnoWidget : ModuleWidget {
 	GenraTechno* gm = nullptr;
 	int seenKey = -1, seenMode = -1; // the playing pattern's key and scale, last seen
@@ -1278,6 +1308,11 @@ struct GenraTechnoWidget : ModuleWidget {
 	}
 
 	bool btnsMapped = false;
+	// ---- the pages MAIN | SONG (Umbau 2026)
+	widget::Widget* songPage = nullptr;
+	std::vector<widget::Widget*> mainOnly; // what the page SONG covers
+	int pageShown = -1;
+	bool songPageOn() const { return module && module->params[GenraTechno::PAGE_PARAM].getValue() >= 0.5f; }
 	GenraTechnoWidget(GenraTechno* module) {
 		setModule(module);
 		gm = module;
@@ -1321,6 +1356,15 @@ struct GenraTechnoWidget : ModuleWidget {
 		}
 		addOutput(createOutputCentered<PJ301MPort>(mm(L::OUT_DUCK), module, GenraTechno::DUCK_OUTPUT));
 		addOutput(createOutputCentered<PJ301MPort>(mm(L::OUT_RISE), module, GenraTechno::RISE_OUTPUT));
+		// the page SONG's jacks
+		addInput(createInputCentered<PJ301MPort>(mm(L::IN_NEXT), module, GenraTechno::NEXT_INPUT));
+		addInput(createInputCentered<PJ301MPort>(mm(L::IN_PADCV), module, GenraTechno::PADCV_INPUT));
+		addInput(createInputCentered<PJ301MPort>(mm(L::IN_ROWCV), module, GenraTechno::ROWCV_INPUT));
+		static const float* const SO2[6] = {L::OUT_END, L::OUT_ROW, L::OUT_PART, L::OUT_SBUILD, L::OUT_SDROP, L::OUT_PHRASE};
+		static const int SOI[6] = {GenraTechno::END_OUTPUT, GenraTechno::ROW_OUTPUT, GenraTechno::PART_OUTPUT,
+		                           GenraTechno::SBUILD_OUTPUT, GenraTechno::SDROP_OUTPUT, GenraTechno::PHRASE_OUTPUT};
+		for (int i = 0; i < 6; i++)
+			addOutput(createOutputCentered<PJ301MPort>(mm(SO2[i]), module, SOI[i]));
 
 		// transport
 		TButton* play = place<TButton>(this, L::BTN_PLAY);
@@ -1587,6 +1631,47 @@ struct GenraTechnoWidget : ModuleWidget {
 			if (!gm->running.load())
 				gm->runReq = true;
 		};
+		// ---- the pages MAIN | SONG: what the page SONG covers (display, fields, tracks, STOP / PLAY) is MAIN's only
+		{
+			const Rect cover[3] = {mmRect(L::DISP_MAIN).grow(Vec(2, 2)), Rect(mm2px(Vec(4, 49)), mm2px(Vec(152, 7.5))),
+			                       Rect(mm2px(Vec(4, 58)), mm2px(Vec(236, 43)))};
+			const Rect head[2] = {mmRect(L::BTN_STOP), mmRect(L::BTN_PLAY)};
+			for (widget::Widget* w : children) {
+				if (w == getPanel())
+					continue;
+				Vec c = w->box.getCenter();
+				bool in = false;
+				for (const Rect& r : cover)
+					in = in || r.contains(c);
+				for (const Rect& r : head)
+					in = in || r.contains(c);
+				if (in)
+					mainOnly.push_back(w);
+			}
+		}
+		TButton* tm = place<TButton>(this, L::TAB_MAIN);
+		tm->label = "MAIN";
+		tm->fontSize = 8.f;
+		tm->colOf = [=]() { return songPageOn() ? BTN : mixc(BTN, RED, 0.7f); };
+		tm->textCol = WHITE;
+		tm->act = [=]() {
+			if (gm)
+				gm->params[GenraTechno::PAGE_PARAM].setValue(0.f);
+		};
+		TButton* ts = place<TButton>(this, L::TAB_SONG);
+		ts->label = "SONG";
+		ts->fontSize = 8.f;
+		ts->colOf = [=]() { return songPageOn() ? mixc(BTN, RED, 0.7f) : BTN; };
+		ts->textCol = WHITE;
+		ts->act = [=]() {
+			if (gm)
+				gm->params[GenraTechno::PAGE_PARAM].setValue(1.f);
+		};
+		if (module)
+			ts->map(module, GenraTechno::PAGE_PARAM); // MIDI-MAP: over half SONG, under half MAIN
+		songPage = songPageNew(module, box.size);
+		songPage->visible = false;
+		addChild(songPage);
 	}
 
 	void drawDisplay(NVGcontext* vg, Vec sz) {
@@ -1684,6 +1769,16 @@ struct GenraTechnoWidget : ModuleWidget {
 	}
 
 	void step() override {
+		{ // the page shown
+			int pg = songPageOn() ? 1 : 0;
+			if (pg != pageShown) {
+				pageShown = pg;
+				for (widget::Widget* w : mainOnly)
+					w->visible = pg == 0;
+				if (songPage)
+					songPage->visible = pg == 1;
+			}
+		}
 		ModuleWidget::step();
 		if (!btnsMapped) { // the buttons for MIDI-MAP (the panel is built by now)
 			tui::mapButtons(this, module, GenraTechno::BTN_PARAM, BTNS, NUM_BTNS);
@@ -1765,6 +1860,8 @@ struct GenraTechnoWidget : ModuleWidget {
 	void appendContextMenu(Menu* menu) override {
 		if (!gm)
 			return;
+		if (songPage)
+			songPageMenu(songPage, menu);
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createBoolPtrMenuItem("RUN as gate (runs while high)", "", &gm->runGate));
 		menu->addChild(createMenuItem("Export the pattern as MIDI", "", [=]() {
@@ -1797,3 +1894,6 @@ struct GenraTechnoWidget : ModuleWidget {
 };
 
 Model* modelGenraTechno = createModel<GenraTechno, GenraTechnoWidget>("GenraTechno");
+
+// MAP-X's ready-made map (shared/src/mapx/MapX.cpp: X_SONG, the Launchpad's ABLAUF keys) counts on this id
+static_assert(GenraTechno::S_ROW_PARAM == 61, "GENRA TECHNO's page SONG params moved: update MAP-X's X_SONG");

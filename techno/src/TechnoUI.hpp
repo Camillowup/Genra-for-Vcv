@@ -280,7 +280,7 @@ inline void configButtons(engine::Module* m, int first, const BtnDef* defs, int 
 }
 
 template <class W>
-W* place(ModuleWidget* mw, const float* r) {
+W* place(widget::Widget* mw, const float* r) {
 	W* w = new W;
 	w->box = mmRect(r);
 	mw->addChild(w);
@@ -311,7 +311,7 @@ inline void configSelects(engine::Module* m, int first, const BtnDef* defs, int 
 		m->paramQuantities[first + i]->resetEnabled = false;
 	}
 }
-inline void mapFields(ModuleWidget* mw, engine::Module* m, int first, const BtnDef* defs, int n, const uint32_t* code) {
+inline void mapFields(widget::Widget* mw, engine::Module* m, int first, const BtnDef* defs, int n, const uint32_t* code) {
 	if (!m)
 		return;
 	for (widget::Widget* w : mw->children)
@@ -323,7 +323,7 @@ inline void mapFields(ModuleWidget* mw, engine::Module* m, int first, const BtnD
 			}
 }
 
-inline void mapButtons(ModuleWidget* mw, engine::Module* m, int first, const BtnDef* defs, int n) {
+inline void mapButtons(widget::Widget* mw, engine::Module* m, int first, const BtnDef* defs, int n) {
 	if (!m)
 		return;
 	for (widget::Widget* w : mw->children)

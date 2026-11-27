@@ -56,6 +56,15 @@ struct SongView {
 	bool fromAblauf = false;
 };
 
+struct GenraTechno;
+struct TechnoAblauf;
+// the page SONG (Umbau 2026): ABLAUF's engine, owned by GENRA TECHNO (TechnoAblauf.cpp)
+TechnoAblauf* songNew(GenraTechno* host);
+void songDelete(TechnoAblauf* s);
+void songProcess(TechnoAblauf* s, GenraTechno* host, const engine::Module::ProcessArgs& args);
+json_t* songToJson(TechnoAblauf* s);
+void songFromJson(TechnoAblauf* s, json_t* j);
+
 struct GenraTechno : Module {
 	enum ParamId {
 		BPM_PARAM,
@@ -69,9 +78,16 @@ struct GenraTechno : Module {
 		ENUMS(BTN_PARAM, 29), // the buttons, for MIDI-MAP (GenraTechno.cpp: BTNS)
 		ENUMS(FLD_PARAM, 10), // the fields, for MIDI-MAP (GenraTechno.cpp: FLDS)
 		MODETGL_PARAM,        // 2.0.10: PATTERN / LIVE SONG on one button, for a controller (not on the panel)
+		// Umbau 2026: the pages MAIN | SONG and the page SONG (ABLAUF): its knobs, buttons and field, in ABLAUF's order
+		// (ROW, PAD, BARS, PART, 24 buttons, SONG FORM select; TechnoAblauf::ParamId + S_ROW_PARAM)
+		PAGE_PARAM,
+		S_ROW_PARAM,
+		S_END = S_ROW_PARAM + 29,
+		S_LIVE_PARAM = S_END, // LIVE on the page SONG (as LIVE SONG)
 		NUM_PARAMS
 	};
-	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, BUILD_INPUT, DROP_INPUT, ENERGY_INPUT, EVOLVE_INPUT, NUM_INPUTS };
+	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, BUILD_INPUT, DROP_INPUT, ENERGY_INPUT, EVOLVE_INPUT,
+		           NEXT_INPUT, PADCV_INPUT, ROWCV_INPUT, NUM_INPUTS };
 	enum OutputId {
 		ENUMS(DRUM_OUTPUT, 8),
 		CLK_OUTPUT,
@@ -83,8 +99,15 @@ struct GenraTechno : Module {
 		ENUMS(ATMO_OUTPUT, 3),
 		DUCK_OUTPUT,
 		RISE_OUTPUT,
+		END_OUTPUT, // the page SONG (Umbau 2026)
+		ROW_OUTPUT,
+		PART_OUTPUT,
+		SBUILD_OUTPUT,
+		SDROP_OUTPUT,
+		PHRASE_OUTPUT,
 		NUM_OUTPUTS
 	};
+	struct TechnoAblauf* song = nullptr; // the page SONG's engine (TechnoAblauf.cpp)
 	enum LightId { NUM_LIGHTS };
 
 	// ---------------------------------------------------------------- what is saved

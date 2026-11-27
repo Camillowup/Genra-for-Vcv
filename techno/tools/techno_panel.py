@@ -6,6 +6,10 @@ P = Panel("GenraTechno", 48, "GENRA", "CLUB SEQUENCER · 5 TRACKS")
 W = P.W
 
 # ---- head: transport and the big knobs
+import os
+SONG = os.environ.get("SONGPAGE") == "1"
+P.button("TAB_MAIN", 70, 3.6, 11.5, 7.2, "MAIN", "#2c2e36" if SONG else mix("#ff4a4a", 0.7), "#ffffff", 1.3)
+P.button("TAB_SONG", 82.5, 3.6, 11.5, 7.2, "SONG", mix("#ff4a4a", 0.7) if SONG else "#2c2e36", "#ffffff", 1.3)
 P.button("BTN_STOP", 96, 3.6, 15, 7.2, "STOP")
 P.button("BTN_PLAY", 113, 3.6, 15, 7.2, "PLAY", "#2c2e36", TXT)
 P.knob("K_BPM", 140, 9.2, "medium", None, "BPM")
@@ -65,6 +69,9 @@ x = 9.0 + 8 * J + 3.0
 P.rect(x - 4.3, 102.4, 8 * J - 0.6, 0.5, DR, 0.2)
 for k, s in enumerate(("KICK", "SNR", "CLAP", "RIM", "CH", "OH", "TOM", "PERC")):
     P.jack(f"OUT_DRUM{k}", x + k * J, Y1, s, mix(DR), True)
+for k, (n, s_) in enumerate((("IN_NEXT", "NEXT"), ("IN_PADCV", "PAD CV"), ("IN_ROWCV", "ROW CV"))):
+    P.jack(n, 163.0 + k * J, Y1, s_)
+P.text(140.0 + J, 101.0 + 0.0, "", 1.0)
 x = W - 9.0 - 2 * J
 for k, (n, s) in enumerate((("OUT_CLK", "CLK"), ("OUT_RST", "RST"), ("OUT_BAR", "BAR"))):
     P.jack(n, x + k * J, Y1, s, "#2c2e36", True)
@@ -76,8 +83,94 @@ for gname, labels, col in groups:
     for k, s in enumerate(labels):
         P.jack(f"OUT_{gname}{k}", x + k * J, Y2, s, mix(col), True)
     x += len(labels) * J + 1.6
+x = 166.0
+P.rect(x - 4.3, 115.9, 6 * J - 0.6, 0.5, RED, 0.2)
+for k, (n, s_) in enumerate((("OUT_END", "END"), ("OUT_ROW", "ROW"), ("OUT_PART", "PART"), ("OUT_SBUILD", "BUILD"),
+                             ("OUT_SDROP", "DROP"), ("OUT_PHRASE", "PHRASE"))):
+    P.jack(n, x + k * J, Y2, s_, mix(RED), True)
 x = W - 9.0 - J
 for k, (n, s) in enumerate((("OUT_DUCK", "DUCK"), ("OUT_RISE", "RISE"))):
     P.jack(n, x + k * J, Y2, s, mix(RED), True)
 
-P.finish(1800)
+if SONG:
+    # the page SONG over the display, the fields and the tracks (PERFORM stays)
+    pr = lambda *a, **k: P.rect(*a, preview=True, **k)
+    pt = lambda *a, **k: P.text(*a, check=False, preview=True, **k)
+    pr(4, 20.5, 152.5, 36.5, BG, 0)
+    pr(4, 57.5, W - 8, 43.5, BG, 0)
+    # timeline
+    pr(5, 21.5, 150, 7.6, DISP, 1.2, LINE)
+    tl = [("INTRO", 8), ("GROOVE", 16), ("BUILD", 8), ("DROP", 16), ("BREAK", 8), ("BUILD", 8), ("DROP", 32), ("OUTRO", 8)]
+    PI = {"INTRO": 0, "GROOVE": 1, "BUILD": 2, "DROP": 3, "BREAK": 4, "OUTRO": 5}
+    tot = sum(b for _, b in tl); xx = 6.5; tww = 147
+    for nm, b in tl:
+        w = tww * b / tot - 0.5
+        pr(xx, 22.6, w, 5.4, PART_COLS[PI[nm]], 0.5)
+        pt(xx + w / 2, 25.8, nm if w > 9 else nm[:1], 1.1, "#07080a", 900)
+        xx += w + 0.5
+    pr(6.5 + tww * 44 / tot, 21.8, 0.5, 7.0, "#ffffff", 0.2)
+    # song list
+    pr(5, 30.6, 74, 25.0, PLATE, 1.2)
+    pt(8, 34.6, "SONG", 1.5, RED, 800, "start", sp=0.6)
+    pr(7, 36.2, 70, 18.4, DISP, 1.0)
+    rows = [("1", "A1 INTRO", "8"), ("2", "A2 GROOVE", "16"), ("3", "A3 BUILD", "8"), ("4", "A4 DROP", "16"), ("5", "A5 BREAK", "8")]
+    for i, (n, p, b) in enumerate(rows):
+        y = 38.6 + i * 3.4
+        if i == 3:
+            pr(7.6, y - 2.3, 68.8, 3.1, "#2c2e36", 0.5); pr(7.6, y - 2.3, 0.8, 3.1, RED, 0.3)
+        pt(9.5, y, n, 1.3, DIM, 700, "start"); pt(14, y, p, 1.4, TXT, 700, "start"); pt(72, y, b, 1.4, TXT, 700, "end")
+    # patterns
+    pr(81, 30.6, 74, 25.0, PLATE, 1.2)
+    pt(84, 34.6, "PATTERNS", 1.5, RED, 800, "start", sp=0.6)
+    for i, b in enumerate("ABCD"):
+        pr(81 + 74 - 37 + i * 8.6, 31.6, 7.6, 4.0, mix("#ff4a4a", 0.7) if i == 0 else "#2c2e36", 0.8)
+        pt(81 + 74 - 37 + i * 8.6 + 3.8, 34.3, b, 1.2, "#ffffff" if i == 0 else DIM, 700)
+    NM = ["INTRO", "GROOVE", "BUILD", "DROP", "BREAK", "BUILD 2", "DROP 2", "OUTRO"]
+    pc = [0, 1, 2, 3, 4, 2, 3, 5]
+    pw = (70 - 3 * 1.2) / 4; ph = 4.0
+    for r in range(4):
+        for c in range(4):
+            i = (3 - r) * 4 + c
+            x = 83 + c * (pw + 1.2); y = 37 + r * (ph + 0.6)
+            used = i < 8
+            pr(x, y, pw, ph, mix(PART_COLS[pc[i]], 0.55) if used else "#2c2e36", 0.8, RED if i == 3 else None, 0.5)
+            pt(x + 1.2, y + 2.6, f"A{i + 1}" + ("  " + NM[i] if used else ""), 1.05, "#ffffff" if used else DIM, 700, "start")
+    # lower row: SONG keys, VARIATION, TRANSPORT
+    pr(5, 59, 74, 41, PLATE, 1.2); pr(5, 59, 74, 0.6, RED, 0.2)
+    pt(8, 63.4, "SONG EDIT", 1.5, RED, 800, "start", sp=0.6)
+    for i, (k, lab, big) in enumerate((("K_ROW", "ROW", True), ("K_PAD", "PAD", False), ("K_BARS", "BARS", False), ("K_PART", "PART", False))):
+        x = 15 + i * 18.5; d = 12.19 if big else 7.68
+        if big:
+            P.p(f'<circle cx="{x}" cy="73" r="{d/2+1.1}" fill="none" stroke="{RED}" stroke-width="0.45" stroke-dasharray="0.25 0.75"/>')
+        P.p(f'<circle cx="{x}" cy="73" r="{d/2}" fill="#0e0f12"/><circle cx="{x}" cy="73" r="{d/2*0.86}" fill="#26282e"/><rect x="{x-0.3}" y="{73-d/2+0.7}" width="0.6" height="{d*0.3}" rx="0.3" fill="#f2f3f7"/>')
+        pt(x, 82.2, lab, 1.35, DIM, 700)
+    bw = (70 - 2 * 1.0) / 3
+    for i, lab in enumerate(("INSERT", "DELETE", "UNDO")):
+        pr(7 + i * (bw + 1.0), 85, bw, 5.6, "#2c2e36", 1.0); pt(7 + i * (bw + 1.0) + bw / 2, 88.4, lab, 1.15, TXT, 700)
+    pr(7, 92, 34.5, 5.4, "#2c2e36", 1.0); pt(24.25, 95.3, "EXPORT SONG", 1.1, TXT, 700)
+    pr(42.5, 92, 34.5, 5.4, "#2c2e36", 1.0); pt(59.75, 95.3, "EXPORT PAD", 1.1, TXT, 700)
+    vx, vw = 81, 98
+    pr(vx, 59, vw, 41, PLATE, 1.2); pr(vx, 59, vw, 0.6, RED, 0.2)
+    pt(vx + 3, 63.4, "VARIATION", 1.5, RED, 800, "start", sp=0.6)
+    pt(vx + 3 + 22, 63.4, "PRESS AGAIN = NEXT VARIANT", 1.05, DIM, 700, "start", sp=0.2)
+    bw2 = (vw - 4 - 5 * 1.0) / 6
+    for i, nm in enumerate(["INTRO", "GROOVE", "BUILD", "DROP", "BREAK", "OUTRO"]):
+        pr(vx + 2 + i * (bw2 + 1.0), 66, bw2, 7.0, mix(PART_COLS[i], 0.55), 1.0)
+        pt(vx + 2 + i * (bw2 + 1.0) + bw2 / 2, 70.0, nm, 1.05, "#ffffff", 700)
+    pr(vx + 2, 76, vw - 54, 5.6, DISP, 0.8, TXT, 0.35); pt(vx + 3.6, 79.4, "FORM  PEAK TIME", 1.45, TXT, 700, "start")
+    pr(vx + vw - 50.5, 76, 23.5, 5.6, "#ff8c2e", 1.0); pt(vx + vw - 38.75, 79.4, "TAKE LIVE", 1.2, "#ffffff", 700)
+    pr(vx + vw - 26, 76, 24, 5.6, "#ff8c2e", 1.0); pt(vx + vw - 14, 79.4, "MAKE SONG", 1.2, "#ffffff", 700)
+    bw3 = (vw - 4 - 3 * 1.0) / 4
+    for i, lab in enumerate(("DJ IN/OUT", "COPY", "CLEAR", "CLEAR ALL")):
+        pr(vx + 2 + i * (bw3 + 1.0), 84, bw3, 5.6, "#2c2e36", 1.0); pt(vx + 2 + i * (bw3 + 1.0) + bw3 / 2, 87.4, lab, 1.1, TXT, 700)
+    pt(vx + 3, 95.3, "PADS AS IN LIVE: A TAP LOADS THE PATTERN (PATT), THE LIST PLAYS IN SONG", 1.0, DIM, 700, "start", sp=0.15)
+    tx, tw = 181, W - 186
+    pr(tx, 59, tw, 41, PLATE, 1.2); pr(tx, 59, tw, 0.6, RED, 0.2)
+    pt(tx + 3, 63.4, "SONG MODE", 1.5, RED, 800, "start", sp=0.6)
+    for i, (lab, on) in enumerate((("LIVE", False), ("PATT", False), ("SONG", True))):
+        bx = tx + 2 + i * ((tw - 6) / 3 + 1.0)
+        pr(bx, 66, (tw - 6) / 3, 7.0, mix("#3dc9ff", 0.55) if on else "#2c2e36", 1.0); pt(bx + (tw - 6) / 6, 70.0, lab, 1.2, "#ffffff" if on else DIM, 700)
+    pr(tx + 2, 76, tw - 4, 6.0, "#2c2e36", 1.0); pt(tx + tw / 2, 79.8, "LOOP", 1.3, TXT, 700)
+    pt(tx + 3, 88, "PLAY / STOP ABOVE PLAY THE SONG", 1.0, DIM, 700, "start", sp=0.15)
+    pt(tx + 3, 91.5, "PERFORM STAYS: BUILD, DROP, BREAK", 1.0, DIM, 700, "start", sp=0.15)
+P.finish(1800, "song" if SONG else None)

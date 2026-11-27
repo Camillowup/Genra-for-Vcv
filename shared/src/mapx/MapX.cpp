@@ -312,6 +312,9 @@ enum AblaufBtn {
 	AB_INSERT = AB_VAR + 6, AB_DELETE, AB_COPY, AB_CLEAR, AB_CLEARALL, AB_UNDO
 };
 static const int A_BTN = 4;
+// Umbau 2026: ABLAUF is GENRA TECHNO's page SONG: its params sit on GENRA TECHNO from X_SONG on (ABLAUF's ids + X_SONG;
+// techno/src/TechnoModule.hpp: S_ROW_PARAM, checked there)
+static const int X_SONG = 61;
 
 static void addLaunchpad(std::vector<PEntry>& t) {
 	// Custom 1 (channel 1): the tracks in GENRA TECHNO's order (drums, bass, stab, lead, atmo) in columns 1-5.
@@ -793,9 +796,11 @@ struct MapX : Module {
 	int64_t loopId = -1; // the looper SCHLEIFE (MPD218 bank B)
 	int64_t ablaufId = -1; // GENRA TECHNO ABLAUF (Launchpad Custom 2)
 	bool techno = false; // genraId is a GENRA TECHNO: its map (TECHNO()), else GENRA's (PRESET())
+	/** The param of an entry on its module (ABLAUF's: on GENRA TECHNO's page SONG). */
+	static int targetParam(const PEntry& e) { return e.target == T_ABLAUF ? X_SONG + e.param : e.param; }
 	/** The module an entry of the ready-made map goes to (-1: not in the rack; T_FOLLOW: no parameter handle). */
 	int64_t targetId(int target) const {
-		return target == T_LOOP ? loopId : target == T_ABLAUF ? ablaufId : target == T_FOLLOW ? -1 : genraId;
+		return target == T_LOOP ? loopId : target == T_ABLAUF ? (techno ? genraId : -1) : target == T_FOLLOW ? -1 : genraId;
 	}
 	bool chop = false; // genraId is a GENRA CHOP (the package GENRA CHOP: its map, CHOPMAP())
 	const std::vector<PEntry>& table() const { return chop ? CHOPMAP() : techno ? TECHNO() : PRESET(); }
@@ -1009,7 +1014,7 @@ struct MapX : Module {
 						r.to += " ·";
 				}
 				else if (tid >= 0)
-					want.push_back({r.src, tid, (int) e.param, e.mode, e.dir, false, (int) nr.size()});
+					want.push_back({r.src, tid, targetParam(e), e.mode, e.dir, false, (int) nr.size()});
 				else
 					r.to += " ·";
 			}
@@ -1148,7 +1153,7 @@ struct MapX : Module {
 			UserMap um;
 			um.src = r.src;
 			um.moduleId = targetId(e.target);
-			um.paramId = e.param;
+			um.paramId = targetParam(e);
 			um.mode = nm;
 			um.dir = e.dir;
 			users.push_back(um);

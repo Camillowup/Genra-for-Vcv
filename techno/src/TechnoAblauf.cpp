@@ -6,13 +6,13 @@
 // song in a club form from the pads (variants made where a part has none).
 #include "TechnoModule.hpp"
 #include "TechnoUI.hpp"
-#include "TechnoAblaufLayout.hpp"
+#include "TechnoSongLayout.hpp"
 #include "MidiFolder.hpp"
 #include <algorithm>
 #include <cmath>
 
 using namespace tg;
-namespace L = technoablauf_layout;
+namespace L = technosong_layout; // Umbau 2026: the parts on GENRA TECHNO's page SONG
 
 // the buttons MIDI-MAP can press (BTN_PARAM + i; only ever append)
 static const tui::BtnDef BTNS[] = {
@@ -268,8 +268,13 @@ struct TechnoAblauf : Module {
 };
 
 // ================================================================ the panel
-struct TechnoAblaufWidget : ModuleWidget {
+/** The page SONG of GENRA TECHNO (Umbau 2026): ABLAUF's panel, on the main module. Its knobs, buttons and field are
+ * GENRA TECHNO's params (S_ROW_PARAM + ABLAUF's own ids), so MIDI-MAP maps them. */
+struct SongPage : widget::Widget {
 	TechnoAblauf* mod = nullptr;
+	GenraTechno* host = nullptr;
+	engine::Param& hp(int i) { return host->params[GenraTechno::S_ROW_PARAM + i]; }
+	engine::ParamQuantity* hq(int i) { return host->paramQuantities[GenraTechno::S_ROW_PARAM + i]; }
 	struct Snap {
 		std::vector<Section> rows;
 		std::vector<Pad> pads;
@@ -287,7 +292,40 @@ struct TechnoAblaufWidget : ModuleWidget {
 	GenraTechno* lastMain = nullptr;
 	int lastPublishedMode = -1;
 
-	GenraTechno* gm() { return mod ? mod->link.main.load() : nullptr; }
+	GenraTechno* gm() { return mod ? host : nullptr; }
+
+	/** The page's plates: the case over MAIN's display, fields and tracks, the sections with their titles. */
+	void drawPlates(NVGcontext* vg) {
+		using namespace tui;
+		auto R = [](const float* r) { return mmRect(r); };
+		for (const float* r : {L::S_PAGE_TOP, L::S_PAGE_LOW}) {
+			Rect b = R(r);
+			nvgBeginPath(vg);
+			nvgRect(vg, b.pos.x, b.pos.y, b.size.x, b.size.y);
+			nvgFillColor(vg, BG);
+			nvgFill(vg);
+		}
+		struct Sec {
+			const float* r;
+			const char* t;
+			bool bar;
+		};
+		const Sec secs[5] = {{L::S_SONG, "SONG", false}, {L::S_PATT, "PATTERNS", false}, {L::S_EDIT, "SONG EDIT", true},
+		                     {L::S_VAR, "VARIATION", true}, {L::S_MODE, "SONG MODE", true}};
+		auto f = bold();
+		for (const Sec& sc : secs) {
+			Rect b = R(sc.r);
+			roundRect(vg, b.pos.x, b.pos.y, b.size.x, b.size.y, mm2px(1.2f), PLATE);
+			if (sc.bar)
+				roundRect(vg, b.pos.x, b.pos.y, b.size.x, mm2px(0.6f), 1.f, RED);
+			text(vg, f, b.pos.x + mm2px(3.f), b.pos.y + mm2px(4.0f), sc.t, 6.5f, RED, NVG_ALIGN_LEFT, 2.f);
+		}
+		Rect v = R(L::S_VAR);
+		text(vg, f, v.pos.x + mm2px(25.f), v.pos.y + mm2px(4.0f), "PRESS AGAIN = NEXT VARIANT", 5.f, DIM, NVG_ALIGN_LEFT, 0.8f);
+		Rect m = R(L::S_MODE);
+		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(29.f), "PLAY / STOP ABOVE PLAY THE SONG", 4.8f, DIM, NVG_ALIGN_LEFT, 0.6f);
+		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(32.5f), "PERFORM STAYS: BUILD, DROP, BREAK", 4.8f, DIM, NVG_ALIGN_LEFT, 0.6f);
+	}
 
 	/** PAD, BARS and PART show the selected row again (after the rows changed). */
 	void syncKnobs() { last[0] = -1.f; }
@@ -432,7 +470,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 		mod->bank = 0;
 		mod->mode = 1;
 		mod->selRow = 0;
-		mod->params[TechnoAblauf::ROW_PARAM].setValue(0.f);
+		hp(TechnoAblauf::ROW_PARAM).setValue(0.f);
 		syncKnobs();
 		mod->dirty = true;
 	}
@@ -482,7 +520,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 		}
 		mod->mode = 1;
 		mod->selRow = 0;
-		mod->params[TechnoAblauf::ROW_PARAM].setValue(0.f);
+		hp(TechnoAblauf::ROW_PARAM).setValue(0.f);
 		syncKnobs();
 		mod->dirty = true;
 	}
@@ -546,21 +584,40 @@ struct TechnoAblaufWidget : ModuleWidget {
 	}
 
 	bool btnsMapped = false;
-	TechnoAblaufWidget(TechnoAblauf* module) {
-		setModule(module);
-		mod = module;
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/TechnoAblauf.svg")));
+	SongPage(GenraTechno* h, Vec size) {
+		host = h;
+		mod = h ? h->song : nullptr;
+		box = Rect(Vec(0, 0), size);
 		using namespace tui;
-		addParam(createParamCentered<GLargeKnob>(mm(L::K_ROW), module, TechnoAblauf::ROW_PARAM));
-		addParam(createParamCentered<GSmallKnob>(mm(L::K_PAD), module, TechnoAblauf::PAD_PARAM));
-		addParam(createParamCentered<GSmallKnob>(mm(L::K_BARS), module, TechnoAblauf::BARS_PARAM));
-		addParam(createParamCentered<GSmallKnob>(mm(L::K_PART), module, TechnoAblauf::PART_PARAM));
-		static const float* const IN[5] = {L::IN_RUN, L::IN_RST, L::IN_NEXT, L::IN_PADCV, L::IN_ROWCV};
-		for (int i = 0; i < 5; i++)
-			addInput(createInputCentered<PJ301MPort>(mm(IN[i]), module, i));
-		static const float* const OUT[6] = {L::OUT_END, L::OUT_ROW, L::OUT_PART, L::OUT_BUILD, L::OUT_DROP, L::OUT_PHRASE};
-		for (int i = 0; i < 6; i++)
-			addOutput(createOutputCentered<PJ301MPort>(mm(OUT[i]), module, i));
+		// the page's plates (over MAIN's display, fields and tracks; PERFORM stays)
+		Drawn* bg = new Drawn;
+		bg->box = Rect(Vec(0, 0), size);
+		bg->paint = [=](const DrawArgs& a) { drawPlates(a.vg); };
+		addChild(bg);
+		GenraTechno* module = h; // (the knobs are GENRA TECHNO's params)
+		auto knob = [&](widget::Widget* w) { addChild(w); };
+		knob(createParamCentered<GLargeKnob>(mm(L::K_ROW), module, GenraTechno::S_ROW_PARAM + TechnoAblauf::ROW_PARAM));
+		knob(createParamCentered<GSmallKnob>(mm(L::K_PAD), module, GenraTechno::S_ROW_PARAM + TechnoAblauf::PAD_PARAM));
+		knob(createParamCentered<GSmallKnob>(mm(L::K_BARS), module, GenraTechno::S_ROW_PARAM + TechnoAblauf::BARS_PARAM));
+		knob(createParamCentered<GSmallKnob>(mm(L::K_PART), module, GenraTechno::S_ROW_PARAM + TechnoAblauf::PART_PARAM));
+		// LIVE: GENRA TECHNO's own LIVE song (as LIVE SONG in the head)
+		TButton* lv = place<TButton>(this, L::BTN_LIVE);
+		lv->label = "LIVE";
+		lv->fontSize = 8.f;
+		lv->colOf = [=]() { return host && !host->mainMode.load() && mod && mod->mode == 0 ? MODECOL : BTN; };
+		lv->textCol = WHITE;
+		lv->act = [=]() {
+			if (!host || !mod)
+				return;
+			mod->mode = 0;
+			mod->dirty = true;
+			host->mainMode = false;
+			host->jumpBar = 0;
+			if (!host->running.load())
+				host->runReq = true;
+		};
+		if (h)
+			lv->map(h, GenraTechno::S_LIVE_PARAM);
 
 		TButton* bp = place<TButton>(this, L::BTN_PATT);
 		bp->label = "PATT";
@@ -749,7 +806,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 			int at = mod->rows.empty() ? 0 : std::min((int) mod->rows.size(), mod->selRow + 1);
 			mod->rows.insert(mod->rows.begin() + at, s);
 			mod->selRow = at;
-			mod->params[TechnoAblauf::ROW_PARAM].setValue(at);
+			hp(TechnoAblauf::ROW_PARAM).setValue(at);
 			mod->dirty = true;
 		};
 		TButton* del = place<TButton>(this, L::BTN_DELETE);
@@ -769,7 +826,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 			int r = clamp(mod->selRow, 0, (int) mod->rows.size() - 1);
 			mod->rows.erase(mod->rows.begin() + r);
 			mod->selRow = std::max(0, std::min(r, (int) mod->rows.size() - 1));
-			mod->params[TechnoAblauf::ROW_PARAM].setValue(mod->selRow);
+			hp(TechnoAblauf::ROW_PARAM).setValue(mod->selRow);
 			syncKnobs();
 			mod->dirty = true;
 		};
@@ -785,7 +842,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 			mod->dj = undo.back().dj;
 			undo.pop_back();
 			mod->selRow = std::max(0, std::min(mod->selRow, (int) mod->rows.size() - 1));
-			mod->params[TechnoAblauf::ROW_PARAM].setValue(mod->selRow);
+			hp(TechnoAblauf::ROW_PARAM).setValue(mod->selRow);
 			syncKnobs();
 			mod->dirty = true;
 		};
@@ -861,7 +918,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 			int r = scroll + (int) ((p.y - 18.f) / 13.f);
 			if (r >= 0 && r < (int) mod->rows.size()) {
 				mod->selRow = r;
-				mod->params[TechnoAblauf::ROW_PARAM].setValue(r);
+				hp(TechnoAblauf::ROW_PARAM).setValue(r);
 			}
 		};
 		slc->wheel = [=](float d) { scroll = std::max(0, scroll + (d > 0 ? -1 : 1)); };
@@ -877,7 +934,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 			int r = rowAtX(p.x, tl->box.size.x);
 			if (r >= 0) {
 				mod->selRow = r;
-				mod->params[TechnoAblauf::ROW_PARAM].setValue(r);
+				hp(TechnoAblauf::ROW_PARAM).setValue(r);
 			}
 		};
 		addChild(tlc);
@@ -1074,17 +1131,16 @@ struct TechnoAblaufWidget : ModuleWidget {
 	}
 
 	void step() override {
-		ModuleWidget::step();
-		if (!btnsMapped) { // the buttons for MIDI-MAP (the panel is built by now)
-			tui::mapButtons(this, module, TechnoAblauf::BTN_PARAM, BTNS, NUM_BTNS);
+		Widget::step();
+		if (!btnsMapped) { // the buttons for MIDI-MAP (GENRA TECHNO's params)
+			tui::mapButtons(this, host, GenraTechno::S_ROW_PARAM + TechnoAblauf::BTN_PARAM, BTNS, NUM_BTNS);
 			if (mod)
-				tui::mapFields(this, module, TechnoAblauf::FORMSEL_PARAM, FLDS, 1, &mod->jsonCode);
+				tui::mapFields(this, host, GenraTechno::S_ROW_PARAM + TechnoAblauf::FORMSEL_PARAM, FLDS, 1, &mod->jsonCode);
 			btnsMapped = true;
 		}
 		if (!mod)
 			return;
 		float dt = APP->window->getLastFrameDuration();
-		mod->link.uiStep(dt);
 		GenraTechno* g = gm();
 		// the old scripts: deleted a little later (the player may still be in one)
 		for (auto& t : trash)
@@ -1108,7 +1164,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 		// an edit by hand in GENRA TECHNO or GRID while the song plays: onto the pad it came from
 		if (g && g->rstStopped.exchange(false) && !mod->rows.empty()) { // RST on GENRA TECHNO while stopped
 			mod->selRow = 0;
-			mod->params[TechnoAblauf::ROW_PARAM].setValue(0.f);
+			hp(TechnoAblauf::ROW_PARAM).setValue(0.f);
 		}
 		if (g && g->editSerial != seenEdit) {
 			seenEdit = g->editSerial;
@@ -1135,7 +1191,7 @@ struct TechnoAblaufWidget : ModuleWidget {
 		if (rc >= 0.f && !mod->rows.empty()) {
 			int rr = clamp((int) std::round(rc * ((int) mod->rows.size() - 1)), 0, (int) mod->rows.size() - 1);
 			if (rr != mod->lastRowCv) {
-				mod->params[TechnoAblauf::ROW_PARAM].setValue(rr);
+				hp(TechnoAblauf::ROW_PARAM).setValue(rr);
 				mod->lastRowCv = rr;
 			}
 		}
@@ -1144,34 +1200,34 @@ struct TechnoAblaufWidget : ModuleWidget {
 		// RST while stopped: PLAY starts from the first row
 		if (mod->rstStopped.exchange(false) && !mod->rows.empty()) {
 			mod->selRow = 0;
-			mod->params[TechnoAblauf::ROW_PARAM].setValue(0.f);
+			hp(TechnoAblauf::ROW_PARAM).setValue(0.f);
 		}
 		// the knobs: ROW picks a row and shows its pad, bars and part; those three change the row
 		int nRows = (int) mod->rows.size();
 		// ROW turns only over the rows there are
-		if (engine::ParamQuantity* pq = mod->paramQuantities[TechnoAblauf::ROW_PARAM]) {
+		if (engine::ParamQuantity* pq = hq(TechnoAblauf::ROW_PARAM)) {
 			float mx = (float) std::max(1, nRows - 1);
 			if (pq->maxValue != mx) {
 				pq->maxValue = mx;
-				if (mod->params[TechnoAblauf::ROW_PARAM].getValue() > mx)
-					mod->params[TechnoAblauf::ROW_PARAM].setValue(mx);
+				if (hp(TechnoAblauf::ROW_PARAM).getValue() > mx)
+					hp(TechnoAblauf::ROW_PARAM).setValue(mx);
 			}
 		}
-		float rowV = mod->params[TechnoAblauf::ROW_PARAM].getValue();
+		float rowV = hp(TechnoAblauf::ROW_PARAM).getValue();
 		if (rowV != last[0]) {
 			mod->selRow = clamp((int) rowV, 0, std::max(0, nRows - 1));
 			if (nRows) {
 				const Section& s = mod->rows[mod->selRow];
-				mod->params[TechnoAblauf::PAD_PARAM].setValue(s.pad);
+				hp(TechnoAblauf::PAD_PARAM).setValue(s.pad);
 				int bi = 2;
 				for (int k = 0; k < 7; k++)
 					if (BARS_CHOICES[k] == s.bars)
 						bi = k;
-				mod->params[TechnoAblauf::BARS_PARAM].setValue(bi);
-				mod->params[TechnoAblauf::PART_PARAM].setValue(s.part);
+				hp(TechnoAblauf::BARS_PARAM).setValue(bi);
+				hp(TechnoAblauf::PART_PARAM).setValue(s.part);
 			}
 			for (int i = 0; i < 4; i++)
-				last[i] = mod->params[i].getValue();
+				last[i] = hp(i).getValue();
 			if (mod->loop)
 				mod->dirty = true;
 		}
@@ -1179,24 +1235,24 @@ struct TechnoAblaufWidget : ModuleWidget {
 			// a new turn of PAD, BARS or PART: one UNDO step before it changes the row
 			bool turning = false;
 			for (int i = 1; i < 4; i++)
-				turning = turning || mod->params[i].getValue() != last[i];
+				turning = turning || hp(i).getValue() != last[i];
 			if (turning && knobIdle > 1.f)
 				pushUndo();
 			if (turning)
 				knobIdle = 0.f;
 			Section& s = mod->rows[clamp(mod->selRow, 0, nRows - 1)];
 			bool ch = false;
-			float v = mod->params[TechnoAblauf::PAD_PARAM].getValue();
+			float v = hp(TechnoAblauf::PAD_PARAM).getValue();
 			if (v != last[1]) {
 				s.pad = (uint8_t) v;
 				ch = true;
 			}
-			v = mod->params[TechnoAblauf::BARS_PARAM].getValue();
+			v = hp(TechnoAblauf::BARS_PARAM).getValue();
 			if (v != last[2]) {
 				s.bars = (uint8_t) BARS_CHOICES[clamp((int) v, 0, 6)];
 				ch = true;
 			}
-			v = mod->params[TechnoAblauf::PART_PARAM].getValue();
+			v = hp(TechnoAblauf::PART_PARAM).getValue();
 			if (v != last[3]) {
 				s.part = (uint8_t) v;
 				if (s.part == P_BUILD && s.build == BT_NONE)
@@ -1206,18 +1262,18 @@ struct TechnoAblaufWidget : ModuleWidget {
 			if (ch)
 				mod->dirty = true;
 			for (int i = 0; i < 4; i++)
-				last[i] = mod->params[i].getValue();
+				last[i] = hp(i).getValue();
 		}
 		if (mod->dirty.exchange(false))
 			publish();
 	}
 
-	void appendContextMenu(Menu* menu) override {
+	/** The page SONG's part of GENRA TECHNO's menu. */
+	void appendMenu(Menu* menu) {
 		if (!mod)
 			return;
-		mod->link.appendMenu(menu);
 		menu->addChild(new MenuSeparator);
-		menu->addChild(createBoolPtrMenuItem("RUN as gate (runs while high)", "", &mod->runGate));
+		menu->addChild(createMenuLabel("Page SONG"));
 		menu->addChild(createSubmenuItem("Build of the selected row", "", [=](ui::Menu* sub) {
 			for (int b = 1; b < NUM_BUILDS; b++)
 				sub->addChild(createCheckMenuItem(BUILD_NAMES[b], "",
@@ -1256,4 +1312,57 @@ struct TechnoAblaufWidget : ModuleWidget {
 	}
 };
 
-Model* modelTechnoAblauf = createModel<TechnoAblauf, TechnoAblaufWidget>("TechnoAblauf");
+// ================================================================ the page SONG of GENRA TECHNO (Umbau 2026)
+TechnoAblauf* songNew(GenraTechno* host) {
+	TechnoAblauf* s = new TechnoAblauf;
+	s->link.main = host;
+	return s;
+}
+void songDelete(TechnoAblauf* s) {
+	if (s)
+		s->unpublish();
+	delete s;
+}
+void songProcess(TechnoAblauf* s, GenraTechno* host, const engine::Module::ProcessArgs& args) {
+	// the jacks of the page are GENRA TECHNO's (RUN and RST: GENRA TECHNO's own, as before)
+	auto feed = [&](int from, int to) {
+		Input& a = host->inputs[from];
+		Input& b = s->inputs[to];
+		b.channels = a.channels;
+		b.voltages[0] = a.getVoltage();
+	};
+	feed(GenraTechno::NEXT_INPUT, TechnoAblauf::NEXT_INPUT);
+	feed(GenraTechno::PADCV_INPUT, TechnoAblauf::PADCV_INPUT);
+	feed(GenraTechno::ROWCV_INPUT, TechnoAblauf::ROWCV_INPUT);
+	s->process(args);
+	static const int OUTS[6][2] = {{GenraTechno::END_OUTPUT, TechnoAblauf::END_OUTPUT}, {GenraTechno::ROW_OUTPUT, TechnoAblauf::ROW_OUTPUT},
+	                               {GenraTechno::PART_OUTPUT, TechnoAblauf::PART_OUTPUT}, {GenraTechno::SBUILD_OUTPUT, TechnoAblauf::BUILD_OUTPUT},
+	                               {GenraTechno::SDROP_OUTPUT, TechnoAblauf::DROP_OUTPUT}, {GenraTechno::PHRASE_OUTPUT, TechnoAblauf::PHRASE_OUTPUT}};
+	for (auto& o : OUTS)
+		host->outputs[o[0]].setVoltage(s->outputs[o[1]].getVoltage());
+}
+json_t* songToJson(TechnoAblauf* s) { return s->dataToJson(); }
+void songFromJson(TechnoAblauf* s, json_t* j) {
+	GenraTechno* g = s->link.main.load();
+	s->dataFromJson(j);
+	s->link.main = g; // (the link is the owner, whatever the patch says)
+}
+/** ABLAUF's params, on GENRA TECHNO from `first` on, in ABLAUF's order (TechnoAblauf::ParamId). */
+void songConfig(GenraTechno* g, int first) {
+	g->configParam(first + TechnoAblauf::ROW_PARAM, 0.f, 127.f, 0.f, "Song row", "", 0.f, 1.f, 1.f);
+	g->paramQuantities[first + TechnoAblauf::ROW_PARAM]->snapEnabled = true;
+	g->configParam(first + TechnoAblauf::PAD_PARAM, 0.f, 63.f, 0.f, "Pad of the song row", "", 0.f, 1.f, 1.f);
+	g->paramQuantities[first + TechnoAblauf::PAD_PARAM]->snapEnabled = true;
+	g->configSwitch(first + TechnoAblauf::BARS_PARAM, 0.f, 6.f, 2.f, "Bars of the song row", {"4", "8", "16", "24", "32", "48", "64"});
+	g->configSwitch(first + TechnoAblauf::PART_PARAM, 0.f, 5.f, 1.f, "Part of the song row", {"Intro", "Groove", "Build", "Drop", "Break", "Outro"});
+	tui::configButtons(g, first + TechnoAblauf::BTN_PARAM, BTNS, NUM_BTNS);
+	tui::configSelects(g, first + TechnoAblauf::FORMSEL_PARAM, FLDS, 1);
+	for (int i = 0; i <= TechnoAblauf::FORMSEL_PARAM; i++)
+		g->paramQuantities[first + i]->randomizeEnabled = false;
+}
+/** GENRA TECHNO's widget builds the page and adds its menu. */
+widget::Widget* songPageNew(GenraTechno* host, Vec size) { return new SongPage(host, size); }
+void songPageMenu(widget::Widget* page, ui::Menu* menu) {
+	if (SongPage* p = dynamic_cast<SongPage*>(page))
+		p->appendMenu(menu);
+}

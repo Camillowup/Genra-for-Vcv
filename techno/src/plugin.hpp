@@ -5,7 +5,6 @@
 extern Plugin* pluginInstance;
 extern Model* modelGenraTechno;
 extern Model* modelTechnoGrid;
-extern Model* modelTechnoAblauf;
 extern Model* modelTechnoMod;
 extern Model* modelTechnoKugel;
 

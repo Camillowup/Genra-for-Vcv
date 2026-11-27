@@ -12,7 +12,6 @@ void init(Plugin* p) {
 	pluginInstance = p;
 	p->addModel(modelGenraTechno);
 	p->addModel(modelTechnoGrid);
-	p->addModel(modelTechnoAblauf);
 	p->addModel(modelTechnoMod);
 	p->addModel(modelTechnoKugel);
 	// the shared modules (Umbau 2026)
