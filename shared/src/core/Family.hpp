@@ -33,3 +33,4 @@ extern Model* modelGenraMono;
 extern Model* modelSchmelz;
 extern Model* modelFunke;
 extern Model* modelSchlag;
+extern Model* modelMapX;

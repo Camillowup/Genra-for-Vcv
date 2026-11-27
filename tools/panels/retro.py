@@ -36,6 +36,9 @@ MODULES = [
     ("GenraMono", "MONO", "TAURUS-STYLE BASS", "#b8f23a", "#9fbf5a"),
     ("Funke", "FUNKE", "MELODY VOICE", "#3dc9ff", "#5fb7b0"),
     ("Schmelz", "SCHMELZ", "STRING MACHINE", "#e0779e", "#d58aa6"),
+    ("MapX", "MAP-X", "MIDI MAPPER", "#7b6cff", "#c8312b"),
+    ("Schleife", "SCHLEIFE", "LOOPER", "#8fd3ff", "#c8312b"),
+    ("Kratz", "KRATZ", "SCRATCH", "#a78bfa", "#c8312b"),
 ]
 
 FONT = "/usr/share/fonts/opentype/inter/"
@@ -110,12 +113,13 @@ def setattr_(el, a, v):
 
 
 def convert(svg, name, sub, acc_d, acc):
-    els = [l for l in svg.split("\n") if l.strip()]
-    head, body = els[0], [l for l in els[1:] if l.strip() != "</svg>"]
+    head = re.search(r"<svg[^>]*>", svg).group(0)
+    body = re.findall(r"<(?!svg)[a-z]+\b[^>]*?/>", svg[svg.index(head) + len(head):])
     W = float(re.search(r'viewBox="0 0 ([0-9.]+)', head).group(1))
     # the jack strip: the lowest plate that reaches the bottom
-    plates = [el for el in body if el.startswith("<rect") and attr(el, "fill") == D_PLATE]
-    jtop = max((num(p, "y") for p in plates if num(p, "y") + num(p, "height") > 120), default=200.0)
+    plates = [el for el in body if el.startswith("<rect") and (attr(el, "fill") == D_PLATE or
+              (attr(el, "fill") == D_TRAY and num(el, "height") > 15.0))]
+    jtop = max((num(p, "y") for p in plates if num(p, "y") + num(p, "height") > 120 and num(p, "y") > 95.0), default=200.0)
     # the header's fields (kept) and its texts and accent bar (redrawn)
     fields_hdr = [el for el in body if el.startswith("<rect") and attr(el, "fill") == D_DARK and num(el, "y") < 10.3]
     hdr_right = min((num(f, "x") for f in fields_hdr), default=W - 4.0) - 2.0
@@ -145,13 +149,16 @@ def convert(svg, name, sub, acc_d, acc):
             continue  # the old name and subtitle
         if y < 10.3 and tag == "rect" and fill == acc_d and abs(num(el, "height") - 1.08) < 0.01:
             continue  # the old accent bar
+        if y < 10.3 and tag == "rect" and fill in ("#ff4a4a", "none", acc_d) and num(el, "width") < 2.0 or (
+                y < 10.3 and tag == "rect" and fill == "none"):
+            continue  # TECHNO's red bar in the header; an outline the module fills itself
         if tag == "rect" and (num(el, "x"), num(el, "y"), num(el, "x") + num(el, "width"), num(el, "y") + num(el, "height")) in tiles:
             out.append(setattr_(el, "fill", GRAPH_D))
             continue
         if tag == "path" and fill in (D_TXT, D_DIM, D_TITLE) and in_tile(el):
             out.append(setattr_(el, "fill", CREAM))
             continue
-        if tag == "circle" and fill == "none" and stroke in (D_RING, acc_d) and attr(el, "stroke-dasharray"):
+        if tag == "circle" and fill == "none" and attr(el, "stroke-dasharray"):
             continue  # the dotted rings round the knobs: not in GENRA CHOP's look
         if tag == "rect" and fill == D_BG:
             el = setattr_(el, "fill", CASE)
@@ -184,6 +191,8 @@ def convert(svg, name, sub, acc_d, acc):
                 el = setattr_(el, "fill", GRAPH)
                 if stroke:
                     el = setattr_(el, "stroke", GRAPH)
+        elif tag == "rect" and fill == D_TRAY and num(el, "height") > 15.0:  # a jack strip drawn as one tray
+            el = setattr_(el, "fill", GRAPH)
         elif tag == "rect" and fill == D_TRAY:
             el = setattr_(el, "fill", GRAPH_D)
         elif tag == "rect" and jacks and num(el, "height") < 1.0:  # the line over a jack tray
