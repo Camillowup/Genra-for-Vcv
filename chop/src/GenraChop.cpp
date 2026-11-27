@@ -1150,3 +1150,8 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 };
 
 Model* modelGenraChop = createModel<GenraChop, GenraChopWidget>("GenraChop");
+
+// MAP-X's ready-made map for GENRA CHOP (shared/src/mapx/MapX.cpp: ChopParam) counts on these ids
+static_assert(GenraChop::BTN_PARAM == 16 && GenraChop::FLD_PARAM == 43 && GenraChop::PAGE_PARAM == 54 &&
+                  GenraChop::SPAD_PARAM == 76 && GenraChop::SGO_PARAM == 93,
+              "GENRA CHOP's parameter ids changed: update MAP-X's ChopParam");

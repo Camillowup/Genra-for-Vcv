@@ -369,6 +369,86 @@ static const std::vector<PEntry>& TECHNO() {
 	return t;
 }
 
+// ---------------------------------------------------------------- the ready-made map for GENRA CHOP (Umbau 2026)
+// GENRA CHOP's parameter ids (chop/src/GenraChopModule.hpp in Genra-for-Vcv): the knobs, then its buttons and fields for
+// MIDI-MAP (GenraChop.cpp: MAP_BTNS, MAP_FLDS), then the page SONG.
+enum ChopParam {
+	C_BPM = 0, C_SWING = 1, C_VOL = 2, C_MUTATE = 4, C_PITCH = 5, C_CHOPS = 6, C_DENS = 7, C_TK2 = 11, C_MOVE = 15,
+	C_BTN = 16, C_FLD = C_BTN + 27, C_PAGE = C_FLD + 11, C_SBTN, C_SFLD = C_SBTN + 19, C_SMODE, C_SPAD, C_SROW = C_SPAD + 16, C_SGO
+};
+enum ChopBtn { CB_STOP = 0, CB_PLAY, CB_SAMPLE, CB_BANK, CB_LOAD = 7, CB_REC, CB_LOCK, CB_ROOT, CB_UNDO, CB_SAVE, CB_CLEAR,
+	           CB_NEWALL, CB_WARP, CB_WX2, CB_WD2, CB_LOOP, CB_TNEW, CB_TCLR = CB_TNEW + 4 };
+enum ChopFld { CF_ERA = 0, CF_STYLE, CF_KEY, CF_MODE, CF_CPAT, CF_WMODE, CF_LBARS, CF_TMODE };
+
+static std::vector<PEntry> chopTable() {
+	std::vector<PEntry> t;
+	static const char* TR[4] = {"DR", "BS", "ML", "PD"};
+	// MIDImix channels 1-4: the tracks DRUMS, BASS, MELODY, PADS
+	for (int i = 0; i < 4; i++) {
+		t.push_back({D_MIX, K_CC, (int16_t) MIX_KNOB[i], (int16_t) (C_FLD + CF_TMODE + i), M_DIRECT, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("%s MODE", TR[i]).c_str());
+		t.push_back({D_MIX, K_CC, (int16_t) (MIX_KNOB[i] + 1), (int16_t) (C_TK2 + i), M_DIRECT, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("%s %s", TR[i], i == 1 ? "OCT" : "CHOP").c_str());
+		t.push_back({D_MIX, K_CC, (int16_t) (MIX_KNOB[i] + 2), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
+		t.push_back({D_MIX, K_CC, (int16_t) (MIX_KNOB[i] + 3), (int16_t) (C_DENS + i), M_DIRECT, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("%s DENS", TR[i]).c_str());
+		t.push_back({D_MIX, K_NOTE, (int16_t) (1 + 3 * i), (int16_t) (C_BTN + CB_TNEW + i), M_ONCE, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("%s NEW", TR[i]).c_str());
+		t.push_back({D_MIX, K_NOTE, (int16_t) (3 + 3 * i), (int16_t) (C_BTN + CB_TCLR + i), M_ONCE, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("%s CLEAR", TR[i]).c_str());
+		t.push_back({D_MIX, K_NOTE, (int16_t) (2 + 3 * i), G_FREE, M_ONCE, 1, nullptr, T_GENRA});
+	}
+	// channels 5-8: CHOP, the style, the cut, the tempo
+	static const int16_t KN[4][3] = {{C_MUTATE, C_PITCH, C_CHOPS}, {C_FLD + CF_ERA, C_FLD + CF_STYLE, C_FLD + CF_KEY},
+	                                 {C_FLD + CF_MODE, C_FLD + CF_CPAT, C_FLD + CF_LBARS}, {C_FLD + CF_WMODE, G_FREE, G_FREE}};
+	static const char* KNN[4][3] = {{"MUTATE", "PITCH", "CHOPS"}, {"ERA", "STYLE", "KEY"}, {"CUT MODE", "CHOP PAT", "LOOP BARS"},
+	                                {"WARP MODE", nullptr, nullptr}};
+	static const int16_t FD[4] = {C_MOVE, C_SWING, C_VOL, C_BPM};
+	static const char* FDN[4] = {"MOVE", "SWING", "CHOP LVL", "BPM"};
+	static const int16_t MU[4] = {C_BTN + CB_LOAD, C_BTN + CB_NEWALL, C_BTN + CB_LOCK, C_BTN + CB_PLAY};
+	static const char* MUN[4] = {"LOAD SAMPLE", "NEW ALL", "LOCK", "PLAY"};
+	static const int16_t RE[4] = {C_BTN + CB_REC, C_BTN + CB_UNDO, C_BTN + CB_ROOT, C_BTN + CB_STOP};
+	static const char* REN[4] = {"REC", "UNDO", "ROOT", "STOP"};
+	for (int i = 0; i < 4; i++) {
+		int c = 4 + i;
+		for (int k = 0; k < 3; k++)
+			t.push_back({D_MIX, K_CC, (int16_t) (MIX_KNOB[c] + k), KN[i][k], M_DIRECT, 1, KNN[i][k], T_GENRA});
+		t.push_back({D_MIX, K_CC, (int16_t) (MIX_KNOB[c] + 3), FD[i], M_DIRECT, 1, FDN[i], T_GENRA});
+		t.push_back({D_MIX, K_NOTE, (int16_t) (1 + 3 * c), MU[i], M_ONCE, 1, MUN[i], T_GENRA});
+		t.push_back({D_MIX, K_NOTE, (int16_t) (3 + 3 * c), RE[i], M_ONCE, 1, REN[i], T_GENRA});
+		t.push_back({D_MIX, K_NOTE, (int16_t) (2 + 3 * c), G_FREE, M_ONCE, 1, nullptr, T_GENRA});
+	}
+	t.push_back({D_MIX, K_CC, 62, G_FREE, M_DIRECT, 1, nullptr, T_GENRA});  // master fader
+	t.push_back({D_MIX, K_NOTE, 25, G_FREE, M_ONCE, 1, nullptr, T_GENRA}); // BANK LEFT
+	t.push_back({D_MIX, K_NOTE, 26, G_FREE, M_ONCE, 1, nullptr, T_GENRA}); // BANK RIGHT
+
+	// MPD218 bank A (notes 36-51 from the bottom left): PLAY STOP NEW ALL UNDO, NEW per track, CLEAR per track, BANK A-D
+	static const int16_t PAD[16] = {C_BTN + CB_PLAY, C_BTN + CB_STOP, C_BTN + CB_NEWALL, C_BTN + CB_UNDO,
+	                                C_BTN + CB_TNEW, C_BTN + CB_TNEW + 1, C_BTN + CB_TNEW + 2, C_BTN + CB_TNEW + 3,
+	                                C_BTN + CB_TCLR, C_BTN + CB_TCLR + 1, C_BTN + CB_TCLR + 2, C_BTN + CB_TCLR + 3,
+	                                C_BTN + CB_BANK, C_BTN + CB_BANK + 1, C_BTN + CB_BANK + 2, C_BTN + CB_BANK + 3};
+	static const char* PADN[16] = {"PLAY", "STOP", "NEW ALL", "UNDO", "DR NEW", "BS NEW", "ML NEW", "PD NEW",
+	                               "DR CLEAR", "BS CLEAR", "ML CLEAR", "PD CLEAR", "BANK A", "BANK B", "BANK C", "BANK D"};
+	for (int i = 0; i < 16; i++)
+		t.push_back({D_MPD, K_NOTE, (int16_t) (36 + i), PAD[i], M_ONCE, 1, PADN[i], T_GENRA});
+	static const int16_t MK[6] = {C_FLD + CF_STYLE, C_MUTATE, C_PITCH, C_CHOPS, C_SWING, C_FLD + CF_ERA};
+	static const char* MKN[6] = {"STYLE", "MUTATE", "PITCH", "CHOPS", "SWING", "ERA"};
+	for (int i = 0; i < 6; i++)
+		t.push_back({D_MPD, K_CC, (int16_t) MPD_KNOB[i], MK[i], M_DIRECT, 1, MKN[i], T_GENRA});
+	// bank B: SCHLEIFE (PLAY / STOP of GENRA CHOP); bank C (notes 68-83): the 16 pattern pads of the page SONG
+	addLoopBank(t, C_BTN + CB_PLAY, C_BTN + CB_STOP, M_ONCE);
+	for (int i = 0; i < 16; i++) {
+		t.push_back({D_MPD, K_NOTE, (int16_t) (68 + i), (int16_t) (C_SPAD + i), M_ONCE, 1, nullptr, T_GENRA});
+		t.back().name = strdup(string::f("PATT %d", i + 1).c_str());
+	}
+	return t;
+}
+
+static const std::vector<PEntry>& CHOPMAP() {
+	static std::vector<PEntry> t = chopTable();
+	return t;
+}
+
 /** Which ready-made map (right-click): from what is in the rack, or one of the two for good. */
 enum Engine { E_AUTO, E_GENRA, E_TECHNO, NUM_ENGINES };
 static const char* const ENGINE_NAME[NUM_ENGINES] = {"Automatic (what is in the rack)", "GENRA", "GENRA TECHNO"};
@@ -717,7 +797,8 @@ struct MapX : Module {
 	int64_t targetId(int target) const {
 		return target == T_LOOP ? loopId : target == T_ABLAUF ? ablaufId : target == T_FOLLOW ? -1 : genraId;
 	}
-	const std::vector<PEntry>& table() const { return techno ? TECHNO() : PRESET(); }
+	bool chop = false; // genraId is a GENRA CHOP (the package GENRA CHOP: its map, CHOPMAP())
+	const std::vector<PEntry>& table() const { return chop ? CHOPMAP() : techno ? TECHNO() : PRESET(); }
 
 	bool presetHas(int type) const {
 		return (type == D_MIX && (preset == P_BOTH || preset == P_MIX || preset == P_MIXLPX)) ||
@@ -761,6 +842,17 @@ struct MapX : Module {
 		return -1;
 	}
 
+	static bool isChop(Module* m) {
+		return m && m->model && m->model->plugin && m->model->plugin->slug == "GenraChop" && m->model->slug == "GenraChop";
+	}
+	int64_t findChop() {
+		if (genraId >= 0 && isChop(APP->engine->getModule(genraId)))
+			return genraId;
+		for (int64_t id : APP->engine->getModuleIds())
+			if (isChop(APP->engine->getModule(id)))
+				return id;
+		return -1;
+	}
 	static bool isTechno(Module* m) {
 		return m && m->model && m->model->plugin && m->model->plugin->slug == "GenraTechno" && m->model->slug == "GenraTechno";
 	}
@@ -853,12 +945,19 @@ struct MapX : Module {
 			isLpx[d].store(devType[d] == D_LPX);
 		}
 		// the main module: GENRA or GENRA TECHNO (automatic: GENRA if there is one, else GENRA TECHNO)
+#if GENRA_LOOK == 1
+		// the package GENRA CHOP (Umbau 2026): GENRA CHOP's map
+		int64_t gid = findChop();
+		techno = false;
+		chop = true;
+#else
 		int64_t gid = engineSel == E_TECHNO ? -1 : findGenra();
 		techno = false;
 		if (gid < 0 && engineSel != E_GENRA) {
 			gid = findTechno();
 			techno = gid >= 0 || engineSel == E_TECHNO;
 		}
+#endif
 		genraId = gid;
 		genraFound = genraId >= 0;
 		loopId = findLoop();
@@ -1615,6 +1714,11 @@ struct MapXWidget : ModuleWidget {
 			m->users.clear();
 			m->dirty = true;
 		}, m->users.empty()));
+#if GENRA_LOOK == 1
+		menu->addChild(createMenuLabel(m->genraFound ? "Ready-made map: GENRA CHOP" : "Ready-made map: no GENRA CHOP in the rack"));
+		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
+		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1; bank B SCHLEIFE, bank C the SONG pads)"));
+#else
 		menu->addChild(createIndexSubmenuItem(
 		    "Ready-made map for", std::vector<std::string>(ENGINE_NAME, ENGINE_NAME + NUM_ENGINES),
 		    [=]() -> size_t { return (size_t) m->engineSel; }, [=](size_t i) {
@@ -1625,6 +1729,7 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
 		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1)"));
 		menu->addChild(createMenuLabel("Launchpad X (GENRA TECHNO): Custom 1 = channel 1, Custom 2 = channel 2"));
+#endif
 	}
 };
 
