@@ -3,6 +3,10 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.9.2 (Umbau 2026, noch nicht veröffentlicht)
+- MAP-X heisst jetzt **MAP-X CHOP** und arbeitet mit GENRA CHOP und GENRA TECHNO (zuerst das eigene Paket, je mit seiner
+  fertigen Belegung).
+
 ### GENRA CHOP 2.9.1 (Umbau 2026, Schritt 4, noch nicht veröffentlicht)
 - GRID und FX sind jetzt ein gemeinsamer Code mit GENRA TECHNO (`shared/src/gridx`, `shared/src/fxx`); am Panel ändert
   sich nichts. Der MIDI-Export des GRID heisst jetzt „Chop Grid …“.

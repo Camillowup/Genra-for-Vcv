@@ -105,3 +105,4 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   Die Tests der gemeinsamen Module (MONO, SCHMELZ, FUNKE, SCHLAG, Klanggruppen) laufen im TECHNO-Build. `README.md` neu
   (Überblick), das alte nach `docs/archiv/`. Code bleibt in `dev`/`main`.
 - MAP-X: findet beide Hauptmodule (das eigene Paket zuerst), Namen MAP-X CHOP / MAP-X TECHNO (27.11., Entscheid Bastian). Gebaut wird mit der nächsten Änderung.
+- Seite SONG v2 gebaut (TECHNO 2.1.1), MAP-X CHOP/TECHNO gebaut (CHOP 2.9.2), 27.11.

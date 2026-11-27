@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1 (27 Nov 2026, test build, no release)
+
+- Page SONG: PATTERNS and VARIATION swapped. The pattern pads are large now (lower row, number and name), VARIATION
+  sits narrow beside the song list; the small hints larger or shorter.
+- MAP-X is called **MAP-X TECHNO** and works with GENRA TECHNO and GENRA CHOP (its own package first, each with its
+  ready-made map).
+
 ## 2.1.0 (27 Nov 2026, test build, no release) – Umbau 2026, step 4
 
 - GENRA TECHNO has a page **SONG** (tabs MAIN | SONG): ABLAUF is part of the main module now (pads, song rows, the

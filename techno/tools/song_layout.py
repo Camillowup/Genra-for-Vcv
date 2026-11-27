@@ -12,10 +12,23 @@ C["S_PAGE_LOW"] = (4, 57.5, W - 8, 43.5)
 C["DISP_TIME"] = (5, 21.5, 150, 7.6)
 C["S_SONG"] = (5, 30.6, 74, 25.0)
 C["DISP_SONG"] = (7, 36.2, 70, 18.4)
-C["S_PATT"] = (81, 30.6, 74, 25.0)
+# (27.11. v2, approved: PATTERNS and VARIATION swapped: the pads large below, VARIATION narrow above)
+vx, vw = 81, 74
+C["S_VAR"] = (vx, 30.6, vw, 25.0)
+bw2 = (vw - 4 - 5 * 1.0) / 6
+for i in range(6):
+    C[f"BTN_VAR{i}"] = (vx + 2 + i * (bw2 + 1.0), 36.6, bw2, 5.8)
+C["F_FORM"] = (vx + 2, 43.6, vw - 52, 5.2)
+C["BTN_TAKE"] = (vx + vw - 49, 43.6, 23, 5.2)
+C["BTN_MAKE"] = (vx + vw - 25, 43.6, 23, 5.2)
+bw3 = (vw - 4 - 3 * 1.0) / 4
+for i, n in enumerate(("BTN_DJ", "BTN_COPY", "BTN_CLEAR", "BTN_CLEARALL")):
+    C[n] = (vx + 2 + i * (bw3 + 1.0), 49.8, bw3, 5.0)
+px, pw = 81, 98
+C["S_PATT"] = (px, 59, pw, 41)
 for i in range(4):
-    C[f"BTN_BANK{i}"] = (81 + 74 - 37 + i * 8.6, 31.6, 7.6, 4.0)
-C["A_PADS"] = (83, 37.0, 70, 17.8)
+    C[f"BTN_BANK{i}"] = (px + pw - 2 - 4 * 9.2 + 0.6 + i * 9.2, 59.9, 8.6, 4.6)
+C["A_PADS"] = (px + 2, 66.2, pw - 4, 30.6)
 C["S_EDIT"] = (5, 59, 74, 41)
 for i, n in enumerate(("K_ROW", "K_PAD", "K_BARS", "K_PART")):
     C[n] = (15 + i * 18.5, 73.0)
@@ -24,17 +37,6 @@ for i, n in enumerate(("BTN_INSERT", "BTN_DELETE", "BTN_UNDO")):
     C[n] = (7 + i * (bw + 1.0), 85, bw, 5.6)
 C["BTN_EXPSONG"] = (7, 92, 34.5, 5.4)
 C["BTN_EXPPAD"] = (42.5, 92, 34.5, 5.4)
-vx, vw = 81, 98
-C["S_VAR"] = (vx, 59, vw, 41)
-bw2 = (vw - 4 - 5 * 1.0) / 6
-for i in range(6):
-    C[f"BTN_VAR{i}"] = (vx + 2 + i * (bw2 + 1.0), 66, bw2, 7.0)
-C["F_FORM"] = (vx + 2, 76, vw - 54, 5.6)
-C["BTN_TAKE"] = (vx + vw - 50.5, 76, 23.5, 5.6)
-C["BTN_MAKE"] = (vx + vw - 26, 76, 24, 5.6)
-bw3 = (vw - 4 - 3 * 1.0) / 4
-for i, n in enumerate(("BTN_DJ", "BTN_COPY", "BTN_CLEAR", "BTN_CLEARALL")):
-    C[n] = (vx + 2 + i * (bw3 + 1.0), 84, bw3, 5.6)
 tx, tw = 181, W - 186
 C["S_MODE"] = (tx, 59, tw, 41)
 mw = (tw - 6) / 3

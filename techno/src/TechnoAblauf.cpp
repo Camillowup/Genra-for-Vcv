@@ -310,8 +310,9 @@ struct SongPage : widget::Widget {
 			const char* t;
 			bool bar;
 		};
-		const Sec secs[5] = {{L::S_SONG, "SONG", false}, {L::S_PATT, "PATTERNS", false}, {L::S_EDIT, "SONG EDIT", true},
-		                     {L::S_VAR, "VARIATION", true}, {L::S_MODE, "SONG MODE", true}};
+		// (27.11. v2: PATTERNS large in the lower row, VARIATION narrow above)
+		const Sec secs[5] = {{L::S_SONG, "SONG", false}, {L::S_VAR, "VARIATION", false}, {L::S_EDIT, "SONG EDIT", true},
+		                     {L::S_PATT, "PATTERNS", true}, {L::S_MODE, "SONG MODE", true}};
 		auto f = bold();
 		for (const Sec& sc : secs) {
 			Rect b = R(sc.r);
@@ -321,10 +322,12 @@ struct SongPage : widget::Widget {
 			text(vg, f, b.pos.x + mm2px(3.f), b.pos.y + mm2px(4.0f), sc.t, 6.5f, RED, NVG_ALIGN_LEFT, 2.f);
 		}
 		Rect v = R(L::S_VAR);
-		text(vg, f, v.pos.x + mm2px(25.f), v.pos.y + mm2px(4.0f), "PRESS AGAIN = NEXT VARIANT", 5.f, DIM, NVG_ALIGN_LEFT, 0.8f);
+		text(vg, f, v.pos.x + v.size.x - mm2px(2.5f), v.pos.y + mm2px(4.0f), "AGAIN = NEXT", 6.f, DIM, NVG_ALIGN_RIGHT, 0.8f);
+		Rect pt = R(L::S_PATT);
+		text(vg, f, pt.pos.x + mm2px(26.f), pt.pos.y + mm2px(4.0f), "TAP = LOAD", 6.f, DIM, NVG_ALIGN_LEFT, 0.8f);
 		Rect m = R(L::S_MODE);
-		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(29.f), "PLAY / STOP ABOVE PLAY THE SONG", 4.8f, DIM, NVG_ALIGN_LEFT, 0.6f);
-		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(32.5f), "PERFORM STAYS: BUILD, DROP, BREAK", 4.8f, DIM, NVG_ALIGN_LEFT, 0.6f);
+		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(29.f), "PLAY / STOP ABOVE", 6.f, DIM, NVG_ALIGN_LEFT, 0.6f);
+		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(32.5f), "PLAY THE SONG", 6.f, DIM, NVG_ALIGN_LEFT, 0.6f);
 	}
 
 	/** PAD, BARS and PART show the selected row again (after the rows changed). */
@@ -1120,9 +1123,9 @@ struct SongPage : widget::Widget {
 			roundRect(vg, x, y, w, h, 2.f, p.used ? dark(c, 0.22f) : nvgRGB(0x1a, 0x1b, 0x20));
 			if (p.used)
 				roundRect(vg, x + 3, y + 2.5f, w - 6, 2.2f, 0.8f, c);
-			text(vg, f, x + 4, y + 10, string::f("%c%d", 'A' + mod->bank, k + 1), 6.5f, DIM);
+			text(vg, f, x + 5, y + 11, string::f("%c%d", 'A' + mod->bank, k + 1), 8.f, p.used ? WHITE : DIM);
 			if (p.used)
-				textFit(vg, f, x + 4, y + h - 9, p.name, 7.5f, w - 8, WHITE);
+				textFit(vg, f, x + 5, y + h - 6, p.name, 8.5f, w - 10, WHITE);
 			if (i == playingPad || (i == mod->lastPad && mod->mode == 0))
 				frame(vg, 0.8f + x, 0.8f + y, w - 1.6f, h - 1.6f, 2.f, WHITE, 1.4f);
 			if ((armed == 2 && i == copySrc))
