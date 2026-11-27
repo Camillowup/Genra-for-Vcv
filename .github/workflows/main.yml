@@ -2,6 +2,8 @@ name: Build GENRA
 
 on:
   push:
+    # Umbau (27.11.2026): nur noch die bisherigen Zweige; auf dem Zweig "umbau" bauen die eigenen Abläufe pro Plugin
+    branches: [dev, main, release, diag-genra, genrafx]
   workflow_dispatch:
     inputs:
       release:

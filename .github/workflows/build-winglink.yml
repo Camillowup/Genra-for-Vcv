@@ -1,0 +1,66 @@
+name: Build WING-LINK (Umbau)
+
+# Umbau 27.11.2026: ein eigener Ablauf pro Plugin im Überordner Genra-for-Vcv. Er läuft nur auf dem Zweig "umbau" und nur,
+# wenn sich der Ordner winglink/ oder der gemeinsame Code shared/ ändert. Solange winglink/ noch leer ist (vor dem Umzug), baut er
+# nichts. Mac nur von Hand (Actions › Run workflow). Kein Release aus diesem Ablauf.
+
+on:
+  push:
+    branches: [umbau]
+    paths:
+      - "winglink/**"
+      - "shared/**"
+      - ".github/workflows/build-winglink.yml"
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is winglink/ there yet?
+        id: check
+        shell: bash
+        run: |
+          if [ -f winglink/Makefile ]; then echo "ok=true" >> $GITHUB_OUTPUT; else echo "ok=false" >> $GITHUB_OUTPUT; echo "winglink/ is still empty, nothing to build"; fi
+
+      - name: Download Rack SDK
+        if: steps.check.outputs.ok == 'true'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://vcvrack.com/downloads/Rack-SDK-latest-win-x64.zip -OutFile sdk.zip
+          Expand-Archive sdk.zip -DestinationPath sdk
+
+      - uses: msys2/setup-msys2@v2
+        if: steps.check.outputs.ok == 'true'
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            make zip tar zstd sed
+            mingw-w64-x86_64-gcc
+
+      - name: Build plugin WING-LINK
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          cd winglink
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugin.json)
+          echo "Version $VER"
+          make RACK_DIR=$GITHUB_WORKSPACE/sdk/Rack-SDK SLUG=WingLink VERSION=$VER -j4 dist
+
+      - name: Check the package
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          ls -la winglink/dist/WingLink winglink/dist/WingLink/res
+          test -f winglink/dist/WingLink/plugin.dll
+          if objdump -p winglink/dist/WingLink/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          name: winglink-windows
+          path: winglink/dist/*.vcvplugin
