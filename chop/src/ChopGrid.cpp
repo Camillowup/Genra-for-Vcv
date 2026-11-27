@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA CHOP GRID: the grid editor for GENRA CHOP (44 HP). Drum raster, chop raster (16 pads), piano roll for bass,
-// melody and pads, VEL / CHANCE lane; everything GENRA GRID has: selection, copy / paste, nudge, own length and swing
+// GENRA CHOP GRID: the grid editor for GENRA CHOP (52 HP). Drum raster, chop raster (16 pads), piano roll for bass,
+// melody and pads, VEL / CHANCE / RATCHET lanes; everything GENRA GRID has: selection, copy / paste, nudge, own length and swing
 // per track and drum voice, track tools, SNAP, CHORD FOLLOW, ALL / SCALE / USED rows, ONE / GHOST / ALL 5 views,
-// UNDO / REDO, REC MIDI, MIDI export and import.
+// UNDO / REDO, REC MIDI, MIDI export and import. Umbau 2026: SOLO, NEW TRACK, the lock of fixed tracks (TECHNO GRID), STEP:
+// ACCENT, SLIDE, RATCHET, and SAVE TO PAD (GENRA GRID: onto the SONG page of GENRA CHOP).
 //
 // How it talks to GENRA CHOP: the module publishes its pattern into `shared` (under shareM); the grid copies it,
 // edits its copy on the UI thread and hands it back with putFromGrid(). The first edit of a track "bakes" it: what
@@ -31,6 +32,12 @@ static const MapCtl MAP_BTNS[] = {
     {ghl::CLEAR, "CLEAR"},
     {ghl::GEN, "GEN"},
     {ghl::REC, "REC"},
+    // Umbau 2026: from TECHNO GRID and GENRA GRID
+    {ghl::SOLO, "SOLO"},
+    {ghl::NEWTRK, "NEW TRACK"},
+    {ghl::ACC, "ACCENT"},
+    {ghl::SLIDE, "SLIDE"},
+    {ghl::TOPAD, "SAVE TO PAD"},
 };
 static const MapCtl* const MAP_FLDS = nullptr;
 static const int NUM_MAP_FLDS = 0;
@@ -430,14 +437,14 @@ static bool readMidi(const std::vector<uint8_t>& b, Pattern& P, std::string& err
 // ================================================================ the module
 struct ChopGrid : Module {
 	ml::CtrlIn ctrl[ml::CTRLS]; // 2.8: the own MIDI learn (as GENRA CHOP, ABLAUF, FX)
-	enum ParamId { BAR_PARAM, ZOOM_PARAM, PITCH_PARAM, VEL_PARAM, LEN_PARAM, CHANCE_PARAM, NUM_PARAMS,
-	                BTN_PARAM = NUM_PARAMS, FLD_PARAM = BTN_PARAM + 15, MAP_END = FLD_PARAM }; // 2.8: MIDI-MAP
+	enum ParamId { BAR_PARAM, ZOOM_PARAM, PITCH_PARAM, VEL_PARAM, LEN_PARAM, CHANCE_PARAM, RATCH_PARAM, NUM_PARAMS,
+	                BTN_PARAM = NUM_PARAMS, FLD_PARAM = BTN_PARAM + 20, MAP_END = FLD_PARAM }; // 2.8: MIDI-MAP
 	int track = T_BASS;
 	bool autoScroll = true;
 	int snap = 1;  // 0 off, 1 scale, 2 chord
 	int rowsMode = 0; // 0 ALL, 1 SCALE, 2 USED
 	int view = 0;     // 0 ONE, 1 GHOST, 2 ALL 5
-	int lane = 0;     // 0 VEL, 1 CHANCE
+	int lane = 0;     // 0 VEL, 1 CHANCE, 2 RATCHET (the lane being drawn in)
 	int laneVoice = 0; // the drum voice / chop pad the lane shows
 	int64_t linkedId = -1;
 	float pitchBase[NUM_TRACKS] = {0.f, 0.15f, 0.5f, 0.4f, 0.f}; // PITCH per track
@@ -454,7 +461,10 @@ struct ChopGrid : Module {
 
 	ChopGrid() {
 		config(MAP_END, 0, 0, 0);
-		configMapCtls(this, BTN_PARAM, 15, FLD_PARAM, 0);
+		configMapCtls(this, BTN_PARAM, 20, FLD_PARAM, 0);
+		configParam(RATCH_PARAM, 1.f, 4.f, 1.f, "Ratchet of the selected hits (hits in the step)");
+		paramQuantities[RATCH_PARAM]->snapEnabled = true;
+		paramQuantities[RATCH_PARAM]->randomizeEnabled = false;
 		configParam(BAR_PARAM, 1.f, 4.f, 1.f, "First visible bar")->snapEnabled = true;
 		configSwitch(ZOOM_PARAM, 0.f, 2.f, 2.f, "Visible bars", {"1 bar", "2 bars", "4 bars"});
 		configParam(PITCH_PARAM, 0.f, 1.f, 0.15f, "Pitch range (piano roll)");
@@ -507,7 +517,7 @@ struct ChopGrid : Module {
 		snap = clamp(gi("snap", 1), 0, 2);
 		rowsMode = clamp(gi("rows", 0), 0, 2);
 		view = clamp(gi("view", 0), 0, 2);
-		lane = clamp(gi("lane", 0), 0, 1);
+		lane = clamp(gi("lane", 0), 0, 2);
 		j = json_object_get(r, "linkedId");
 		linkedId = j ? json_integer_value(j) : -1;
 		if (json_t* pb = json_object_get(r, "pitchBase"))
@@ -552,7 +562,7 @@ struct GridView : widget::OpaqueWidget {
 	}
 
 	// ---------------------------------------------------------------- geometry
-	static constexpr float HEAD = 17.f, CHORD_Y = 19.f, CHORD_H = 11.f, KEYS = 44.f, RIGHT = 26.f, LANE_H = 30.f;
+	static constexpr float HEAD = 17.f, CHORD_Y = 19.f, CHORD_H = 11.f, KEYS = 44.f, RIGHT = 26.f, LANE_H = 45.f; // the lanes VEL, CHANCE, RATCHET (Umbau 2026: three)
 	float rx() const { return KEYS + 4.f; }
 	float rw() const { return box.size.x - rx() - RIGHT; }
 	float ry() const { return CHORD_Y + CHORD_H + 3.f; }
@@ -687,6 +697,8 @@ struct GridView : widget::OpaqueWidget {
 			m->midiAuto.setChannel(ch);
 	}
 	void step() override {
+		if (lockedT > 0.f)
+			lockedT -= (float) APP->window->getLastFrameDuration();
 		hh = nullptr;
 		if (m) {
 			if (m->linkedId >= 0) {
@@ -1196,23 +1208,39 @@ struct GridView : widget::OpaqueWidget {
 		}
 	}
 
+	/** The three lanes under the raster: VEL, CHANCE and RATCHET (hits in the step: drums and chops). */
 	void drawLane(NVGcontext* vg, int t) {
-		float y = laneY(), h = LANE_H;
-		rectFill(vg, rx(), y, rw(), h, nvgRGB(0x2a, 0x29, 0x28), 1.5f);
-		bool chance = m && m->lane == 1;
-		label(vg, uiBold(), KEYS, y + 9.f, "VEL", 7.f, chance ? nvgRGB(0x8f, 0x8a, 0x7c) : C_CREAM, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
-		label(vg, uiBold(), KEYS, y + 20.f, "CHANCE", 7.f, chance ? C_LCD : nvgRGB(0x8f, 0x8a, 0x7c), NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+		float sub = LANE_H / 3.f;
+		static const char* const NAMES[3] = {"VEL", "CHANCE", "RATCHET"};
 		std::vector<Ref> rs;
 		items(P, t, rs);
-		for (const Ref& r : rs) {
-			if ((t == T_DRUMS || t == T_CHOP) && m && r.row != m->laneVoice && t == T_DRUMS)
+		bool hasRatchet = t == T_DRUMS || t == T_CHOP;
+		for (int k = 0; k < 3; k++) {
+			float y = laneY() + k * sub, h = sub - 1.f;
+			rectFill(vg, rx(), y, rw(), h, nvgRGB(0x2a, 0x29, 0x28), 1.5f);
+			bool on = m && m->lane == k;
+			NVGcolor lc = k == 2 ? (hasRatchet ? C_YELLOW : nvgRGB(0x5a, 0x58, 0x54)) : (on ? C_CREAM : nvgRGB(0x8f, 0x8a, 0x7c));
+			label(vg, uiBold(), KEYS, y + h / 2, NAMES[k], 6.5f, lc, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+			if (k == 2 && !hasRatchet)
 				continue;
-			if (r.s < s0() || r.s >= s0() + steps())
-				continue;
-			Item it = getItem(P, t, r);
-			float v = chance ? it.chance : it.vel;
-			float bh = (h - 4.f) * v;
-			rectFill(vg, xOf(r.s) + cw() * 0.3f, y + h - 2.f - bh, std::max(2.f, cw() * 0.4f), bh, TRACK_COL[t], 1.f);
+			for (const Ref& r : rs) {
+				if (t == T_DRUMS && m && r.row != m->laneVoice)
+					continue;
+				if (r.s < s0() || r.s >= s0() + steps())
+					continue;
+				Item it = getItem(P, t, r);
+				float x = xOf(r.s) + cw() * 0.2f, w = std::max(2.f, cw() * 0.6f);
+				if (k == 2) {
+					int n = std::max(1, (int) it.ratchet);
+					float seg = w / n;
+					for (int q = 0; q < n; q++)
+						rectFill(vg, x + q * seg, y + 2.f, std::max(1.f, seg - 0.8f), h - 4.f, n > 1 ? C_YELLOW : nvgRGB(0x55, 0x53, 0x4f), 0.6f);
+					continue;
+				}
+				float v = k == 1 ? it.chance : it.vel;
+				float bh = (h - 3.f) * v;
+				rectFill(vg, x + w * 0.15f, y + h - 1.5f - bh, std::max(2.f, w * 0.7f), bh, k == 1 ? nvgRGB(0x8f, 0x8a, 0x7c) : TRACK_COL[t], 1.f);
+			}
 		}
 	}
 
@@ -1357,7 +1385,7 @@ struct GridView : widget::OpaqueWidget {
 		}
 		// lane labels
 		if (p.x < KEYS && p.y >= laneY()) {
-			m->lane = p.y < laneY() + LANE_H / 2 ? 0 : 1;
+			m->lane = clamp((int) ((p.y - laneY()) / (LANE_H / 3.f)), 0, 2);
 			return;
 		}
 		// swing badges
@@ -1402,6 +1430,9 @@ struct GridView : widget::OpaqueWidget {
 			}
 		}
 		if (inLane(p)) {
+			m->lane = clamp((int) ((p.y - laneY()) / (LANE_H / 3.f)), 0, 2); // the lane under the mouse
+			if (m->lane == 2 && t != T_DRUMS && t != T_CHOP)
+				return; // (ratchets: drums and chops only)
 			begin(t);
 			drag = D_LANE;
 			laneAt(p);
@@ -1491,7 +1522,8 @@ struct GridView : widget::OpaqueWidget {
 	void laneAt(Vec p) {
 		int t = trk();
 		int s = clamp((int) std::floor(stepAt(p.x)), 0, LEN - 1);
-		float v = clamp((laneY() + LANE_H - 2.f - p.y) / (LANE_H - 4.f), 0.f, 1.f);
+		float sub = LANE_H / 3.f, top = laneY() + m->lane * sub;
+		float v = clamp((top + sub - 2.f - p.y) / (sub - 4.f), 0.f, 1.f);
 		std::vector<Ref> rs;
 		items(P, t, rs);
 		for (const Ref& r : rs) {
@@ -1500,7 +1532,9 @@ struct GridView : widget::OpaqueWidget {
 			if (t == T_DRUMS && r.row != m->laneVoice)
 				continue;
 			Item it = getItem(P, t, r);
-			if (m->lane == 1)
+			if (m->lane == 2)
+				it.ratchet = (uint8_t) clamp(1 + (int) std::round(v * 3.f), 1, 4);
+			else if (m->lane == 1)
 				it.chance = v;
 			else
 				it.vel = std::max(0.05f, v);
@@ -1978,6 +2012,91 @@ struct GridView : widget::OpaqueWidget {
 		sel.clear();
 		commit();
 	}
+	// ---- Umbau 2026: the keys of STEP (ACCENT, SLIDE, RATCHET), NEW TRACK, SAVE TO PAD
+	/** The first selected note (for the keys' light), or false. */
+	bool firstSel(Item& out) {
+		if (sel.empty() || !have)
+			return false;
+		out = getItem(P, trk(), sel[0]);
+		return true;
+	}
+	/** Changes every selected note (fn: false leaves one as it is). */
+	void editSel(const std::string& what, std::function<bool(Item&)> fn) {
+		int t = trk();
+		if (sel.empty()) {
+			say("Select notes first (click or drag a frame)");
+			return;
+		}
+		if (t == T_PAD) {
+			say(what + ": not on the pads");
+			return;
+		}
+		begin(t);
+		std::vector<Ref> keep = sel;
+		for (const Ref& r : keep) {
+			Item it = getItem(P, t, r);
+			if (!fn(it))
+				continue;
+			erase(P, t, r);
+			putItem(P, t, r.s, r.row, it);
+		}
+		commit();
+		say(what);
+	}
+	void toggleAccent() {
+		int t = trk();
+		Item f;
+		if (!firstSel(f)) {
+			say("Select notes first (click or drag a frame)");
+			return;
+		}
+		if (t == T_BASS || t == T_MEL) {
+			bool on = !f.acc;
+			editSel(on ? "Accent on" : "Accent off", [=](Item& it) { it.acc = on; return true; });
+		}
+		else { // drums and chops: an accent is the full velocity
+			bool on = f.vel < 0.99f;
+			editSel(on ? "Accent (full velocity)" : "Accent off", [=](Item& it) { it.vel = on ? 1.f : 0.75f; return true; });
+		}
+	}
+	void toggleSlide() {
+		int t = trk();
+		if (t != T_BASS && t != T_MEL) {
+			say("SLIDE: bass and melody");
+			return;
+		}
+		Item f;
+		if (!firstSel(f)) {
+			say("Select notes first (click or drag a frame)");
+			return;
+		}
+		bool on = !f.slide;
+		editSel(on ? "Slide on" : "Slide off", [=](Item& it) { it.slide = on; return true; });
+	}
+	void setRatchet(int n) {
+		int t = trk();
+		if (t != T_DRUMS && t != T_CHOP) {
+			say("RATCHET: drums and chops");
+			return;
+		}
+		editSel(string::f("Ratchet x%d", n), [=](Item& it) {
+			it.ratchet = (uint8_t) clamp(n, 1, 4);
+			return true;
+		});
+	}
+	float lockedT = 0.f; // NEW TRACK on a fixed track: "LOCKED" for a moment
+	void newTrack() {
+		int t = trk();
+		if (have && P.edited[t]) { // fixed notes (edited here): NEW TRACK leaves them, GEN frees them
+			lockedT = 1.5f;
+			say("Locked: the track has fixed notes (GEN makes it new)");
+			return;
+		}
+		if (hh)
+			hh->reqNew.fetch_or(1 << t);
+		sel.clear();
+		say("New track");
+	}
 	void genTrack() {
 		if (hh)
 			hh->reqNew.fetch_or(1 << trk());
@@ -2061,7 +2180,30 @@ struct LinkLed : widget::Widget {
 	}
 };
 
+std::string songSaveToPad(GenraChop* host); // ChopAblauf.cpp: the pattern onto the next free pad of the SONG page
+
+/** A small lock over a track key: the track has fixed notes (NEW TRACK / NEW ALL leave it). */
+struct LockMark : widget::TransparentWidget {
+	GridView* g = nullptr;
+	int t = 0;
+	void draw(const DrawArgs& args) override {
+		if (!g || !g->have || !g->P.edited[t])
+			return;
+		NVGcontext* vg = args.vg;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0.f, 3.5f, 7.f, 4.5f, 0.8f);
+		nvgFillColor(vg, C_YELLOW);
+		nvgFill(vg);
+		nvgBeginPath(vg);
+		nvgArc(vg, 3.5f, 3.5f, 2.2f, M_PI, 0.f, NVG_CW);
+		nvgStrokeColor(vg, C_YELLOW);
+		nvgStrokeWidth(vg, 1.1f);
+		nvgStroke(vg);
+	}
+};
+
 struct ChopGridWidget : ModuleWidget, ml::LearnHost {
+	float ratchSeen = -1.f;
 	ml::Learner learn;
 	ml::Learner* learner() override { return &learn; }
 	/** The own MIDI learn: every button and field of the tables (by name), right-click: learn. */
@@ -2112,10 +2254,17 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 		learn.step();
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (ChopGrid* mm = dynamic_cast<ChopGrid*>(module))
-				mapCtls(this, mm, ChopGrid::BTN_PARAM, MAP_BTNS, 15, ChopGrid::FLD_PARAM, MAP_FLDS, 0, &mm->mapCode);
+				mapCtls(this, mm, ChopGrid::BTN_PARAM, MAP_BTNS, 20, ChopGrid::FLD_PARAM, MAP_FLDS, 0, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;
+		}
+		// RATCHET: a turn of the knob sets the selected hits (drums, chops)
+		if (ChopGrid* mm = dynamic_cast<ChopGrid*>(module)) {
+			float v = mm->params[ChopGrid::RATCH_PARAM].getValue();
+			if (ratchSeen >= 0.f && std::fabs(v - ratchSeen) > 0.5f && grid)
+				grid->setRatchet((int) std::round(v));
+			ratchSeen = v;
 		}
 		ModuleWidget::step();
 	}
@@ -2202,6 +2351,47 @@ struct ChopGridWidget : ModuleWidget, ml::LearnHost {
 				m->recOn = !m->recOn;
 		});
 		rec->lit = [=]() { return m && m->recOn; };
+		// ---- Umbau 2026: SOLO, NEW TRACK (TECHNO GRID), STEP: ACCENT, SLIDE, RATCHET, SAVE TO PAD (GENRA GRID)
+		HHButton* solo = button(ghl::SOLO, "SOLO", C_GRAPH, 7.f, [=]() {
+			if (g->hh && m)
+				g->hh->solo = g->hh->solo.load() == m->track ? -1 : m->track;
+		});
+		solo->lit = [=]() { return g->hh && m && g->hh->solo.load() == m->track; };
+		solo->colOf = [=]() { return g->hh && m && g->hh->solo.load() == m->track ? C_YELLOW : C_GRAPH; };
+		solo->textColOf = [=]() { return g->hh && m && g->hh->solo.load() == m->track ? C_YELLOWINK : C_CREAM; };
+		HHButton* nt = button(ghl::NEWTRK, "NEW TRACK", C_RED, 7.f, [=]() { g->newTrack(); });
+		nt->colOf = [=]() { return g->lockedT > 0.f ? C_GRAPH : C_RED; };
+		HHButton* acc = button(ghl::ACC, "ACCENT", C_GRAPH, 6.4f, [=]() { g->toggleAccent(); });
+		auto accOn = [=]() {
+			Item f;
+			if (!g->firstSel(f))
+				return false;
+			return (g->trk() == T_BASS || g->trk() == T_MEL) ? f.acc : f.vel >= 0.99f;
+		};
+		acc->colOf = [=]() { return accOn() ? C_YELLOW : C_GRAPH; };
+		acc->textColOf = [=]() { return accOn() ? C_YELLOWINK : C_CREAM; };
+		HHButton* sld = button(ghl::SLIDE, "SLIDE", C_GRAPH, 6.4f, [=]() { g->toggleSlide(); });
+		sld->colOf = [=]() {
+			Item f;
+			return g->firstSel(f) && f.slide ? C_YELLOW : C_GRAPH;
+		};
+		addParam(createParamCentered<ml::LearnKnob<HHKnob>>(Vec(ghl::RATCH[0], ghl::RATCH[1]), m, ChopGrid::RATCH_PARAM));
+		learnKnob(ChopGrid::RATCH_PARAM);
+		button(ghl::TOPAD, "SAVE TO PAD", nvgRGB(0x55, 0x53, 0x4f), 6.4f, [=]() {
+			if (g->hh)
+				g->say(songSaveToPad(g->hh));
+			else
+				g->say("No GENRA CHOP next to the grid");
+		});
+		// LOCK: a small lock on the track keys whose notes are fixed (edited here: NEW TRACK / NEW ALL leave them)
+		for (int k = 0; k < NUM_TRACKS; k++) {
+			LockMark* lm = new LockMark;
+			math::Rect r = rectOf(TR[k]);
+			lm->box = math::Rect(Vec(r.pos.x + r.size.x - 9.f, r.pos.y + 1.5f), Vec(7.f, 8.f));
+			lm->g = g;
+			lm->t = k;
+			addChild(lm);
+		}
 	}
 
 	void appendContextMenu(Menu* menu) override {

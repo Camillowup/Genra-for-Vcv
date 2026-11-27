@@ -1739,3 +1739,24 @@ void songStep(GenraChop* host, float dt) {
 	if (m && m->clearAllArmed > 0.f)
 		m->clearAllArmed = std::max(0.f, m->clearAllArmed - dt);
 }
+
+/** GRID's SAVE TO PAD (as GENRA GRID's): what GENRA CHOP plays now onto the next free pattern pad of the SONG page. */
+std::string songSaveToPad(GenraChop* host) {
+	ChopAblauf* m = host ? host->song : nullptr;
+	if (!m)
+		return "No GENRA CHOP";
+	int from = std::max(0, m->selSlot.load());
+	int i;
+	{
+		std::lock_guard<std::mutex> lk(m->dataM);
+		i = m->freeSlot(from);
+	}
+	if (i < 0)
+		return "All 64 pads are full (SONG page: CLEAR a pad)";
+	std::string err = m->storeHost(i);
+	if (!err.empty())
+		return err;
+	m->selSlot = i;
+	m->bank = i / 16;
+	return string::f("Saved to pad %c%d (SONG page)", 'A' + i / 16, i % 16 + 1);
+}

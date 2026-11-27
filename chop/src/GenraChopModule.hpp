@@ -1021,7 +1021,11 @@ struct GenraChop : Module {
 		lastPadTick = tick;
 	}
 
+	std::atomic<int> solo{-1}; // GRID's SOLO (Umbau 2026): only this track sounds (-1: all)
 	void fire(const Pending& p, float sr) {
+		int so = solo.load(std::memory_order_relaxed);
+		if (so >= 0 && trackOf(p.kind) != so)
+			return; // another track is soloed
 		int s = p.step;
 		switch (p.kind) {
 			case 0: {
