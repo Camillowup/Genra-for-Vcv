@@ -1,11 +1,11 @@
 # WING-LINK für VCV Rack
 
 Eine Brücke von VCV Rack zum Behringer **WING** (gebaut und getestet für die WING COMPACT) über **ein USB-Kabel**,
-im Look des GENRA-Plugins. Plugin-Version **2.8.0**, 8 Module (WING-LINK, WING-LINK X, WING-FX, WING-EQ, WING-DYN, WING-KNOBS, WING-IN, WING-REC).
+im Look des GENRA-Plugins. Plugin-Version **2.10.0**, 8 Module (WING-LINK, WING-LINK X, WING-FX, WING-EQ, WING-DYN, WING-KNOBS, WING-IN, WING-REC).
 
 ![Panel](docs/panels/winglink.png)
 
-- **WING-LINK**: 8 Spuren. **WING-LINK X**: 8 Spuren mehr. **WING-FX**: die 16 Effekte der WING. **WING-EQ**: EQ und
+- **WING-LINK**: 16 Spuren, mit **SYNC** (Rack › WING) und **MIRROR** (WING › Rack, auch das Routing). **WING-LINK X**: 8 Spuren mehr, verkettbar (bis 4, also bis 48 Kanäle). **WING-FX**: die 16 Effekte der WING. **WING-EQ**: EQ und
   Filter eines Kanals. **WING-DYN**: Gate und Kompressor eines Kanals. **WING-KNOBS**: die Custom Controls der WING als
   CV. **WING-IN**: Audio von der WING nach Rack. **WING-REC**: jede Spur als WAV in Rack + die SD-Karten der WING.
 - Alle Zusatzmodule verbinden sich **von selbst**, wenn es nur ein WING-LINK im Patch gibt. Sonst per
@@ -74,7 +74,10 @@ Audiogerät in WING-LINK *Core Audio* › *WING* wählen. Noch nicht auf einem M
 
 - **START CH − / +** blättert die **Ansicht**: welche WING-Kanäle die Fader, Regler und Displays zeigen (CH 41–48 sind
   an der WING die AUX-Kanäle 1–8). Der Ton der AUDIO-Buchsen bleibt dabei, wo er ist: **SYNC** legt ihn fest (ab dem
-  Kanal, auf dem START CH beim Drücken steht). WING-LINK X hat ein eigenes START CH (folgt sonst WING-LINK + 8).
+  Kanal, auf dem START CH beim Drücken steht). Jedes WING-LINK X hat ein eigenes START CH (folgt sonst WING-LINK + 16, + 8 pro X davor).
+- **MIRROR** übernimmt alles von der WING, auch welchen USB-Eingang jeder Kanal nimmt. Kanäle auf eigenen Eingängen der
+  WING (z. B. CH 13–16 auf LCL 1–4) behalten diese: ihre AUDIO-Buchse bleibt frei, SYNC ändert dort nichts. Das
+  Display jeder Spur zeigt die Quelle („CH 13 · LCL 1“).
 - **Namen, Farben, Icons gehören zum WING-Kanal** und gehen in beide Richtungen: am Pult benannt erscheint es in Rack,
   in Rack benannt (Enter oder kurz warten) geht es ans Pult. Ist der Kanal am Pult mit seiner Quelle verknüpft
   (Standard), zeigt die WING Name/Farbe/Icon der Quelle (z. B. USB 1) – dann liest und schreibt WING-LINK dort.
@@ -159,7 +162,7 @@ Nimmt jede Spur als eigene WAV in Rack auf und steuert die SD-Karten der WING (W
 - **SYNC an**: REC schaltet nur scharf (blinkt), die Aufnahme beginnt mit RUN von GENRA (läuft GENRA schon: am
   nächsten Takt) und endet mit dessen STOP – jede WAV beginnt auf der Eins. Ohne GENRA übernehmen die Eingänge
   **RUN** (Gate) und **CLOCK** (16tel) das. **SYNC aus**: REC startet sofort.
-- **Spuren**: 1–8 von WING-LINK, 9–16 von WING-LINK X, 17–24 von WING-IN (also mit den Effekten der WING), kabellos.
+- **Spuren**: 1–16 von WING-LINK, 17–24 von WING-IN (also mit den Effekten der WING), kabellos.
   Ein Kabel in **IN 1–16** übernimmt die Spur. Klick auf eine Spur: der rote Punkt geht aus, sie wird nicht
   aufgenommen.
 - **ST** unter einem Paar: die zwei werden eine Stereo-WAV. Ist die Quelle an der WING stereo, schaltet WING-REC das

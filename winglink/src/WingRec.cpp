@@ -109,7 +109,7 @@ WingRec::WingRec() {
 		configSwitch(ARM_PARAM + t, 0.f, 1.f, 1.f, string::f("Record track %d", t + 1), {"Off", "On"});
 		peak[t] = 0.f;
 	}
-	for (int t = 0; t < NT; t++)
+	for (int t = 0; t < NRL; t++)
 		configInput(IN_INPUT + t, string::f("IN %d (a cable takes track %d over)", t + 1, t + 1));
 	configInput(TRIG_REC_INPUT, "REC (trigger)");
 	configInput(TRIG_STOP_INPUT, "STOP (trigger)");
@@ -121,7 +121,7 @@ WingRec::WingRec() {
 	configOutput(GATE_SDPLAY_OUTPUT, "SD PLAY (gate while a card plays)");
 	for (int c = 0; c < 2; c++)
 		sdOn[c] = false;
-	for (int i = 0; i < NT / 2; i++)
+	for (int i = 0; i < NRL / 2; i++)
 		stereoSeen[i] = -1;
 	lightDiv.setDivision(256);
 	sampleRate = APP->engine->getSampleRate();
@@ -301,14 +301,14 @@ void WingRec::process(const ProcessArgs& args) {
 	WingIn* im = hostInMod(h);
 	for (int t = 0; t < NREC; t++) {
 		float v = 0.f;
-		if (t < NT) {
+		if (t < NRL) {
 			if (inputs[IN_INPUT + t].isConnected())
 				v = inputs[IN_INPUT + t].getVoltageSum() / 10.f;
 			else
 				v = hostStripAudio(h, t);
 		}
 		else if (im)
-			v = im->audio[t - NT].load(std::memory_order_relaxed);
+			v = im->audio[t - NRL].load(std::memory_order_relaxed);
 		fr.s[t] = v;
 		float p = std::max(std::fabs(v), peak[t].load(std::memory_order_relaxed) * peakDecay);
 		peak[t].store(p, std::memory_order_relaxed);
@@ -660,7 +660,7 @@ static const NVGcolor RECRED = nvgRGB(0xff, 0x3b, 0x3b);
 static std::string trackName(WingRec* m, WingLink* h, int t, int* colour, bool* there) {
 	*colour = 0;
 	*there = false;
-	if (t < NT) {
+	if (t < NRL) {
 		bool cable = m->inputs[WingRec::IN_INPUT + t].isConnected();
 		if (hostStripActive(h, t)) {
 			*there = true;
@@ -683,7 +683,7 @@ static std::string trackName(WingRec* m, WingLink* h, int t, int* colour, bool* 
 	InSource s;
 	{
 		std::lock_guard<std::mutex> lock(im->srcMutex);
-		s = im->src[t - NT];
+		s = im->src[t - NRL];
 	}
 	int key = inSourceKey(s);
 	if (key >= 0) {
@@ -692,7 +692,7 @@ static std::string trackName(WingRec* m, WingLink* h, int t, int* colour, bool* 
 		if (!mt.name.empty())
 			return mt.name;
 	}
-	return s.grp == IG_OFF ? string::f("USB OUT %d", t - NT + 1) : inSourceLabel(s);
+	return s.grp == IG_OFF ? string::f("USB OUT %d", t - NRL + 1) : inSourceLabel(s);
 }
 
 struct RecDisplay : Widget {
@@ -1025,7 +1025,7 @@ struct TrackTile : OpaqueWidget {
 				nvgRoundedRect(vg, mm2px(0.8f), mm2px(0.8f), w - mm2px(1.6f), mm2px(0.7f), 1.f);
 				nvgFillColor(vg, wingCol(col, ACCENT));
 				nvgFill(vg);
-				text(vg, boldFont(), mm2px(1.2f), mm2px(4.4f), t < NT ? string::f("%02d", t + 1) : string::f("I%d", t - NT + 1),
+				text(vg, boldFont(), mm2px(1.2f), mm2px(4.4f), t < NRL ? string::f("%02d", t + 1) : string::f("I%d", t - NRL + 1),
 				     5.f, FAINT, NVG_ALIGN_LEFT, 0.f);
 				text(vg, boldFont(), w / 2 + mm2px(1.0f), mm2px(4.6f), string::uppercase(nm).substr(0, 9), 6.6f, WHITE,
 				     NVG_ALIGN_CENTER, 0.2f);
@@ -1221,9 +1221,9 @@ struct WingRecWidget : ModuleWidget {
 		for (int p = 0; p < NPAIR; p++)
 			addParam(createLightParamCentered<RecLatch<0xff, 0x6b, 0x5b>>(mm(sts[p]), module, WingRec::ST_PARAM + p,
 			                                                             WingRec::ST_LIGHT + p));
-		const float* ins[NT] = {L::IN1, L::IN2,  L::IN3,  L::IN4,  L::IN5,  L::IN6,  L::IN7,  L::IN8,
+		const float* ins[NRL] = {L::IN1, L::IN2,  L::IN3,  L::IN4,  L::IN5,  L::IN6,  L::IN7,  L::IN8,
 		                        L::IN9, L::IN10, L::IN11, L::IN12, L::IN13, L::IN14, L::IN15, L::IN16};
-		for (int t = 0; t < NT; t++)
+		for (int t = 0; t < NRL; t++)
 			addInput(createInputCentered<PJ301MPort>(mm(ins[t]), module, WingRec::IN_INPUT + t));
 		addInput(createInputCentered<PJ301MPort>(mm(L::TRIG_REC), module, WingRec::TRIG_REC_INPUT));
 		addInput(createInputCentered<PJ301MPort>(mm(L::TRIG_STOP), module, WingRec::TRIG_STOP_INPUT));
@@ -1316,7 +1316,7 @@ struct WingRecWidget : ModuleWidget {
 	}
 	/** The WING's stereo sources: a pair takes it when the WING changes it (ST stays as set here otherwise). */
 	void stereoFromWing(WingRec* m, WingLink* h) {
-		for (int p = 0; p < NT / 2; p++) {
+		for (int p = 0; p < NRL / 2; p++) {
 			if (!hostStripActive(h, 2 * p))
 				continue;
 			int s = hostStripMeta(h, 2 * p).stereo;

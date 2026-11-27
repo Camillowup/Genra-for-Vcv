@@ -1,5 +1,21 @@
 # WING-LINK – Änderungen
 
+## 2.10.0 (27. Nov. 2026, Zweig `umbau`, kein Release)
+
+- **WING-LINK hat 16 Spuren** (63 HP). SD-Karten und TRACKS sitzen weiter rechts.
+- Neue Taste **MIRROR** (WING › RACK) neben **SYNC** (RACK › WING): liest alles von der WING neu (Namen, Farben,
+  Icons, Fader, Mutes …) und übernimmt das **Routing**: Kanäle auf USB bekommen ihren Ton aus Rack über genau diesen
+  USB-Eingang; Kanäle auf einem eigenen Eingang der WING (LCL, A, B, C, AES …) **behalten ihn** – ihre AUDIO-Buchse
+  wird nicht gesendet, SYNC lässt sie in Ruhe. Rechtsklick › USB channels hebt das wieder auf.
+- Im Strip-Display steht die Quelle: „CH 3 · USB 3“, „CH 13 · LCL 1“ (blau: behält den eigenen Eingang). Die
+  Hauptanzeige z. B. „AUDIO → USB 1–12 · CH 13–16 FROM WING INPUTS“.
+- **WING-LINK X** bleibt 8 Spuren (33 HP) und ist **verkettbar**: bis zu 4 nebeneinander, jedes nimmt die nächsten 8
+  Kanäle (bis 48). Anzeige „LINKED · X 1 OF 2“.
+- Nur die benutzten Audio-Kanäle werden umgerechnet (bis 48).
+- WING-REC: Spuren 1–16 sind jetzt die 16 von WING-LINK.
+- Achtung alte Patches: Parameter-Nummern von WING-LINK haben sich verschoben (16 Spuren); MIDI-MAP-Zuordnungen von
+  WING-LINK neu lernen. Kanalwahl der Spuren wird übernommen (alte X-Spuren werden zu 17–24).
+
 ## 2.9.0 (27. Nov. 2026, Umbau 2026 Schritt 7, Zweig `umbau`, kein Release)
 
 - Zieht in den Überordner **Genra-for-Vcv** (`winglink/`).

@@ -17,8 +17,11 @@ namespace winglink {
 
 namespace P = wingproto;
 
-static const int NS = 8;       // strips per module
-static const int NT = 2 * NS;  // strips with WING-LINK X
+static const int NS = 8;        // strips of a WING-LINK X
+static const int NSM = 16;      // strips of WING-LINK (2.10: 16)
+static const int NXM = 4;       // WING-LINK X modules in a chain (each the next 8 channels)
+static const int NT = NSM + NXM * NS;  // all strips (48)
+static const int NRL = 16;      // WING-REC: the tracks of WING-LINK it records (its 16 IN jacks)
 static const int NSLOT = 16;   // the WING's FX slots
 static const int NPAGE = 4;    // FX slots on WING-FX
 
@@ -131,8 +134,8 @@ inline std::string unpackName(uint64_t v) {
 }
 /** The panels' values belong to the WING: Randomize must not send it random faders, gains … */
 /** MIDI-MAP (Umbau 2026): per strip a button for the next colour and the next icon (the scribble strip's click). */
-inline void configStripMap(Module* m, int colParam, int iconParam, int base) {
-	for (int j = 0; j < NS; j++) {
+inline void configStripMap(Module* m, int colParam, int iconParam, int base, int n = NS) {
+	for (int j = 0; j < n; j++) {
 		m->configButton(colParam + j, string::f("Strip %d: next colour", base + j + 1));
 		m->configButton(iconParam + j, string::f("Strip %d: next icon", base + j + 1));
 	}
@@ -147,6 +150,10 @@ struct Strip {
 	Sync f[NF];
 	float peak = 0.f, env = 0.f;
 	std::atomic<int> tType{0}, tNum{0};  // what it controls: T_NONE = AUTO (follows START CH), else a fixed one
+	// 2.10 (MIRROR): the channel keeps the WING's own input (a mic, an instrument): SYNC leaves its source, its AUDIO
+	// jack is not sent; usb: the USB input its channel takes (0: in order, usbStart() + s)
+	std::atomic<bool> keep{false};
+	std::atomic<int> usb{0};
 };
 
 /** Name, colour and icon of one WING channel / bus …: they belong to the WING's channel, not to a strip. */
@@ -204,7 +211,8 @@ struct WingLinkX : Satellite {
 	// Umbau 2026 (MIDI-MAP): STEP, and per strip the colour and icon (the scribble strip's click), appended
 	enum ParamId { DOWN_PARAM = NS * NF, UP_PARAM, XSTEP_PARAM, ENUMS(COL_PARAM, NS), ENUMS(ICON_PARAM, NS), NUM_PARAMS };
 	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, NUM_LIGHTS = SOLO_LIGHT + NS };
-	std::atomic<int> xStart{-1};  // its first WING input (1..48); −1: follows WING-LINK (its START CH + 8)
+	std::atomic<int> xStart{-1};  // its first WING input (1..48); −1: follows WING-LINK (its START CH + 16 + 8 per X before it)
+	std::atomic<int> chainPos{0}; // (UI) its place in the chain: 0 docked to WING-LINK, 1 docked to that X …
 	std::atomic<int> xStep{8};    // START CH − / + move by 1 or 8
 	WingLinkX();
 	bool dockLeft() override { return true; }
@@ -419,9 +427,10 @@ bool hostSysexOk(WingLink* h);
 Meta hostMetaOf(WingLink* h, int key);
 std::string hostStripLabel(WingLink* h, int s);
 bool hostHasX(WingLink* h);
+int hostStrips(WingLink* h);  // (2.10) the strips there are now: 16, + 8 per WING-LINK X
 
 // ---------------------------------------------------------------- WING-REC: every track as a WAV in Rack + the SD cards
-static const int NREC = NT + NIN;     // tracks: 1–8 WING-LINK, 9–16 WING-LINK X, 17–24 WING-IN
+static const int NREC = NRL + NIN;    // tracks: 1–16 WING-LINK, 17–24 WING-IN
 static const int NPAIR = NREC / 2;    // ST: 1/2, 3/4 … as one stereo WAV
 struct RecFrame {
 	float s[NREC];
@@ -445,7 +454,7 @@ struct WingRec : Satellite {
 		ENUMS(ARM_PARAM, NREC), NUM_PARAMS
 	};
 	enum InputId {
-		ENUMS(IN_INPUT, NT), TRIG_REC_INPUT, TRIG_STOP_INPUT, TRIG_MARK_INPUT, TRIG_SDPLAY_INPUT, CLOCK_INPUT, RUN_INPUT,
+		ENUMS(IN_INPUT, NRL), TRIG_REC_INPUT, TRIG_STOP_INPUT, TRIG_MARK_INPUT, TRIG_SDPLAY_INPUT, CLOCK_INPUT, RUN_INPUT,
 		NUM_INPUTS
 	};
 	enum OutputId { GATE_REC_OUTPUT, GATE_SDPLAY_OUTPUT, NUM_OUTPUTS };
@@ -499,7 +508,7 @@ struct WingRec : Satellite {
 	std::atomic<float> nameLater{-1.f};      // (UI) seconds until the SD session gets its name (after STOP)
 	std::string nameNext;                    // (UI) that name
 	std::atomic<bool> namePending{false};
-	std::atomic<int> stereoSeen[NT / 2];        // (UI) the WING's stereo info last seen per pair (−1 unknown)
+	std::atomic<int> stereoSeen[NRL / 2];        // (UI) the WING's stereo info last seen per pair (−1 unknown)
 	dsp::ClockDivider lightDiv;
 	WingRec();
 	~WingRec();

@@ -297,7 +297,7 @@ struct DynDisplay : OpaqueWidget {
 		menu->addChild(createSubmenuItem("Follow a strip of WING-LINK", m->mode == WingEq::M_STRIP ? string::f("strip %d", m->strip.load() + 1) : "",
 		                                 [=](ui::Menu* sub) {
 			WingLink* h = m->hostSafe();
-			int n = hostHasX(h) ? NT : NS;
+			int n = hostStrips(h);
 			for (int s = 0; s < n; s++)
 				sub->addChild(createCheckMenuItem(string::f("Strip %d", s + 1), hostStripLabel(h, s),
 				                                  [=]() { return m->mode == WingEq::M_STRIP && m->strip == s; }, [=]() {

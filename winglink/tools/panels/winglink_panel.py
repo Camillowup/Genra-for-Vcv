@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Panels of WING-LINK (the bridge to a Behringer WING over USB) and its expander WING-LINK X, in the look of the GENRA plugin.
 
-Eight strips per module, one per WING channel: the strip's display (colour, name, icon, channel: drawn by the module),
+16 strips on WING-LINK, 8 on each WING-LINK X (chainable), one per WING channel: the strip's display (colour, name, icon, channel: drawn by the module),
 PAN / FX 1 / FX 2, MUTE / SOLO, a fader with the meter beside it, then the jacks: AUDIO (to the WING over USB),
 CV for FADER / PAN / FX 1 / FX 2, and the outputs FADER and MUTE on the accent plates.
 
@@ -10,7 +10,7 @@ Usage:  winglink_panel.py real                   -> res/WingLink.svg, res/WingLi
         winglink_panel.py preview OUT.png [RACK] -> preview of both modules side by side with Rack components
                                                     (RACK: a Rack source tree, for res/ComponentLibrary)
 
-Coordinates in mm (30 HP each, height 128.5 mm). The C++ side converts with mm2px().
+Coordinates in mm (WING-LINK 63 HP with 16 strips, WING-LINK X 33 HP with 8; height 128.5 mm). The C++ side converts with mm2px().
 """
 import os
 import re
@@ -77,8 +77,10 @@ def strip_x(i):
 
 
 class Panel:
-    def __init__(self, ns):
+    def __init__(self, ns, nstr=8):
         self.ns = ns
+        self.nstr = nstr
+        self.W = W
         self.out, self.comps, self.areas = [], [], {}
 
     def e(self, s):
@@ -133,7 +135,7 @@ class Panel:
             self.area(f"BUSLBL{k}", 0.6, ROWS[f"FX {k}"] + 1.5, LABEL_W - 0.8, 2.6)
         self.text(LABEL_W - 0.2, JROWS[0] + 0.75, "IN", 1.75, TXT, 800, "end", 0.3)
         self.text(LABEL_W - 0.2, JROWS[3] + 0.75, "OUT", 1.75, ACC, 800, "end", 0.3)
-        for i in range(8):
+        for i in range(self.nstr):
             n = i + 1
             x0, cx = strip_x(i)
             self.e(f'<rect x="{x0 + 0.4:.2f}" y="23.5" width="{SP - 0.8:.2f}" height="100.6" rx="1.2" fill="{PLATE}"/>')
@@ -168,8 +170,9 @@ class Panel:
 
 
 # ---------------------------------------------------------------- WING-LINK
-main = Panel("wl")
-main.header("WING-LINK", "BEHRINGER WING BRIDGE · USB")
+W = 63 * 5.08  # (2.10: 16 strips)
+main = Panel("wl", 16)
+main.header("WING-LINK", "BEHRINGER WING BRIDGE · USB · 16 CHANNELS")
 DISP = (12.5, 10.6, 66.0, 11.2)
 main.e(f'<rect x="{DISP[0]}" y="{DISP[1]}" width="{DISP[2]}" height="{DISP[3]}" rx="1" fill="{DARK}" stroke="{LINE}" '
        f'stroke-width="0.3"/>')
@@ -183,10 +186,14 @@ main.area("STEP", bx + 11.6, 12.2, 6.3, 6.4)  # the step (1 or 8): the module wr
 main.text(bx + 14.75, 21.6, "STEP", 1.3, DIM, 700, "middle", 0.2)
 main.button("SYNC", bx + 33.2, 15.4)
 main.text(bx + 33.2, 21.6, "SYNC", 1.4, ACC, 800, "middle", 0.3)
+main.text(bx + 33.2, 9.2, "RACK › WING", 1.15, DIM, 700, "middle", 0.15)
+main.button("MIRROR", bx + 47.0, 15.4)
+main.text(bx + 47.0, 21.6, "MIRROR", 1.4, "#3dc9ff", 800, "middle", 0.3)
+main.text(bx + 47.0, 9.2, "WING › RACK", 1.15, DIM, 700, "middle", 0.15)
 main.text(bx + 6.0, 21.6, "−", 1.9, TXT, 800)
 main.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
 # the SD recorder (WING-LIVE card): two cards (the module draws them; a click starts / stops), the number of tracks
-SDX = bx + 39.8
+SDX = bx + 56.0
 for k in (0, 1):
     main.area(f"SD{k + 1}", SDX + k * 10.2, 10.0, 8.4, 10.6)
     main.text(SDX + k * 10.2 + 4.2, 22.4, f"SD {k + 1}", 1.35, DIM, 700, "middle", 0.25)
@@ -200,8 +207,9 @@ main.strips()
 main.finish()
 
 # ---------------------------------------------------------------- WING-LINK X (expander, docks right of WING-LINK)
+W = HP * 5.08
 xp = Panel("wlx")
-xp.header("WING-LINK X", "EXPANDER · 8 MORE WING CHANNELS")
+xp.header("WING-LINK X", "EXPANDER · NEXT 8 CHANNELS · CHAINABLE")
 xp.e(f'<rect x="{DISP[0]}" y="{DISP[1]}" width="{DISP[2]}" height="{DISP[3]}" rx="1" fill="{DARK}" stroke="{LINE}" '
      f'stroke-width="0.3"/>')
 xp.area("DISPLAY", *DISP)
@@ -216,6 +224,23 @@ xp.text(bx + 6.0, 21.6, "−", 1.9, TXT, 800)
 xp.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
 xp.strips()
 xp.finish()
+xp2 = Panel("wlx")
+xp2.header("WING-LINK X", "EXPANDER · NEXT 8 CHANNELS · CHAINABLE")
+xp2.e(f'<rect x="{DISP[0]}" y="{DISP[1]}" width="{DISP[2]}" height="{DISP[3]}" rx="1" fill="{DARK}" stroke="{LINE}" '
+     f'stroke-width="0.3"/>')
+xp2.area("DISPLAY", *DISP)
+# its own START CH (follows WING-LINK until you page here)
+xp2.button("DOWN", bx + 6.0, 15.4)
+xp2.button("UP", bx + 23.5, 15.4)
+xp2.text(bx + 14.75, 9.2, "START CH", 1.4, DIM, 700, "middle", 0.25)
+xp2.e(f'<rect x="{bx + 11.6:.2f}" y="12.2" width="6.3" height="6.4" rx="0.8" fill="{DARK}" stroke="{LINE}" stroke-width="0.3"/>')
+xp2.area("STEP", bx + 11.6, 12.2, 6.3, 6.4)
+xp2.text(bx + 14.75, 21.6, "STEP", 1.3, DIM, 700, "middle", 0.2)
+xp2.text(bx + 6.0, 21.6, "−", 1.9, TXT, 800)
+xp2.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
+xp2.strips()
+xp2.finish()
+
 
 
 # ---------------------------------------------------------------- the fader (background + handle), in the look of the GENRA plugin
@@ -255,7 +280,7 @@ if not PREVIEW:
         for n, (x, y, w, h) in p.areas.items():
             lines.append(f"static const float {n}[4] = {{{x:.3f}f, {y:.3f}f, {w:.3f}f, {h:.3f}f}};")
         lines.append("}")
-    lines += [f"static const int HP = {HP};", f"static const float FADER_W = {FADER_W}f, FADER_H = {FADER_BOT - FADER_TOP}f, "
+    lines += [f"static const int HP = 63, HP_X = {HP};", f"static const float SP = {SP}f;", f"static const float FADER_W = {FADER_W}f, FADER_H = {FADER_BOT - FADER_TOP}f, "
               f"HANDLE_H = {HANDLE_H}f;", "}"]
     os.makedirs(os.path.join(ROOT, "src"), exist_ok=True)
     open(os.path.join(ROOT, "src", "WingLinkLayout.hpp"), "w").write("\n".join(lines) + "\n")
@@ -298,7 +323,8 @@ NAMES = ["KICK", "SNARE", "HAT CL", "HAT OP", "CLAP", "TOM", "RIDE", "PERC"], ["
 COLS = ["#7b6cff", "#7b6cff", "#7b6cff", "#b8f23a", "#3dc9ff", "#e0779e", "#3dc9ff", "#c9ccd4"]
 POS = [0.75, 0.7, 0.55, 0.8, 0.6, 0.5, 0.65, 0.4]
 ICONS = ["DRM 0", "DRM 4", "DRM 9", "STR 2", "KEY 3", "KEY 6", "KEY 1", "SPC 2"]
-for k, p in enumerate((main, xp)):
+for k, p in enumerate((main, xp, xp2)):
+    W = p.W
     o = p.out
     for kind, n, x, y in p.comps:
         if kind == "small":
@@ -314,7 +340,7 @@ for k, p in enumerate((main, xp)):
         elif kind == "fader":
             img(o, "", x, y, os.path.join(tmp, "bg.svg"))
             i = int(re.sub(r"\D", "", n)) - 1
-            yy = FADER_BOT - HANDLE_H / 2 - (FADER_BOT - FADER_TOP - HANDLE_H) * POS[i]
+            yy = FADER_BOT - HANDLE_H / 2 - (FADER_BOT - FADER_TOP - HANDLE_H) * POS[i % 8]
             img(o, "", x, yy, os.path.join(tmp, "hd.svg"))
         else:
             img(o, "PJ301M", x, y) if HAVE_CL else o.insert(-1, f'<circle cx="{x}" cy="{y}" r="3" fill="#ccc"/>')
@@ -322,13 +348,16 @@ for k, p in enumerate((main, xp)):
         for sy in (2.54, H - 2.54):
             img(o, "ScrewBlack", sx_, sy) if HAVE_CL else None
     # mock strip displays and meters
-    for i in range(8):
+    for i in range(p.nstr):
+        ch = 1 + i if k == 0 else 1 + i + 8 * (k + 1)
         x, y, w, h = p.areas[f"SCRIB{i + 1}"]
-        o.insert(-1, f'<rect x="{x}" y="{y}" width="{w}" height="1.3" rx="0.4" fill="{COLS[i]}"/>')
+        o.insert(-1, f'<rect x="{x}" y="{y}" width="{w}" height="1.3" rx="0.4" fill="{COLS[i % 8]}"/>')
         p.out = o
-        nm, ch = NAMES[k][i], (33 + i + 8 * k)
-        ch = 1 + i + 8 * k
-        chs = f"CH {ch}"
+        ALL = ["KICK", "SNARE", "HATS", "PERC", "BASS", "BASS 2", "LEAD", "LEAD 2", "PADS", "PADS 2", "STAB", "FX",
+               "VOX MIC", "GUITAR", "KEYS L", "KEYS R", "SYNTH", "SYNTH 2", "DRONE", "ARP", "CHOIR", "STRINGS", "BRASS", "NOISE"]
+        nm = ALL[ch - 1] if ch <= 24 else f"CH {ch}"
+        src = (f"USB {ch}" if ch <= 12 or ch > 16 else f"LCL {ch - 12}")
+        chs = f"CH {ch} · {src}"
         # the icon big at the left, the name beside it (as the module draws them)
         o.insert(-1, f'<circle cx="{x + 2.9:.2f}" cy="{y + 5.6:.2f}" r="1.8" fill="none" stroke="#d9dbe2" stroke-width="0.35"/>')
         o.insert(-1, f'<circle cx="{x + 2.9:.2f}" cy="{y + 5.6:.2f}" r="0.6" fill="#d9dbe2"/>')
@@ -339,7 +368,7 @@ for k, p in enumerate((main, xp)):
             p.text(xx, yy, s, sz_, c, wt, an, 0.15)
             o.insert(-1, o.pop(n0))
         x, y, w, h = p.areas[f"VU{i + 1}"]
-        lit = int(12 * POS[i] * 0.9)
+        lit = int(12 * POS[i % 8] * 0.9)
         seg = h / 12
         for s in range(12):
             c = "#ff4f4f" if s >= 10 else ("#ffc24d" if s >= 8 else "#5dff8a")
@@ -368,25 +397,28 @@ for k, p in enumerate((main, xp)):
         n0 = len(o)
         p.text(x + w, y + 1.8, f"› BUS {b}", 1.3, ACC, 700, "end", 0.15)
         o.insert(-1, o.pop(n0))
-    if k == 1:
+    if k >= 1:
         x, y, w, h = p.areas["STEP"]
         n0 = len(o)
         p.text(x + w / 2, y + 4.4, "8", 3.0, "#ffffff", 800, "middle", 0)
         o.insert(-1, o.pop(n0))
     x, y, w, h = p.areas["DISPLAY"]
-    lines = ([("CH 1 – 8", 3.4, "#ffffff", 800, 4.6), ("● WING · MIDI OK · SYSEX OK · SD1 REC", 1.6, "#b8f23a", 700, 8.1),
-              ("AUDIO → USB 1–16 IN · ASIO WING · 48 kHz", 1.5, DIM, 600, 10.2)] if k == 0 else
-             [("CH 9 – 16", 3.4, "#ffffff", 800, 4.6), ("● LINKED TO WING-LINK", 1.6, "#b8f23a", 700, 8.1),
-              ("AUDIO → USB 9–16 IN", 1.5, DIM, 600, 10.2)])
+    lines = ([("CH 1 – 16", 3.4, "#ffffff", 800, 4.6), ("● WING · MIDI OK · SYSEX OK · MIRRORED", 1.6, "#b8f23a", 700, 8.1),
+              ("AUDIO → USB 1–12 · CH 13–16 FROM WING INPUTS", 1.5, DIM, 600, 10.2)] if k == 0 else
+             [(f"CH {17 + 8 * (k - 1)} – {24 + 8 * (k - 1)}", 3.4, "#ffffff", 800, 4.6),
+              (f"● LINKED · X {k} OF 2", 1.6, "#b8f23a", 700, 8.1), (f"AUDIO → USB {17 + 8 * (k - 1)}–{24 + 8 * (k - 1)}", 1.5, DIM, 600, 10.2)])
     for s, sz, c, wt, dy in lines:
         n0 = len(o)
         p.text(x + 3, y + dy, s, sz, c, wt, "start", 0.2)
         o.insert(-1, o.pop(n0))
-both = ['<svg xmlns="http://www.w3.org/2000/svg" width="{0:.2f}mm" height="{1}mm" viewBox="0 0 {0:.2f} {1}">'.format(2 * W, H)]
-both.append(f'<svg x="0" y="0" width="{W:.2f}" height="{H}" viewBox="0 0 {W:.2f} {H}">' + "\n".join(main.out[1:]))
-both.append(f'<svg x="{W:.2f}" y="0" width="{W:.2f}" height="{H}" viewBox="0 0 {W:.2f} {H}">' + "\n".join(xp.out[1:]))
+TW = main.W + xp.W + xp2.W
+both = ['<svg xmlns="http://www.w3.org/2000/svg" width="{0:.2f}mm" height="{1}mm" viewBox="0 0 {0:.2f} {1}">'.format(TW, H)]
+xx = 0
+for p in (main, xp, xp2):
+    both.append(f'<svg x="{xx:.2f}" y="0" width="{p.W:.2f}" height="{H}" viewBox="0 0 {p.W:.2f} {H}">' + "\n".join(p.out[1:]))
+    xx += p.W
 both.append("</svg>")
 svg = sys.argv[2].rsplit(".", 1)[0] + ".svg"
 open(svg, "w").write("\n".join(both))
-subprocess.run(["rsvg-convert", "-w", "2400", svg, "-o", sys.argv[2]], check=True)
+subprocess.run(["rsvg-convert", "-w", "3600", svg, "-o", sys.argv[2]], check=True)
 print("wrote", sys.argv[2])

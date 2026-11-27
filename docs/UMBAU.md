@@ -106,3 +106,5 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
   (Überblick), das alte nach `docs/archiv/`. Code bleibt in `dev`/`main`.
 - MAP-X: findet beide Hauptmodule (das eigene Paket zuerst), Namen MAP-X CHOP / MAP-X TECHNO (27.11., Entscheid Bastian). Gebaut wird mit der nächsten Änderung.
 - Seite SONG v2 gebaut (TECHNO 2.1.1), MAP-X CHOP/TECHNO gebaut (CHOP 2.9.2), 27.11.
+- WING-LINK 2.10.0 (27.11., Skizze freigegeben): Hauptmodul 16 Spuren (`NSM`), MIRROR (WING › RACK, auch Routing; Kanäle auf
+  WING-Eingängen behalten ihre Quelle: `Strip::keep`, eigene USB-Nummer `Strip::usb`), WING-LINK X verkettbar (`xMods[4]`, bis 48).

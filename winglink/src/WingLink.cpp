@@ -47,8 +47,8 @@ struct PanQuantity : ParamQuantity {
 	}
 };
 
-static void configStrips(Module* m, int base) {
-	for (int j = 0; j < NS; j++) {
+static void configStrips(Module* m, int base, int n = NS) {
+	for (int j = 0; j < n; j++) {
 		std::string n = string::f("Strip %d", base + j + 1);
 		m->configParam<FaderQuantity>(pid(j, FADER), 0.f, 1.f, 0.75f, n + " fader");
 		m->configParam<PanQuantity>(pid(j, PAN), -1.f, 1.f, 0.f, n + " pan");
@@ -77,6 +77,7 @@ struct WingAudioPort : audio::Port {
 	std::atomic<int> deviceTotalOutputs{0};  // (all the device's outputs: 16 for the DAW of Rack's plugin)
 	std::atomic<int> wantOffset{0};          // the first device channel: taken at the start of a buffer only
 	std::atomic<int> wantInOffset{0};        // (WING-IN) its first device input, the same way
+	std::atomic<int> wantOutputs{16};        // (2.10) the channels the strips use (not all 48: the converter's work)
 	std::atomic<bool> wantInputs{false};     // (WING-IN) is there
 	dsp::DoubleRingBuffer<dsp::Frame<NIN>, 32768> engineOutputBuffer;   // (WING-IN) the WING's audio, at the engine's rate
 	dsp::SampleRateConverter<NIN> outputSrc;
@@ -96,7 +97,7 @@ struct WingAudioPort : audio::Port {
 		outputOffset = wantOffset;  // (the same for the whole buffer, whatever the engine changes meanwhile)
 		inputOffset = wantInOffset;
 		deviceTotalOutputs = device ? device->getNumOutputs() : 0;
-		deviceNumOutputs = std::min(getNumOutputs(), MAXCH);
+		deviceNumOutputs = std::min(getNumOutputs(), std::min(MAXCH, std::max(1, wantOutputs.load())));
 		deviceSampleRate = getSampleRate();
 		if (!APP->engine->getMasterModule())
 			APP->engine->setMasterModule(module);
@@ -160,11 +161,12 @@ struct WingAudioPort : audio::Port {
 // ---------------------------------------------------------------- WING-LINK
 struct WingLink : Module {
 	// Umbau 2026 (MIDI-MAP): the two SD cards, START CH's STEP, per strip the colour and icon, appended
-	enum ParamId { DOWN_PARAM = NS * NF, UP_PARAM, SYNC_PARAM, TRACKS_PARAM, ENUMS(SD_PARAM, 2), CHSTEP_PARAM, ENUMS(COL_PARAM, NS),
-		           ENUMS(ICON_PARAM, NS), NUM_PARAMS };
-	enum InputId { NUM_INPUTS = NS * NCI };
-	enum OutputId { NUM_OUTPUTS = NS * NCO };
-	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, SYNC_LIGHT = SOLO_LIGHT + NS, NUM_LIGHTS };
+	// 2.10: 16 strips; MIRROR (WING › RACK) appended
+	enum ParamId { DOWN_PARAM = NSM * NF, UP_PARAM, SYNC_PARAM, TRACKS_PARAM, ENUMS(SD_PARAM, 2), CHSTEP_PARAM, ENUMS(COL_PARAM, NSM),
+		           ENUMS(ICON_PARAM, NSM), MIRROR_PARAM, NUM_PARAMS };
+	enum InputId { NUM_INPUTS = NSM * NCI };
+	enum OutputId { NUM_OUTPUTS = NSM * NCO };
+	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NSM, SYNC_LIGHT = SOLO_LIGHT + NSM, MIRROR_LIGHT, NUM_LIGHTS };
 
 	// ---- settings (saved)
 	std::atomic<int> wingStart{1};    // the WING input of strip 1 (1..48; 41–48 = AUX 1–8)
@@ -203,7 +205,7 @@ struct WingLink : Module {
 	std::atomic<int> nameQuote{0};      // names unquoted (0) or "quoted" (1): switched when the WING says no
 
 	// ---- the panels linked to it (set by the UI; cleared when one goes)
-	std::atomic<WingLinkX*> xMod{nullptr};
+	std::atomic<WingLinkX*> xMods[NXM];   // the chain of WING-LINK X: [0] docked to it, [1] docked to that one …
 	std::atomic<WingFx*> fxMod{nullptr};
 	std::atomic<WingEq*> eqMod{nullptr};
 	std::atomic<WingDyn*> dynMod{nullptr};
@@ -234,7 +236,6 @@ struct WingLink : Module {
 	float qTimer = 0.f, pollTimer = 0.f;
 	int noAnswer = 0, answered = 0;  // (the display warns when the WING doesn't answer)
 	std::atomic<bool> pullAll{false}, syncNow{false}, wantReset{false};
-	dsp::BooleanTrigger xDownT, xUpT;
 	int sendRR = 0;
 	float sendWait = 0.f;
 	dsp::ClockDivider ctl;
@@ -242,6 +243,11 @@ struct WingLink : Module {
 	float syncFlash = 0.f;
 	float routeTimer = 0.f;
 	std::atomic<bool> routeWrong{false};  // the WING's channels don't take AUDIO from here: SYNC would fix it
+	std::atomic<bool> mirrorNow{false};  // MIRROR pressed: take the WING's routing (and everything else)
+	bool mirrorPending = false;          // (control thread) waiting for every channel's source
+	float mirrorWait = 0.f, mirrorFlash = 0.f;
+	dsp::BooleanTrigger mirrorT;
+	dsp::BooleanTrigger xDownTs[NXM], xUpTs[NXM];
 	std::atomic<bool> fresh{true};  // a new module (not loaded from a patch): its AUDIO follows the WING's routing once
 	std::string audioName, driverName;  // (UI thread)
 
@@ -281,7 +287,9 @@ struct WingLink : Module {
 
 	WingLink() : port(this) {
 		config(NUM_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
-		configStrips(this, 0);
+		for (int k = 0; k < NXM; k++)
+			xMods[k] = nullptr;
+		configStrips(this, 0, NSM);
 		configButton(DOWN_PARAM, "Start channel down");
 		configButton(UP_PARAM, "Start channel up");
 		configButton(SYNC_PARAM, "SYNC: names, colours, icons and USB routing to the WING, then read its faders back");
@@ -289,7 +297,8 @@ struct WingLink : Module {
 		configButton(SD_PARAM + 0, "SD card 1: record / stop (WING-LIVE)");
 		configButton(SD_PARAM + 1, "SD card 2: record / stop (WING-LIVE)");
 		configButton(CHSTEP_PARAM, "START CH moves by 1 / 8");
-		configStripMap(this, COL_PARAM, ICON_PARAM, 0);
+		configStripMap(this, COL_PARAM, ICON_PARAM, 0, NSM);
+		configButton(MIRROR_PARAM, "MIRROR: take everything from the WING (names, colours, icons, faders, mutes and its routing)");
 		ctl.setDivision(32);
 		noRandomize(this);
 		fillMeta();
@@ -312,8 +321,9 @@ struct WingLink : Module {
 			std::lock_guard<std::mutex> lock(regMutex);
 			registry.erase(this);
 		}
-		if (WingLinkX* x = xMod.load())
-			x->host = nullptr;
+		for (int k = 0; k < NXM; k++)
+			if (WingLinkX* x = xMods[k].load())
+				x->host = nullptr;
 		if (WingFx* f = fxMod.load())
 			f->host = nullptr;
 		if (WingEq* q = eqMod.load())
@@ -341,6 +351,8 @@ struct WingLink : Module {
 			for (int s = 0; s < NT; s++) {
 				st[s].tType = 0;
 				st[s].tNum = 0;
+				st[s].keep = false;
+				st[s].usb = 0;
 			}
 		}
 		fillMeta();
@@ -361,21 +373,36 @@ struct WingLink : Module {
 	}
 
 	// ---- helpers
+	/** The panel a strip is on (WING-LINK: strips 1–16, each WING-LINK X of the chain: the next 8), nullptr if none. */
 	Module* owner(int s, int* j) {
-		*j = s % NS;
-		return s < NS ? (Module*) this : (Module*) xMod.load();
+		if (s < NSM) {
+			*j = s;
+			return this;
+		}
+		int k = (s - NSM) / NS;
+		*j = (s - NSM) % NS;
+		return k < NXM ? (Module*) xMods[k].load() : nullptr;
 	}
-	/** WING-LINK X's first input: its own START CH, or WING-LINK's + 8. */
-	int xStartNow() {
-		WingLinkX* x = xMod.load();
+	WingLinkX* xm(int k) { return k >= 0 && k < NXM ? xMods[k].load() : nullptr; }
+	/** How many WING-LINK X are in the chain (one after the other, from the first). */
+	int numX() {
+		int n = 0;
+		while (n < NXM && xMods[n].load())
+			n++;
+		return n;
+	}
+	int stripsNow() { return NSM + numX() * NS; }
+	/** WING-LINK X number k's first input: its own START CH, or WING-LINK's + 16 + 8 per X before it. */
+	int xStartNow(int k = 0) {
+		WingLinkX* x = xm(k);
 		int v = x ? x->xStart.load() : -1;
-		return v > 0 ? v : wingStart + NS;
+		return v > 0 ? v : wingStart + NSM + NS * k;
 	}
 	P::Tgt target(int s) {
 		int ty = st[s].tType;
 		if (ty > P::T_NONE)
 			return P::tgt(ty, st[s].tNum);
-		return P::inputTgt(s < NS ? wingStart + s : xStartNow() + (s - NS));
+		return P::inputTgt(s < NSM ? wingStart + s : xStartNow((s - NSM) / NS) + (s - NSM) % NS);
 	}
 	static int metaKey(const P::Tgt& t) { return t.type * 100 + t.n; }
 	static P::Tgt keyTgt(int k) { return P::tgt(k / 100, k % 100); }
@@ -404,7 +431,60 @@ struct WingLink : Module {
 		return n > 0 && n <= 16;
 	}
 	int portOffset() { return smallDevice() ? 0 : clamp(usbStart() - 1, 0, 47); }
-	int usbOf(int s) { return usbStart() + s; }
+	/** The USB input strip s's AUDIO goes to: its own (taken by MIRROR) or in order from usbStart(). */
+	int usbOf(int s) {
+		int u = st[s].usb.load();
+		return u > 0 ? u : usbStart() + s;
+	}
+	/** (UI) Where the AUDIO of strips a … b−1 goes: "USB 1–12 · CH 13–16 FROM WING INPUTS"; lo / hi: the USB range. */
+	std::string audioSummary(int a, int b, int* lo = nullptr, int* hi = nullptr) {
+		int u1 = 99, u2 = 0, k0 = -1, k1 = -1, nk = 0;
+		for (int s = a; s < b; s++) {
+			int j;
+			if (!owner(s, &j))
+				continue;
+			if (st[s].keep && st[s].tType == 0) {
+				if (k0 < 0)
+					k0 = s;
+				k1 = s;
+				nk++;
+				continue;
+			}
+			u1 = std::min(u1, usbOf(s));
+			u2 = std::max(u2, usbOf(s));
+		}
+		if (lo)
+			*lo = u2 > 0 ? u1 : 0;
+		if (hi)
+			*hi = u2;
+		std::string t = u2 > 0 ? (u1 == u2 ? string::f("USB %d", u1) : string::f("USB %d–%d", u1, u2)) : "";
+		if (nk > 0) {
+			P::Tgt t0 = target(k0), t1 = target(k1);
+			std::string w = k1 - k0 + 1 == nk && t0.type == t1.type
+			                    ? (nk == 1 ? P::tgtLabel(t0) : P::tgtLabel(t0) + string::f("–%d", t1.n))
+			                    : string::f("%d CH", nk);
+			t += (t.empty() ? "" : " · ") + w + " FROM WING INPUTS";
+		}
+		return t;
+	}
+	void clearOwnUsb() {
+		for (int s = 0; s < NT; s++)
+			st[s].usb = 0;
+	}
+	void clearKeep() {
+		for (int s = 0; s < NT; s++)
+			st[s].keep = false;
+	}
+	/** The source the WING's channel of strip s takes ("USB 3", "LCL 1"), "" if not known (or not a channel). */
+	std::string srcLabel(int s) {
+		if (st[s].tType != 0)
+			return "";
+		std::lock_guard<std::mutex> lock(metaMutex);
+		auto it = meta.find(metaKey(target(s)));
+		if (it == meta.end() || it->second.grp.empty() || it->second.grp == "OFF" || it->second.in <= 0)
+			return "";
+		return it->second.grp + string::f(" %d", it->second.in);
+	}
 	int fxVisible(int slot) {  // its place on WING-FX (0..3), −1 if not shown
 		WingFx* f = fxMod.load();
 		if (!f)
@@ -474,10 +554,6 @@ struct WingLink : Module {
 	 *  snapshot, an earlier SYNC)? Then AUDIO goes there, no SYNC needed. Else the display says SYNC. Changes nothing on
 	 *  the WING. */
 	void checkRouting() {
-		if (port.deviceNumOutputs <= 0) {
-			routeWrong = false;  // (no audio to the WING: nothing to route)
-			return;
-		}
 		std::unique_lock<std::mutex> lock(metaMutex, std::try_to_lock);
 		if (!lock.owns_lock())
 			return;
@@ -496,15 +572,25 @@ struct WingLink : Module {
 				continue;  // (its source isn't known yet)
 			const Meta& m = it->second;
 			n++;
-			if (m.grp == "USB" && m.in == usbOf(s))
-				fits++;
+			if (st[s].keep || (m.grp == "USB" && m.in == usbOf(s)))
+				fits++;  // (a strip that keeps the WING's own input: right as it is)
 			int d = m.grp == "USB" ? m.in - s : -1;
 			if (d < 1 || (k >= 0 && d != k))
 				same = false;
 			k = d;
 		}
-		if (n == 0) {
+		// MIRROR: when every channel's source is known (or after a while: those known)
+		if (mirrorPending && n > 0 && (n == want || mirrorWait <= 0.f)) {
+			applyMirror();
+			mirrorPending = false;
+			fresh = false;
 			routeWrong = false;
+			return;
+		}
+		if (mirrorPending && mirrorWait <= 0.f && n == 0)
+			mirrorPending = false;  // (the WING didn't say: nothing to take)
+		if (mirrorPending || port.deviceNumOutputs <= 0 || n == 0) {
+			routeWrong = false;  // (no audio to the WING: nothing to route)
 			return;
 		}
 		if (fresh) {
@@ -516,6 +602,8 @@ struct WingLink : Module {
 			fresh = false;
 			if (same && fits < n && k + n - 1 <= 48) {
 				usbMode = k == audioStart ? 0 : k;
+				for (int s = 0; s < NT; s++)
+					st[s].usb = 0;
 				if (logging())
 					logLine(string::f("--   the WING's routing: AUDIO now to USB %d–", k));
 				routeWrong = false;
@@ -523,6 +611,54 @@ struct WingLink : Module {
 			}
 		}
 		routeWrong = fits < n;
+	}
+
+	/** (metaMutex held) MIRROR: the strips take the WING's routing. A channel on USB: its AUDIO goes to that USB input;
+	 *  a channel on one of the WING's own inputs (LCL, A, B, C, AES …): it keeps it, its AUDIO jack is not sent and SYNC
+	 *  leaves it alone. */
+	void applyMirror() {
+		struct U {
+			int s, in;
+		};
+		std::vector<U> usb;
+		int d = 0, own = 0;
+		bool same = true;
+		for (int s = 0; s < NT; s++) {
+			if (!active(s) || st[s].tType != 0)
+				continue;
+			P::Tgt t = target(s), home = P::inputTgt(audioStart + s);
+			if (t.type != home.type || t.n != home.n)
+				continue;
+			auto it = meta.find(metaKey(t));
+			if (it == meta.end() || it->second.grp.empty())
+				continue;
+			const Meta& m = it->second;
+			st[s].usb = 0;
+			st[s].keep = m.grp != "USB" && m.grp != "OFF";
+			if (st[s].keep)
+				own++;
+			if (m.grp == "USB" && m.in > 0) {
+				int dd = m.in - s;
+				if (!usb.empty() && dd != d)
+					same = false;
+				d = dd;
+				usb.push_back({s, m.in});
+			}
+		}
+		if (!usb.empty()) {
+			if (same && d >= 1)
+				usbMode = d == audioStart ? 0 : d;  // (in order: USB d … )
+			else {
+				int u0 = 48;
+				for (const U& u : usb)
+					u0 = std::min(u0, u.in);
+				usbMode = u0;
+				for (const U& u : usb)
+					st[u.s].usb = u.in;  // (each to its own)
+			}
+		}
+		if (logging())
+			logLine(string::f("--   MIRROR: %d channels from USB, %d keep the WING's own inputs", (int) usb.size(), own));
 	}
 
 	/** After the channels changed (start, connect, load): take the panels as they are, ask the WING. */
@@ -1764,14 +1900,17 @@ struct WingLink : Module {
 		errorAge.store(errorAge.load(std::memory_order_relaxed) + dt, std::memory_order_relaxed);
 		if (wantReset.exchange(false))
 			resetSync();
-		// WING-LINK X's own START CH
-		if (WingLinkX* x = xMod.load()) {
+		// each WING-LINK X's own START CH
+		for (int k = 0; k < NXM; k++) {
+			WingLinkX* x = xm(k);
+			if (!x)
+				continue;
 			bool x8 = x->xStep == 8;
-			int cur = xStartNow();
+			int cur = xStartNow(k);
 			int nxt = cur;
-			if (xDownT.process(x->params[WingLinkX::DOWN_PARAM].getValue() > 0.f) && cur > 1)
+			if (xDownTs[k].process(x->params[WingLinkX::DOWN_PARAM].getValue() > 0.f) && cur > 1)
 				nxt = x8 ? std::max(1, ((cur - 2) / 8) * 8 + 1) : cur - 1;
-			if (xUpT.process(x->params[WingLinkX::UP_PARAM].getValue() > 0.f) && cur < P::NUM_IN)
+			if (xUpTs[k].process(x->params[WingLinkX::UP_PARAM].getValue() > 0.f) && cur < P::NUM_IN)
 				nxt = x8 ? std::min(41, ((cur - 1) / 8 + 1) * 8 + 1) : cur + 1;
 			if (nxt != cur) {
 				x->xStart = nxt;
@@ -1789,6 +1928,30 @@ struct WingLink : Module {
 		}
 		if (syncT.process(params[SYNC_PARAM].getValue() > 0.f))
 			syncNow = true;
+		if (mirrorT.process(params[MIRROR_PARAM].getValue() > 0.f))
+			mirrorNow = true;
+		if (mirrorNow.exchange(false)) {
+			// MIRROR (WING › RACK): read everything again, and the channels' sources; then the routing (checkRouting)
+			mirrorFlash = 0.3f;
+			audioStart = wingStart.load();
+			{
+				std::lock_guard<std::mutex> lock(metaMutex);
+				for (int s = 0; s < NT; s++) {
+					if (!active(s) || st[s].tType != 0)
+						continue;
+					Meta& m = meta[metaKey(target(s))];
+					m.grp.clear();
+					m.in = 0;
+				}
+			}
+			mirrorPending = true;
+			mirrorWait = 8.f;
+			metaPoll = 0.f;
+			resetSync();
+		}
+		mirrorWait = std::max(0.f, mirrorWait - dt);
+		mirrorFlash = std::max(0.f, mirrorFlash - dt);
+		lights[MIRROR_LIGHT].setBrightness(mirrorFlash > 0.f || mirrorPending ? 1.f : 0.f);
 		syncFlash = std::max(0.f, syncFlash - dt);
 		routeTimer -= dt;
 		if (routeTimer <= 0.f) {
@@ -1834,7 +1997,7 @@ struct WingLink : Module {
 			m->outputs[oid(j, OUT_FDR)].setVoltage(fd * 10.f);
 			m->outputs[oid(j, OUT_MUTE)].setVoltage(mu ? 10.f : 0.f);
 			m->lights[j].setBrightness(mu ? 1.f : 0.f);          // MUTE_LIGHT + j (the same on both panels)
-			m->lights[NS + j].setBrightness(so ? 1.f : 0.f);     // SOLO_LIGHT + j
+			m->lights[(m == this ? NSM : NS) + j].setBrightness(so ? 1.f : 0.f);  // SOLO_LIGHT + j
 		}
 
 		// FX models picked on WING-FX
@@ -1896,7 +2059,7 @@ struct WingLink : Module {
 				if (!owner(s, &j))
 					continue;
 				P::Tgt home = P::inputTgt(audioStart + s);
-				if (home.ok()) {
+				if (home.ok() && !st[s].keep) {
 					outbox.push_back(P::tgtNode(home) + string::f(".in.conn.grp=USB,in=%d", usbOf(s)));
 					// (its source is known now: USB n)
 					std::lock_guard<std::mutex> lock(metaMutex);
@@ -2257,16 +2420,27 @@ struct WingLink : Module {
 		while (midiIn.tryPop(&msg, args.frame))
 			onMidi(msg);
 
-		WingLinkX* x = xMod.load();
 		dsp::Frame<MAXCH> fr = {};
+		int used = 0, u0 = usbStart();
 		for (int s = 0; s < NT; s++) {
-			Module* m = s < NS ? (Module*) this : (Module*) x;
-			if (!m)
-				break;
-			float v = m->inputs[iid(s % NS, AUDIO)].getVoltageSum() / 10.f;
-			fr.samples[s] = v;
+			int j;
+			Module* m = owner(s, &j);
+			if (!m) {
+				if (s >= NSM)
+					s += NS - 1 - j;  // (that X isn't there: the next one)
+				continue;
+			}
+			float v = m->inputs[iid(j, AUDIO)].getVoltageSum() / 10.f;
 			st[s].peak = std::max(st[s].peak, std::fabs(v));
+			if (st[s].keep)
+				continue;  // (its channel keeps the WING's own input)
+			int c = usbOf(s) - u0;
+			if (c >= 0 && c < MAXCH) {
+				fr.samples[c] += v;
+				used = std::max(used, c + 1);
+			}
 		}
+		port.wantOutputs = std::max(NSM, used);
 		if (port.deviceNumOutputs > 0 && !port.engineInputBuffer.full())
 			port.engineInputBuffer.push(fr);
 		if (WingIn* im = inMod.load()) {
@@ -2368,9 +2542,14 @@ struct WingLink : Module {
 			json_t* o = json_object();
 			json_object_set_new(o, "type", json_integer(st[s].tType));
 			json_object_set_new(o, "num", json_integer(st[s].tNum));
+			if (st[s].keep)
+				json_object_set_new(o, "keep", json_true());
+			if (st[s].usb > 0)
+				json_object_set_new(o, "usb", json_integer(st[s].usb));
 			json_array_append_new(strips, o);
 		}
 		json_object_set_new(root, "strips", strips);
+		json_object_set_new(root, "layout", json_integer(16));  // (2.10: 16 strips, then 8 per X)
 		json_t* names = json_array();
 		{
 			std::lock_guard<std::mutex> lock(metaMutex);
@@ -2420,8 +2599,15 @@ struct WingLink : Module {
 		audioStart = clamp(geti("audioStart", wingStart), 1, P::NUM_IN);
 		if (json_t* a = json_object_get(root, "strips")) {
 			std::lock_guard<std::mutex> lock(metaMutex);
-			for (int s = 0; s < NT && s < (int) json_array_size(a); s++) {
-				json_t* o = json_array_get(a, s);
+			// (before 2.10: 8 strips, then WING-LINK X's 8: those are strips 17–24 now)
+			bool old = !json_object_get(root, "layout");
+			for (int i = 0; i < NT && i < (int) json_array_size(a); i++) {
+				int s = old && i >= 8 ? i + NSM - 8 : i;
+				if (s >= NT)
+					break;
+				json_t* o = json_array_get(a, i);
+				st[s].keep = json_is_true(json_object_get(o, "keep"));
+				st[s].usb = clamp((int) json_integer_value(json_object_get(o, "usb")), 0, 48);
 				json_t* ty = json_object_get(o, "type");
 				json_t* nu = json_object_get(o, "num");
 				if (ty && nu) {
@@ -2431,7 +2617,7 @@ struct WingLink : Module {
 				}
 				// (2.2: the names were the strips'; now they are the WING channels')
 				json_t* nm = json_object_get(o, "name");
-				if (nm && json_is_string(nm) && json_string_length(nm) > 0 && s < NS) {
+				if (nm && json_is_string(nm) && json_string_length(nm) > 0 && s < 8) {
 					Meta& m = meta[metaKey(target(s))];
 					m.name = json_string_value(nm);
 					m.known = true;
@@ -2495,6 +2681,61 @@ static void staleSat(std::atomic<T*>& slot, WingLink* m) {
 		}
 }
 
+/** (UI thread) Take WING-LINK X into the chain: docked, at its place (1st: next to WING-LINK, 2nd: next to that one …);
+ *  not docked: the first free place. */
+static void dropX(WingLink* h, WingLinkX* x) {
+	for (int k = 0; k < NXM; k++) {
+		WingLinkX* cur = x;
+		if (h->xMods[k].compare_exchange_strong(cur, nullptr))
+			h->wantReset = true;
+	}
+}
+static void takeX(WingLink* h, WingLinkX* x) {
+	int pos = -1;
+	Module* side = x->leftExpander.module;
+	for (int k = 0; k < NXM && side; k++) {
+		if (side == h) {
+			pos = k;
+			break;
+		}
+		if (side->model != modelWingLinkX)
+			break;
+		side = side->leftExpander.module;
+	}
+	int at = -1;
+	for (int k = 0; k < NXM; k++)
+		if (h->xMods[k].load() == x)
+			at = k;
+	if (pos < 0) {
+		if (at >= 0)
+			return;  // (not docked: stays where it is)
+		for (int k = 0; k < NXM && pos < 0; k++) {
+			WingLinkX* cur = h->xMods[k].load();
+			if (!cur || cur->host.load() != h)
+				pos = k;
+		}
+		if (pos < 0)
+			return;  // (the chain is full)
+	}
+	x->chainPos = pos;
+	if (at == pos)
+		return;
+	if (at >= 0)
+		h->xMods[at] = nullptr;
+	WingLinkX* cur = h->xMods[pos].load();
+	if (cur && cur != x && cur->host.load() == h) {
+		// (its place is taken by one not docked: that one moves to a free place)
+		int fr = -1;
+		for (int k = 0; k < NXM && fr < 0; k++)
+			if (k != pos && !h->xMods[k].load())
+				fr = k;
+		if (fr >= 0)
+			h->xMods[fr] = cur;
+	}
+	h->xMods[pos] = x;
+	h->wantReset = true;
+}
+
 WingLink* Satellite::hostSafe() {
 	WingLink* h = host.load();
 	return hostAlive(h) ? h : nullptr;
@@ -2512,10 +2753,8 @@ void Satellite::onRemove(const RemoveEvent& e) {
 		dropSat(h->knobsMod, this);
 		dropSat(h->inMod, this);
 		dropSat(h->recMod, this);
-		if (x) {
-			WingLinkX* cur = x;
-			h->xMod.compare_exchange_strong(cur, nullptr);
-		}
+		if (x)
+			dropX(h, x);
 		if (f) {
 			WingFx* cur = f;
 			h->fxMod.compare_exchange_strong(cur, nullptr);
@@ -2546,11 +2785,11 @@ void Satellite::dataFromJson(json_t* root) {
 
 WingLinkX::WingLinkX() {
 	config(NUM_PARAMS, NS * NCI, NS * NCO, NUM_LIGHTS);
-	configStrips(this, NS);
+	configStrips(this, NSM);
 	configButton(DOWN_PARAM, "Start channel down");
 	configButton(UP_PARAM, "Start channel up");
 	configButton(XSTEP_PARAM, "START CH moves by 1 / 8");
-	configStripMap(this, COL_PARAM, ICON_PARAM, NS);
+	configStripMap(this, COL_PARAM, ICON_PARAM, NSM);
 	noRandomize(this);
 }
 json_t* WingLinkX::dataToJson() {
@@ -2570,6 +2809,9 @@ void WingLinkX::dataFromJson(json_t* root) {
 /** (UI thread) Which WING-LINK a panel belongs to: docked next to it, picked by right-click, or the only one. */
 static WingLink* findHost(Satellite* s) {
 	Module* side = s->dockLeft() ? s->leftExpander.module : s->rightExpander.module;
+	// (2.10) WING-LINK X docked to a WING-LINK X …: the WING-LINK at the chain's start
+	for (int k = 0; k < NXM && side && side->model == modelWingLinkX; k++)
+		side = side->leftExpander.module;
 	if (side && side->model == modelWingLink)
 		return static_cast<WingLink*>(side);
 	int64_t id = s->linkId;
@@ -2609,10 +2851,8 @@ void linkPanels(Satellite* s) {
 	WingLink* h = findHost(s);
 	WingLink* old = s->host.load();
 	if (old != h && hostAlive(old)) {
-		if (WingLinkX* x = dynamic_cast<WingLinkX*>(s)) {
-			WingLinkX* cur = x;
-			old->xMod.compare_exchange_strong(cur, nullptr);
-		}
+		if (WingLinkX* x = dynamic_cast<WingLinkX*>(s))
+			dropX(old, x);
 		if (WingFx* f = dynamic_cast<WingFx*>(s)) {
 			WingFx* cur = f;
 			old->fxMod.compare_exchange_strong(cur, nullptr);
@@ -2630,11 +2870,8 @@ void linkPanels(Satellite* s) {
 	if (!h)
 		return;
 	s->lastId = h->id;
-	if (WingLinkX* x = dynamic_cast<WingLinkX*>(s)) {
-		WingLinkX* cur = h->xMod.load();
-		if (!cur || cur->host.load() != h)
-			h->xMod = x;
-	}
+	if (WingLinkX* x = dynamic_cast<WingLinkX*>(s))
+		takeX(h, x);
 	if (WingFx* f = dynamic_cast<WingFx*>(s)) {
 		WingFx* cur = h->fxMod.load();
 		if (!cur || cur->host.load() != h)
@@ -2861,7 +3098,13 @@ struct ScribbleWidget : OpaqueWidget {
 			else if (h)
 				drawIcon(vg, 0, mm2px(ICON_X), mm2px(ICON_Y), mm2px(ICON_R), FAINT);
 			std::string ch = h ? P::tgtLabel(t) : "CH 1";
-			text(vg, boldFont(), cx, mm2px(10.4f), fixed ? ch + " •" : ch, 7.f, fixed ? TXT : FAINT, NVG_ALIGN_CENTER, 0.3f);
+			// (2.10) and where the WING's channel takes its signal from: "CH 3 · USB 3", "CH 13 · LCL 1"
+			std::string src = h && !fixed ? h->srcLabel(s) : "";
+			bool own = h && h->st[s].keep;
+			if (!src.empty())
+				ch += " · " + src;
+			text(vg, boldFont(), cx, mm2px(10.4f), fixed ? ch + " •" : ch, ch.size() > 12 ? 6.f : 7.f,
+			     fixed ? TXT : (own ? nvgRGB(0x3d, 0xc9, 0xff) : FAINT), NVG_ALIGN_CENTER, 0.2f);
 		}
 		OpaqueWidget::drawLayer(args, layer);
 	}
@@ -2987,92 +3230,107 @@ struct MeterWidget : Widget {
 	}
 };
 
-static void addStrips(ModuleWidget* w, Module* module, int base, std::function<WingLink*()> getHost, int colParam, int iconParam) {
-	const float* fader[NS] = {L::FADER1, L::FADER2, L::FADER3, L::FADER4, L::FADER5, L::FADER6, L::FADER7, L::FADER8};
-	const float* pan[NS] = {L::PAN1, L::PAN2, L::PAN3, L::PAN4, L::PAN5, L::PAN6, L::PAN7, L::PAN8};
-	const float* fx1[NS] = {L::FX1_1, L::FX1_2, L::FX1_3, L::FX1_4, L::FX1_5, L::FX1_6, L::FX1_7, L::FX1_8};
-	const float* fx2[NS] = {L::FX2_1, L::FX2_2, L::FX2_3, L::FX2_4, L::FX2_5, L::FX2_6, L::FX2_7, L::FX2_8};
-	const float* mute[NS] = {L::MUTE1, L::MUTE2, L::MUTE3, L::MUTE4, L::MUTE5, L::MUTE6, L::MUTE7, L::MUTE8};
-	const float* solo[NS] = {L::SOLO1, L::SOLO2, L::SOLO3, L::SOLO4, L::SOLO5, L::SOLO6, L::SOLO7, L::SOLO8};
-	const float* scrib[NS] = {L::SCRIB1, L::SCRIB2, L::SCRIB3, L::SCRIB4, L::SCRIB5, L::SCRIB6, L::SCRIB7, L::SCRIB8};
-	const float* vu[NS] = {L::VU1, L::VU2, L::VU3, L::VU4, L::VU5, L::VU6, L::VU7, L::VU8};
-	const float* audio[NS] = {L::AUDIO1, L::AUDIO2, L::AUDIO3, L::AUDIO4, L::AUDIO5, L::AUDIO6, L::AUDIO7, L::AUDIO8};
-	const float* cvf[NS] = {L::CV_FDR1, L::CV_FDR2, L::CV_FDR3, L::CV_FDR4, L::CV_FDR5, L::CV_FDR6, L::CV_FDR7, L::CV_FDR8};
-	const float* cvp[NS] = {L::CV_PAN1, L::CV_PAN2, L::CV_PAN3, L::CV_PAN4, L::CV_PAN5, L::CV_PAN6, L::CV_PAN7, L::CV_PAN8};
-	const float* cv1[NS] = {L::CV_FX1_1, L::CV_FX1_2, L::CV_FX1_3, L::CV_FX1_4, L::CV_FX1_5, L::CV_FX1_6, L::CV_FX1_7, L::CV_FX1_8};
-	const float* cv2[NS] = {L::CV_FX2_1, L::CV_FX2_2, L::CV_FX2_3, L::CV_FX2_4, L::CV_FX2_5, L::CV_FX2_6, L::CV_FX2_7, L::CV_FX2_8};
-	const float* of[NS] = {L::OUT_FDR1, L::OUT_FDR2, L::OUT_FDR3, L::OUT_FDR4, L::OUT_FDR5, L::OUT_FDR6, L::OUT_FDR7, L::OUT_FDR8};
-	const float* om[NS] = {L::OUT_MUTE1, L::OUT_MUTE2, L::OUT_MUTE3, L::OUT_MUTE4, L::OUT_MUTE5, L::OUT_MUTE6, L::OUT_MUTE7, L::OUT_MUTE8};
-	for (int j = 0; j < NS; j++) {
-		w->addParam(createParamCentered<WingFader>(mm(fader[j]), module, pid(j, FADER)));
-		w->addParam(createParamCentered<GSmallKnob>(mm(pan[j]), module, pid(j, PAN)));
-		w->addParam(createParamCentered<GSmallKnob>(mm(fx1[j]), module, pid(j, FX1)));
-		w->addParam(createParamCentered<GSmallKnob>(mm(fx2[j]), module, pid(j, FX2)));
-		w->addParam(createLightParamCentered<Lit<0xff, 0x6b, 0x5b>>(mm(mute[j]), module, pid(j, MUTE), j));
-		w->addParam(createLightParamCentered<Lit<0xff, 0xd8, 0x4a>>(mm(solo[j]), module, pid(j, SOLO), NS + j));
-		w->addInput(createInputCentered<PJ301MPort>(mm(audio[j]), module, iid(j, AUDIO)));
-		w->addInput(createInputCentered<PJ301MPort>(mm(cvf[j]), module, iid(j, CV_FDR)));
-		w->addInput(createInputCentered<PJ301MPort>(mm(cvp[j]), module, iid(j, CV_PAN)));
-		w->addInput(createInputCentered<PJ301MPort>(mm(cv1[j]), module, iid(j, CV_FX1)));
-		w->addInput(createInputCentered<PJ301MPort>(mm(cv2[j]), module, iid(j, CV_FX2)));
-		w->addOutput(createOutputCentered<PJ301MPort>(mm(of[j]), module, oid(j, OUT_FDR)));
-		w->addOutput(createOutputCentered<PJ301MPort>(mm(om[j]), module, oid(j, OUT_MUTE)));
+/** (2.10) A strip's widgets follow its place: WING-LINK X's strips are 17–24, 25–32 … by its place in the chain. */
+struct StripIndex : Widget {
+	std::function<int()> base;
+	int j = 0;
+	std::vector<int*> to;
+	void step() override {
+		int v = base() + j;
+		for (int* p : to)
+			*p = v;
+		Widget::step();
+	}
+};
+
+static void addStrips(ModuleWidget* w, Module* module, std::function<int()> getBase, int n, std::function<WingLink*()> getHost,
+                      int colParam, int iconParam) {
+	// (the strips are the same on both panels, one every SP mm: strip 1's places, moved)
+	auto at = [](const float* p, int j) { return Vec(p[0] + j * wllayout::SP, p[1]); };
+	auto mmAt = [&](const float* p, int j) { return mm2px(at(p, j)); };
+	for (int j = 0; j < n; j++) {
+		StripIndex* ix = new StripIndex;
+		ix->base = getBase;
+		ix->j = j;
+		w->addChild(ix);
+		const float* sc4 = L::SCRIB1;
+		const float* vu4 = L::VU1;
+		int base = getBase();
+		w->addParam(createParamCentered<WingFader>(mmAt(L::FADER1, j), module, pid(j, FADER)));
+		w->addParam(createParamCentered<GSmallKnob>(mmAt(L::PAN1, j), module, pid(j, PAN)));
+		w->addParam(createParamCentered<GSmallKnob>(mmAt(L::FX1_1, j), module, pid(j, FX1)));
+		w->addParam(createParamCentered<GSmallKnob>(mmAt(L::FX2_1, j), module, pid(j, FX2)));
+		w->addParam(createLightParamCentered<Lit<0xff, 0x6b, 0x5b>>(mmAt(L::MUTE1, j), module, pid(j, MUTE), j));
+		w->addParam(createLightParamCentered<Lit<0xff, 0xd8, 0x4a>>(mmAt(L::SOLO1, j), module, pid(j, SOLO), n + j));
+		w->addInput(createInputCentered<PJ301MPort>(mmAt(L::AUDIO1, j), module, iid(j, AUDIO)));
+		w->addInput(createInputCentered<PJ301MPort>(mmAt(L::CV_FDR1, j), module, iid(j, CV_FDR)));
+		w->addInput(createInputCentered<PJ301MPort>(mmAt(L::CV_PAN1, j), module, iid(j, CV_PAN)));
+		w->addInput(createInputCentered<PJ301MPort>(mmAt(L::CV_FX1_1, j), module, iid(j, CV_FX1)));
+		w->addInput(createInputCentered<PJ301MPort>(mmAt(L::CV_FX2_1, j), module, iid(j, CV_FX2)));
+		w->addOutput(createOutputCentered<PJ301MPort>(mmAt(L::OUT_FDR1, j), module, oid(j, OUT_FDR)));
+		w->addOutput(createOutputCentered<PJ301MPort>(mmAt(L::OUT_MUTE1, j), module, oid(j, OUT_MUTE)));
+		Vec sp = at(sc4, j), sz(sc4[2], sc4[3]);
 
 		ScribbleWidget* sc = new ScribbleWidget;
-		sc->box.pos = mm2px(Vec(scrib[j][0], scrib[j][1]));
-		sc->box.size = mm2px(Vec(scrib[j][2], scrib[j][3]));
+		sc->box.pos = mm2px(sp);
+		sc->box.size = mm2px(sz);
 		sc->s = base + j;
 		sc->getHost = getHost;
 		w->addChild(sc);
+		ix->to.push_back(&sc->s);
 		// MIDI-MAP (Umbau 2026): the colour bar and the icon as buttons of their own (over the scribble strip)
-		int ss = base + j;
-		MapButton* cb = createParam<MapButton>(mm2px(Vec(scrib[j][0], scrib[j][1])), module, colParam + j);
-		cb->box.size = mm2px(Vec(scrib[j][2], 2.6f));
+		MapButton* cb = createParam<MapButton>(mm2px(sp), module, colParam + j);
+		cb->box.size = mm2px(Vec(sz.x, 2.6f));
 		cb->under = sc;
 		cb->act = [=]() {
+			int ss = getBase() + j;
 			if (WingLink* h = getHost())
 				h->setColour(ss, h->getMeta(ss).colour % P::NUM_COLOURS + 1);
 		};
 		w->addParam(cb);
-		MapButton* ib = createParam<MapButton>(mm2px(Vec(scrib[j][0], scrib[j][1] + 2.6f)), module, iconParam + j);
+		MapButton* ib = createParam<MapButton>(mm2px(sp.plus(Vec(0.f, 2.6f))), module, iconParam + j);
 		ib->box.size = mm2px(Vec(ICON_W, 9.f - 2.6f));
 		ib->under = sc;
 		ib->act = [=]() {
+			int ss = getBase() + j;
 			if (WingLink* h = getHost())
 				h->setIcon(ss, P::nextIconGroup(h->getMeta(ss).icon));
 		};
 		w->addParam(ib);
 		NameField* nf = new NameField;
-		nf->box.pos = mm2px(Vec(scrib[j][0] + 5.4f, scrib[j][1] + 3.4f));
-		nf->box.size = mm2px(Vec(scrib[j][2] - 5.8f, 4.4f));
+		nf->box.pos = mm2px(sp.plus(Vec(5.4f, 3.4f)));
+		nf->box.size = mm2px(Vec(sz.x - 5.8f, 4.4f));
 		nf->s = base + j;
 		nf->getHost = getHost;
 		w->addChild(nf);
+		ix->to.push_back(&nf->s);
 		MeterWidget* mw = new MeterWidget;
-		mw->box.pos = mm2px(Vec(vu[j][0], vu[j][1]));
-		mw->box.size = mm2px(Vec(vu[j][2], vu[j][3]));
+		mw->box.pos = mm2px(at(vu4, j));
+		mw->box.size = mm2px(Vec(vu4[2], vu4[3]));
 		mw->s = base + j;
 		mw->getHost = getHost;
 		w->addChild(mw);
+		ix->to.push_back(&mw->s);
 		// greyed when it means nothing for what the strip controls
 		auto grey = [&](const float* p, int f, float r) {
 			GreyWidget* g = new GreyWidget;
 			g->box.size = mm2px(Vec(2 * r, 2 * r));
-			g->box.pos = mm(p).minus(g->box.size.div(2));
+			g->box.pos = mmAt(p, j).minus(g->box.size.div(2));
 			g->s = base + j;
 			g->f = f;
 			g->getHost = getHost;
 			w->addChild(g);
+			ix->to.push_back(&g->s);
 		};
-		grey(pan[j], PAN, 4.4f);
-		grey(fx1[j], FX1, 4.4f);
-		grey(fx2[j], FX2, 4.4f);
-		grey(solo[j], SOLO, 4.0f);
+		grey(L::PAN1, PAN, 4.4f);
+		grey(L::FX1_1, FX1, 4.4f);
+		grey(L::FX2_1, FX2, 4.4f);
+		grey(L::SOLO1, SOLO, 4.0f);
 		for (int k = 0; k < 2; k++) {
 			LetterWidget* l = new LetterWidget;
 			l->letter = k ? "S" : "M";
 			l->box.size = mm2px(Vec(6.f, 6.f));
-			l->box.pos = mm(k ? solo[j] : mute[j]).minus(l->box.size.div(2));
+			l->box.pos = mmAt(k ? L::SOLO1 : L::MUTE1, j).minus(l->box.size.div(2));
 			w->addChild(l);
 		}
 	}
@@ -3101,14 +3359,15 @@ struct StatusDisplay : Widget {
 			NVGcontext* vg = args.vg;
 			float x = mm2px(3.f);
 			if (!module) {
-				text(vg, boldFont(), x, mm2px(4.6f), "CH 1 – 8", 12.f, WHITE, NVG_ALIGN_LEFT, 0.5f);
+				text(vg, boldFont(), x, mm2px(4.6f), "CH 1 – 16", 12.f, WHITE, NVG_ALIGN_LEFT, 0.5f);
 				Widget::drawLayer(args, layer);
 				return;
 			}
-			int a = module->wingStart, b = std::min(P::NUM_IN, a + NS - 1);
+			int a = module->wingStart, b = std::min(P::NUM_IN, a + NSM - 1);
 			std::string chs = P::label(a) + " – " + P::label(b);
-			if (module->xMod.load() && a + NS <= P::NUM_IN)
-				chs += "  +  " + P::label(a + NS) + " – " + P::label(std::min(P::NUM_IN, a + NT - 1));
+			int nx = module->numX();
+			if (nx > 0)
+				chs += string::f("  +  %d X", nx);
 			text(vg, boldFont(), x, mm2px(4.6f), chs, 11.f, WHITE, NVG_ALIGN_LEFT, 0.4f);
 			std::string stx;
 			NVGcolor c;
@@ -3141,9 +3400,11 @@ struct StatusDisplay : Widget {
 					c = WARN;
 				}
 				else if (module->routeWrong) {
-					stx = "●  WING ROUTING ≠ RACK · PRESS SYNC";
+					stx = "●  WING ROUTING ≠ RACK · SYNC OR MIRROR";
 					c = WARN;
 				}
+				else if (module->mirrorPending)
+					stx = "●  MIRROR: READING THE WING …", c = ACCENT;
 				if (module->logLeft > 0.f)
 					stx = string::f("●  LOGGING MIDI … %.0f s", module->logLeft.load()), c = ACCENT;
 			}
@@ -3165,14 +3426,20 @@ struct StatusDisplay : Widget {
 				au = string::f("AUDIO: no USB %d on the device (48 USB ch.)", u);
 			else if (module->smallDevice()) {
 				// the DAW (Rack as a plugin): its outputs 1–16; the DAW routes them to the WING's USB channels
-				int n = std::min(module->xMod.load() ? NT : NS, nOut);
+				int n = std::min(module->stripsNow(), nOut);
 				const std::string& dn = module->driverName;
 				au = string::f("AUDIO → %s 1–%d (to WING USB %d–%d IN)", dn.find("DAW") != std::string::npos ? "DAW" : "OUT", n, u,
 				               u + n - 1);
 			}
-			else
-				au = string::f("AUDIO → USB %d–%d IN · %.0f kHz · %s", u, u + (module->xMod.load() ? NT : NS) - 1,
-				               module->port.deviceSampleRate / 1000.f, module->audioName.c_str());
+			else {
+				int lo = 0, hi = 0;
+				std::string sum = module->audioSummary(0, NSM, &lo, &hi);
+				if (sum.find("WING INPUTS") != std::string::npos)
+					au = "AUDIO → " + sum;  // (2.10: some channels keep the WING's own inputs)
+				else
+					au = string::f("AUDIO → USB %d–%d IN · %.0f kHz · %s", lo > 0 ? lo : u, lo > 0 ? hi : u + NSM - 1,
+					               module->port.deviceSampleRate / 1000.f, module->audioName.c_str());
+			}
 			text(vg, boldFont(), x, mm2px(10.2f), au.substr(0, 52), 6.f, DIM, NVG_ALIGN_LEFT, 0.3f);
 		}
 		Widget::drawLayer(args, layer);
@@ -3330,6 +3597,10 @@ struct WingLinkWidget : ModuleWidget {
 		addParam(createLightParamCentered<VCVLightBezel<ColorLight<0xff, 0x6b, 0x5b>>>(mm(L::SYNC), module,
 		                                                                               WingLink::SYNC_PARAM,
 		                                                                               WingLink::SYNC_LIGHT));
+		// 2.10: MIRROR (WING › RACK), next to SYNC (RACK › WING)
+		addParam(createLightParamCentered<VCVLightBezel<ColorLight<0x3d, 0xc9, 0xff>>>(mm(L::MIRROR), module,
+		                                                                               WingLink::MIRROR_PARAM,
+		                                                                               WingLink::MIRROR_LIGHT));
 		StatusDisplay* d = new StatusDisplay;
 		d->module = module;
 		d->box.pos = mm2px(Vec(L::DISPLAY[0], L::DISPLAY[1]));
@@ -3365,7 +3636,7 @@ struct WingLinkWidget : ModuleWidget {
 		tw->box.size = mm2px(Vec(L::TRACKS[2] + 2.8f, 2.8f));
 		tw->box.pos = mm2px(Vec(L::TRACKS[0] - 1.4f, L::TRACKS[1] - 1.4f));
 		addParam(tw);
-		addStrips(this, module, 0, [module]() { return module; }, WingLink::COL_PARAM, WingLink::ICON_PARAM);
+		addStrips(this, module, []() { return 0; }, NSM, [module]() { return module; }, WingLink::COL_PARAM, WingLink::ICON_PARAM);
 	}
 
 	void step() override {
@@ -3402,11 +3673,10 @@ struct WingLinkWidget : ModuleWidget {
 		m->audioName = m->port.getDeviceId() >= 0 ? m->port.getDeviceName(m->port.getDeviceId()) : "";
 		m->driverName = m->port.getDriverName();
 		// panels that no longer point here
-		if (WingLinkX* x = m->xMod.load())
-			if (x->host.load() != m) {
-				WingLinkX* cur = x;
-				m->xMod.compare_exchange_strong(cur, nullptr);
-			}
+		for (int k = 0; k < NXM; k++)
+			if (WingLinkX* x = m->xMods[k].load())
+				if (x->host.load() != m)
+					dropX(m, x);
 		if (WingFx* f = m->fxMod.load())
 			if (f->host.load() != m) {
 				WingFx* cur = f;
@@ -3489,12 +3759,19 @@ struct WingLinkWidget : ModuleWidget {
 		menu->addChild(createSubmenuItem("USB channels", m->usbMode.load() == 0 ? "same as the WING channels" :
 		                                 string::f("from USB %d", m->usbMode.load()), [=](Menu* sub) {
 			sub->addChild(createCheckMenuItem("Same as the WING channels (CH 1 ← USB 1)", "",
-			                                  [=]() { return m->usbMode.load() == 0; }, [=]() { m->usbMode = 0; }));
+			                                  [=]() { return m->usbMode.load() == 0; }, [=]() { m->usbMode = 0; m->clearOwnUsb(); }));
 			for (int u = 1; u <= 41; u += 8)
 				sub->addChild(createCheckMenuItem(string::f("From USB %d", u), "", [=]() { return m->usbMode.load() == u; },
-				                                  [=]() { m->usbMode = u; }));
+				                                  [=]() { m->usbMode = u; m->clearOwnUsb(); }));
 			sub->addChild(new MenuSeparator);
 			sub->addChild(createMenuLabel("SYNC routes the WING channels to these USB inputs"));
+			sub->addChild(new MenuSeparator);
+			int nk = 0;
+			for (int s = 0; s < NT; s++)
+				nk += m->st[s].keep ? 1 : 0;
+			sub->addChild(createMenuItem(string::f("Channels on the WING's own inputs: send AUDIO there too (%d)", nk), "",
+			                             [=]() { m->clearKeep(); }, nk == 0));
+			sub->addChild(createMenuLabel("(MIRROR keeps them: SYNC leaves them as they are)"));
 		}));
 		menu->addChild(createSubmenuItem("MIDI from the WING", m->midiIn.getDeviceId() >= 0 ?
 		                                 m->midiIn.getDeviceName(m->midiIn.getDeviceId()) : "none",
@@ -3554,7 +3831,8 @@ struct WingLinkWidget : ModuleWidget {
 		}
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Click a strip's colour bar or icon to change it, type its name"));
-		menu->addChild(createMenuLabel("WING-LINK X (8 more channels) and WING-FX link by themselves"));
+		menu->addChild(createMenuLabel("MIRROR: everything from the WING (also which USB input each channel takes)"));
+		menu->addChild(createMenuLabel("WING-LINK X (8 more channels each, chainable) and WING-FX link by themselves"));
 	}
 };
 
@@ -3566,25 +3844,32 @@ struct XDisplay : Widget {
 			float x = mm2px(3.f);
 			WingLink* h = module ? module->hostSafe() : nullptr;
 			if (!h) {
-				text(vg, boldFont(), x, mm2px(4.6f), module ? "NOT LINKED" : "CH 9 – 16", 11.f, module ? WARN : WHITE,
+				text(vg, boldFont(), x, mm2px(4.6f), module ? "NOT LINKED" : "CH 17 – 24", 11.f, module ? WARN : WHITE,
 				     NVG_ALIGN_LEFT, 0.4f);
 				if (module)
 					text(vg, boldFont(), x, mm2px(8.1f), "●  right-click › Connect to WING-LINK", 6.4f, WARN, NVG_ALIGN_LEFT, 0.3f);
 			}
 			else {
-				int a = h->xStartNow();
+				int pos = -1;
+				for (int k = 0; k < NXM; k++)
+					if (h->xMods[k].load() == module)
+						pos = k;
+				int a = h->xStartNow(std::max(0, pos));
 				std::string chs = a > P::NUM_IN ? "NO CHANNELS LEFT"
 				                                : P::label(a) + " – " + P::label(std::min(P::NUM_IN, a + NS - 1));
 				text(vg, boldFont(), x, mm2px(4.6f), chs, 11.f, WHITE, NVG_ALIGN_LEFT, 0.4f);
-				bool live = h->xMod.load() == module;
-				std::string st = !live ? "●  WING-LINK already has a WING-LINK X"
-				                       : (module->xStart > 0 ? "●  LINKED · OWN START CH" : "●  LINKED · FOLLOWS WING-LINK");
+				bool live = pos >= 0;
+				int nx = std::max(h->numX(), pos + 1);
+				std::string st = !live ? string::f("●  CHAIN FULL (%d WING-LINK X)", NXM)
+				                       : string::f("●  LINKED · X %d OF %d", pos + 1, nx) +
+				                             (module->xStart > 0 ? " · OWN START CH" : "");
 				text(vg, boldFont(), x, mm2px(8.1f), st, 6.4f, live ? OK : WARN, NVG_ALIGN_LEFT, 0.3f);
-				int u = h->usbStart() + NS;
+				int s0 = NSM + NS * std::max(0, pos), lo = 0, hi = 0;
+				std::string sum = h->audioSummary(s0, s0 + NS, &lo, &hi);
 				std::string au = h->smallDevice() ? string::f("AUDIO → %s %d–%d (to WING USB %d–%d IN)",
 				                                              h->driverName.find("DAW") != std::string::npos ? "DAW" : "OUT",
-				                                              NS + 1, NT, u, u + NS - 1)
-				                                  : string::f("AUDIO → USB %d–%d IN", u, u + NS - 1);
+				                                              lo - h->usbStart() + 1, hi - h->usbStart() + 1, lo, hi)
+				                                  : "AUDIO → " + (sum.empty() ? std::string("—") : sum);
 				text(vg, boldFont(), x, mm2px(10.2f), au, 6.f, DIM, NVG_ALIGN_LEFT, 0.3f);
 			}
 		}
@@ -3613,7 +3898,8 @@ struct WingLinkXWidget : ModuleWidget {
 		sw->box.size = mm2px(Vec(wllayout::wlx::STEP[2], wllayout::wlx::STEP[3]));
 		addChild(sw);
 		addStepMap(this, sw, module, WingLinkX::XSTEP_PARAM);
-		addStrips(this, module, NS, [module]() { return module ? module->hostSafe() : nullptr; }, WingLinkX::COL_PARAM,
+		addStrips(this, module, [module]() { return NSM + NS * (module ? clamp(module->chainPos.load(), 0, NXM - 1) : 0); }, NS,
+		          [module]() { return module ? module->hostSafe() : nullptr; }, WingLinkX::COL_PARAM,
 		          WingLinkX::ICON_PARAM);
 	}
 	void step() override {
@@ -3678,19 +3964,22 @@ Meta hostMetaOf(WingLink* h, int key) {
 	return it == h->meta.end() ? Meta() : it->second;
 }
 std::string hostStripLabel(WingLink* h, int s) { return h ? P::tgtLabel(h->target(s)) : ""; }
-bool hostHasX(WingLink* h) { return h && h->xMod.load(); }
+bool hostHasX(WingLink* h) { return h && h->numX() > 0; }
+int hostStrips(WingLink* h) { return h ? h->stripsNow() : NSM; }
 
 // ---------------------------------------------------------------- for WING-REC (src/WingRec.cpp)
 bool hostStripActive(WingLink* h, int s) {
 	if (!h || s < 0 || s >= NT)
 		return false;
-	return s < NS || h->xMod.load() != nullptr;
+	int j;
+	return h->owner(s, &j) != nullptr;
 }
 float hostStripAudio(WingLink* h, int s) {
 	if (!h || s < 0 || s >= NT)
 		return 0.f;
-	Module* m = s < NS ? (Module*) h : (Module*) h->xMod.load();
-	return m ? m->inputs[iid(s % NS, AUDIO)].getVoltageSum() / 10.f : 0.f;
+	int j;
+	Module* m = h->owner(s, &j);
+	return m ? m->inputs[iid(j, AUDIO)].getVoltageSum() / 10.f : 0.f;
 }
 Meta hostStripMeta(WingLink* h, int s) {
 	if (!h || s < 0 || s >= NT)
