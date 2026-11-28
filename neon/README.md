@@ -1,5 +1,14 @@
 # GENRA NEON PUNK
 
+Plugin **GENRA Neon Punk** (slug `GenraNeon`, version **2.3.0**), part of the repo
+[Genra-for-Vcv](https://github.com/Camillowup/Genra-for-Vcv).
+
+| | | |
+|---|---|---|
+| ![WELLE](docs/panels/welle.png) | ![NEBEL](docs/panels/nebel.png) | ![WOGE](docs/panels/woge.png) |
+| ![PULS](docs/panels/puls.png) | ![GLAS](docs/panels/glas.png) | ![FLUT](docs/panels/flut.png) |
+| ![KEHLE](docs/panels/kehle.png) | | |
+
 The neon modules of the GENRA family for VCV Rack (brand **Genra**), in their own look: **NEON-TERRAIN** – dark violet
 glass, pink to cyan neon, a glitch title, knobs with glowing value arcs, hexagon jacks in coloured groups. All labels and
 menus are in English; the module names stay German.
@@ -16,6 +25,16 @@ menus are in English; the module names stay German.
 
 All follow **GENRA TECHNO** and **GENRA CHOP** without cables (right-click › Follow; presets change with the genre),
 take MIDI-MAP on every knob, button, field and the preset field, and have many CV inputs (no built-in LFO: patch one).
+Below, “GENRA” means the GENRA TECHNO or GENRA CHOP the module follows.
+
+## Installing
+
+Download the file for your system from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases)
+(tags `GenraNeon-v…`): `GenraNeon-2.x.x-win-x64.vcvplugin` (Windows), `…-lin-x64` (Linux), `…-mac-arm64` (Mac with
+Apple chip) or `…-mac-x64` (Mac with Intel). Put it into the plugins folder of the Rack user folder (Rack › Help ›
+Open user folder, then `plugins-<system>`) and restart Rack. Windows is tested; Linux and Mac are built but not tested
+yet. Development builds: under **Actions**, the green run of *Build GENRA Neon Punk*, artifacts `neon-windows`,
+`neon-linux`, `neon-mac-arm64`, `neon-mac-x64`.
 
 ## WELLE
 
@@ -98,15 +117,15 @@ does not click. Own presets: right-click › Save preset as …
 
 ## KEHLE
 
-**KEHLE** is a neon vocoder for VCV Rack, in the NEON-TERRAIN look of the GENRA family. For now it is a test plugin
-of its own; once it works it moves into GENRA Neon Punk.
+**KEHLE** (24 HP) is a neon vocoder in the NEON-TERRAIN look. Until 2.3.0 it was a test plugin of its own (GENRA
+Kehle); now it is part of GENRA Neon Punk.
 
 ### Patching
 - **MOD**: the voice. Your microphone comes in through Rack's *Audio* module (choose your audio interface, take the
   input your mic is on) and goes from there into MOD. CANTA or LIED work too.
 - **CAR L / CAR R**: the carrier, a synth that will speak (SCHMELZ, WELLE …). CAR R unplugged: the left one.
 - Nothing in CAR: the **built-in carrier** (CARRIER field: SAW CHORD, PULSE, STRINGS, NOISE) plays the notes on
-  **V/OCT + GATE** (polyphonic: chords). Follow GENRA (right-click) plays GENRA's pads. Nothing patched at all: a
+  **V/OCT + GATE** (polyphonic: chords). Follow (right-click) plays the pads of GENRA TECHNO or GENRA CHOP. Nothing patched at all: a
   C minor chord, so it speaks right away.
 
 ### Controls
@@ -134,4 +153,4 @@ g++ -O2 -std=c++11 -I. test/kehle_test.cpp -o kehle_test && ./kehle_test  # KEHL
 ```
 
 Panels: `tools/neon_panel.py real` (KEHLE: `tools/kehle_panel.py`) writes `res/*.svg` and `src/*/…Layout.hpp`; `preview` writes `docs/panels/`.
-GitHub Actions builds Windows on every push (Mac by hand: Actions › Run workflow). License: GPL-3.0-only.
+GitHub Actions builds Windows, Linux and Mac on every change (`.github/workflows/build-neon.yml`). License: GPL-3.0-only.

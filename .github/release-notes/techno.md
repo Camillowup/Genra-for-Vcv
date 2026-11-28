@@ -1,9 +1,8 @@
-GENRA TECHNO ist jetzt ein vollständiges Paket mit allem, was man für Techno in VCV Rack braucht.
+GENRA TECHNO is now a complete package with everything for techno in VCV Rack.
 
-- **Seite SONG im Hauptmodul**: Das alte Modul TECHNO ABLAUF steckt jetzt im Hauptmodul, mit grossen Pattern-Pads,
-  Songliste und VARIATION.
-- **GRID**: das gemeinsame GRID mit allen 5 Spuren (STAB und ATMO als Akkorde), RATCHET, SOLO, Sperre, NEW TRACK und
-  GEN TRACK.
-- **Neu im Paket (TECHNO-Look):** FX (HALL, ECHO, Takt von TECHNO), SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ und
-  **MAP-X TECHNO** mit fertigen Belegungen (MIDImix, MPD218, Launchpad X).
-- KUGEL: BALL X / Y per MIDI-MAP.
+- **Page SONG in the main module**: the former module TECHNO ABLAUF is part of the main module now, with large pattern
+  pads, song list and VARIATION.
+- **GRID**: the shared GRID on all 5 tracks (STAB and ATMO as chords), RATCHET, SOLO, lock, NEW TRACK and GEN TRACK.
+- **New in the package (TECHNO look):** FX (HALL, ECHO, in TECHNO's tempo), SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ
+  and **MAP-X TECHNO** with ready-made maps (MIDImix, MPD218, Launchpad X).
+- KUGEL: BALL X / Y by MIDI-MAP.

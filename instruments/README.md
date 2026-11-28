@@ -1,188 +1,258 @@
-# GENRA Instruments – Plugin für VCV Rack 2
+# GENRA Instruments – plugin for VCV Rack 2
 
-Die Instrumente der GENRA-Familie als eigenes Plugin: K-WASUB, GOLANA, UMLAUF, MONK, VOICE und ANIMAL (je mit ihren FX-Expandern, VOICE mit VOICE BEND), seit 2.38.0 dazu MATH, KURBEL, SWARM, LIED, CANTA, MIAOU, SAURUS, FUMI und KESSEL mit KESSEL FX (vorher im Testplugin GENRA Test). Im Rack-Browser stehen sie unter derselben Marke **Genra** wie das GENRA-Plugin (Sequencer, ABLAUF, GENRA BOX, ABLAUF MINI, MIX, GENRA FX, SCHLAG, DRUM-X, GRUND, MONO, FUNKE, SCHMELZ). Plugin-Version **2.38.0** (immer dieselbe wie GENRA; Windows und macOS); der Code liegt im Ordner `instruments/` des GENRA-Repos.
+The instruments of the GENRA family as a plugin of their own: 22 modules, most of them ports of open-source firmwares,
+all in the look of GENRA TECHNO, each in its own colour. In the Rack browser they are under the brand **Genra**, next
+to GENRA CHOP, GENRA TECHNO and GENRA Neon Punk. Plugin version **2.42.0** (Windows, Linux, Mac); the code is in the
+folder `instruments/` of the repo Genra-for-Vcv.
 
-| Modul | Breite | Farbe | Was es ist |
+![All GENRA Instruments](../docs/readme/instruments/00_overview.jpg)
+
+| Module | Width | Colour | What it is |
 |---|---|---|---|
-| **K-WASUB** + **FX** | 38 / 41 HP | säuregrün | Modern-Bass-Synth aus der FM-1-Firmware K-WASUB, mit Effekt-Expander |
-| **GOLANA** + **FX** | 45 / 14 HP | cyan | Analoger Poly-Synth aus der FM-1-Firmware Golana, mit Effekt-Expander |
-| **JIANT VOICE** + **BEND** | 24 / 10 HP | rot | Formant-Sänger aus der JIANT-FM-Firmware, dazu SPELL (LPC-Sprechstimme aus SPELLBOX) mit Bending-Expander |
-| **JIANT ANIMAL** | 22 HP | grün | Tierrufe aus physikalischen Modellen (JIANT FM) |
-| **MONK** | 26 HP | safran | Vokal-Synth aus der FM-1-Firmware MONK-1 |
-| **UMLAUF** + **FX** | 54 / 39 HP | Sith-Rot | Orbit-Vektor-Synth mit der Engine von VADER, mit Expander |
-| **MATH** | 22 HP | Violett-Rosa | Bytebeat/Floatbeat aus der JIANT-FM-Firmware, gespielt (KEYS) oder frei laufend (THRU) |
-| **KURBEL** | 24 HP | dunkles Orange | Drehleier (und Schalmei) aus ESTAMPIE, mit Kurbel per Regler und CV |
-| **SWARM** | 23 HP | Petrol | Drone aus einem Schwarm virtueller Funkgeräte (JIANT FM) |
-| **LIED** | 25 HP | – | Textsänger auf eSpeak NG: singt einen Liedtext in vielen Sprachen |
-| **CANTA** | 26 HP | Koralle | Japanische Sing-Engine aus MIKU-FM, mit vier eigenen Pixel-Sängerinnen |
-| **MIAOU** | 19 HP | Flieder | Spielzeug-Klänge und Miau-Stimme aus MIAOU |
-| **SAURUS** | 22 HP | Echsengrün | Kreaturenrufe aus PALEOTONE |
-| **FUMI** | 25 HP | Indigo | Shigin-Begleitung und Koto aus FuMi-1, mit alten Stimmungen |
-| **KESSEL** + **FX** | 26 / 12 HP | Drumspur | Drum-Modul mit der Klang-Engine der LXR-Firmware, mit Effekt-Expander |
+| **K-WASUB** + **FX** | 38 / 41 HP | acid green | Modern bass synth from the FM-1 firmware K-WASUB, with effect expander |
+| **GOLANA** + **FX** | 45 / 14 HP | cyan | Analog-style poly synth from the FM-1 firmware Golana, with effect expander |
+| **GRUND** + **FX** | 30 / 14 HP | green | Bass voice: 10 models from upright to 808, amps, with effect expander |
+| **JIANT VOICE** + **BEND** | 24 / 10 HP | red | Formant singer from the JIANT FM firmware, plus SPELL (LPC talking voice from SPELLBOX) with a bending expander |
+| **JIANT ANIMAL** | 22 HP | green | Animal calls from physical models (JIANT FM) |
+| **MONK** | 26 HP | saffron | Vocal synth from the FM-1 firmware MONK-1 |
+| **UMLAUF** + **FX** | 54 / 39 HP | Sith red | Orbit vector synth with the engine of VADER, with expander |
+| **MATH** | 22 HP | violet-pink | Bytebeat/floatbeat from the JIANT FM firmware, played (KEYS) or running freely (THRU) |
+| **KURBEL** | 24 HP | dark orange | Hurdy-gurdy (and shawm) from ESTAMPIE, cranked by knob and CV |
+| **SWARM** | 23 HP | petrol | Drone from a swarm of virtual radio devices (JIANT FM) |
+| **LIED** | 25 HP | – | Text singer on eSpeak NG: sings lyrics in many languages |
+| **CANTA** | 26 HP | coral | Japanese singing engine from MIKU-FM, with four pixel singers of its own |
+| **MIAOU** | 19 HP | lilac | Toy sounds and a meow voice from MIAOU |
+| **SAURUS** | 22 HP | lizard green | Creature calls from PALEOTONE |
+| **FUMI** | 25 HP | indigo | Shigin accompaniment and koto from FuMi-1, with old temperaments |
+| **KESSEL** + **FX** | 26 / 12 HP | drum track | Drum module with the sound engine of the LXR firmware, with effect expander |
 
-**Mit GENRA zusammen:** Ist auch das GENRA-Plugin installiert, folgen die Instrumente GENRA ohne Kabel (**Rechtsklick › Follow GENRA**), und MIX nimmt ihren Ausgang ohne Kabel (**CH n input from**) – genau wie bei den Instrumenten im GENRA-Plugin. Beide Plugins sollten aus demselben Release stammen: Passen sie nicht zueinander, bilden sich die kabellosen Verbindungen zwischen ihnen nicht (Kabel gehen immer).
+**With GENRA TECHNO and GENRA CHOP:** the instruments follow them without cables (**right-click › Follow**: notes,
+clock, reset, key and chords of a track). Without a choice an instrument takes GENRA TECHNO first, then GENRA CHOP.
 
-> MATH bis KESSEL FX lagen bis 2.38.0 im Testplugin GENRA Test: Patches mit diesen Modulen aus GENRA Test finden sie nicht mehr, dort einmal aus GENRA Instruments neu einsetzen.
-
-> Bis GENRA 2.28 waren K-WASUB bis ANIMAL Teil des GENRA-Plugins. Patches von damals finden sie nicht mehr: dort einmal aus GENRA Instruments neu einsetzen. User-Presets bleiben, sie liegen weiter im Rack-Benutzerordner unter `Genra/`.
-
----
-
-## Installation unter Windows
-
-Unter [Releases](https://github.com/Camillowup/Genra-for-Vcv/releases) liegen beide Dateien: `Genra-…-win-x64.vcvplugin` und `GenraInstruments-…-win-x64.vcvplugin`. Beide nach `%LOCALAPPDATA%\Rack2\plugins-win-x64\` kopieren (in Rack: *Help › Open user folder*) und Rack neu starten. Testversionen: unter **Actions** beim grünen Lauf das Artifact `genra-instruments-windows`.
+> Up to 2.38.0, MATH to KESSEL FX lived in the test plugin GENRA Test, and up to GENRA 2.28 K-WASUB to ANIMAL were part
+> of the GENRA plugin; GRUND and GRUND FX came over from the GENRA plugin in 2.42.0. Patches from then don't find them:
+> insert them once from GENRA Instruments. User presets stay; they are in the Rack user folder under `Genra/`.
 
 ---
 
-## Die Instrumente
+## Installing
 
-### K-WASUB: Modern-Bass-Synth (Firmware von Omnipotard)
+Download the file for your system from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases)
+(tags `GenraInstruments-v…`): `GenraInstruments-2.x.x-win-x64.vcvplugin` (Windows), `…-lin-x64` (Linux),
+`…-mac-arm64` (Mac with Apple chip) or `…-mac-x64` (Mac with Intel). Put it into the plugins folder of the Rack user
+folder (in Rack: *Help › Open user folder*, then `plugins-<system>`) and restart Rack. Windows is tested; Linux and
+Mac are built but not tested yet.
 
-![K-WASUB](docs/panels/kwasub.png)
+Development builds: under **Actions**, the green run of *Build GENRA Instruments*, artifacts `instruments-windows`,
+`instruments-linux`, `instruments-mac-arm64`, `instruments-mac-x64`.
 
-Die Firmware [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) für den M-VAVE FM-1 von Omnipotard (GPL-3.0)
-als Modul, 38 HP, Farbe **säuregrün**. Der Klang ist die Original-Firmware, unverändert (`kwasub/`): Sie läuft als
-eigene kleine Bibliothek (`res/kwcore.*`, eine Kopie pro Modul) mit 44,1 kHz, das Modul rechnet auf die Rack-Rate um.
+---
 
-- **OSC A / OSC B:** ENGINE-Feld (Klick = Liste, Mausrad): ANALOG, 808, CS, WAVETABLE, FM, GROWL, ADDITIVE, PHASE DIST,
-  HARD SYNC. SHAPE, COLOR, EDGE, FOLD sind die vier Klangregler der Engine (was sie bei der gewählten Engine heissen
-  und welchen Wert sie haben, steht im Display und im Tooltip), LEVEL, OCT, SEMI, FINE.
-- **FILTER:** Typ-Feld (LP 24, LP 12, BAND, HIGH, NOTCH, VOWEL, COMB), CUTOFF, RES, DRIVE, ENV, KEY, Filterhüllkurve.
-- **SUB · X:** Sub, Rauschen, X-Mod · **WOBBLE:** LFO 1 im Tempo (RATE = Notenwert), DEPTH, SHAPE, DEST ·
-  **AMP:** ADSR · **FX:** SAT, DELAY, VERB, GLUE (schalten ihren Effekt ein).
-- **Presets:** das Feld im Kopf wie bei GRUND, FUNKE und SCHMELZ: Nummer, Name, Stil, ein Punkt, sobald ein Regler
-  verstellt ist. Klick (auch auf den Namen im Display) öffnet die 97 Werksklänge als eine Liste (sortiert nach Stil,
-  dann Namen A–Z; ab 2.41.0 ohne Untermenüs), das Mausrad blättert in dieser Reihenfolge; Laden lässt sich rückgängig machen. Eigene Presets
-  per Rechtsklick (*Save preset as …*, löschen, Ordner `Rack2/Genra/KwasubPresets`): Sie speichern den ganzen Klang,
-  auch was kein Regler zeigt, samt den Werten von K-WASUB FX.
-- **Eingänge:** V/OCT, GATE, VEL (bis 4 Stimmen, auf Halbtöne gerundet), CLOCK (setzt das Tempo; Standard 16tel wie
-  GENRA, im Menü 8tel, Viertel, 24 PPQN), RESET (Taktanfang), CV für CUT, RES, DRIVE, ENV, A/B SHAPE und COLOR, WOB,
-  DEPTH, PRESET (0–10 V über alle Presets), SUB, NOISE, X-MOD, ATK, REL, SAT, DELAY, VERB, GLIDE; MOD (Modrad),
-  PRESS (Druck), BEND (±5 V). **Ausgänge:** ENV, LFO, L, R.
-- Rechtsklick: Presets (Liste, speichern, löschen, Ordner), Stimmen (Mono, Legato, Poly), Clock-Auflösung. Der ganze Klang wird im Patch gespeichert,
-  auch was kein Regler zeigt (LFO 2, Matrix, OSC C …).
+## The instruments
 
-### K-WASUB FX: Effekt-Expander
+### K-WASUB: modern bass synth (firmware by Omnipotard)
 
-![K-WASUB FX](docs/panels/kwasub_fx.png)
+![K-WASUB](../docs/readme/instruments/kwasub.jpg)
 
-Rechts neben K-WASUB setzen (LINK leuchtet), 41 HP: alle Einstellungen des Effekt-Racks der Firmware. SATURATE (Typ, Amount,
-Mix), CRUSH, CHORUS, PHASER, DELAY (Typ, Zeit im Tempo, Feedback, Ton, Mix), REVERB (Typ, Grösse, Dämpfung, Mix),
-COMPRESSOR (mit PUMP und PUMP RATE), MULTIBAND, EQ (4 Bänder), MASTER (Glue, Sub-Boost, Mono-Bass). Jeder Block mit
-EIN-Taster; 16 CV-Eingänge unten in einer Reihe, nach Effekt gruppiert. Regler, die es auf beiden Panels gibt (SAT, DELAY, VERB, GLUE),
-folgen einander. Ohne Expander gelten die Effekte des Presets.
+The firmware [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) for the M-VAVE FM-1 by Omnipotard (GPL-3.0)
+as a module, 38 HP, colour **acid green**. The sound is the original firmware, unchanged (`kwasub/`): it runs as a small
+library of its own (`res/kwcore.*`, one copy per module) at 44.1 kHz; the module converts to Rack's rate.
 
-### GOLANA: analoger Poly-Synth (Firmware von Gadlele)
+- **OSC A / OSC B:** ENGINE field (click = list, mouse wheel): ANALOG, 808, CS, WAVETABLE, FM, GROWL, ADDITIVE,
+  PHASE DIST, HARD SYNC. SHAPE, COLOR, EDGE, FOLD are the engine's four sound knobs (what they are called for the
+  chosen engine and their value show in the display and the tooltip), LEVEL, OCT, SEMI, FINE.
+- **FILTER:** type field (LP 24, LP 12, BAND, HIGH, NOTCH, VOWEL, COMB), CUTOFF, RES, DRIVE, ENV, KEY, filter envelope.
+- **SUB · X:** sub, noise, X-mod · **WOBBLE:** LFO 1 in tempo (RATE = note value), DEPTH, SHAPE, DEST ·
+  **AMP:** ADSR · **FX:** SAT, DELAY, VERB, GLUE (switch their effect on).
+- **Presets:** the field in the header, as on GRUND: number, name, style, a dot as soon as a knob is changed. A click
+  (also on the name in the display) opens the 97 factory sounds as one list (sorted by style, then name A–Z); the mouse
+  wheel steps through them in that order; loading can be undone. Own presets by right-click (*Save preset as …*,
+  delete, folder `Rack2/Genra/KwasubPresets`): they store the whole sound, also what no knob shows, together with the
+  values of K-WASUB FX.
+- **Inputs:** V/OCT, GATE, VEL (up to 4 voices, rounded to semitones), CLOCK (sets the tempo; default 16ths, in the
+  menu 8ths, quarters, 24 PPQN), RESET (start of bar), CV for CUT, RES, DRIVE, ENV, A/B SHAPE and COLOR, WOB, DEPTH,
+  PRESET (0–10 V over all presets), SUB, NOISE, X-MOD, ATK, REL, SAT, DELAY, VERB, GLIDE; MOD (mod wheel), PRESS
+  (pressure), BEND (±5 V). **Outputs:** ENV, LFO, L, R.
+- Right-click: presets (list, save, delete, folder), voices (mono, legato, poly), clock resolution. The whole sound is
+  stored in the patch, also what no knob shows (LFO 2, matrix, OSC C …).
 
-![GOLANA](docs/panels/golana.png)
+### K-WASUB FX: effect expander
 
-Die Firmware [Golana](https://github.com/Gadlele/Golana) für den M-VAVE FM-1 von Gadlele (GPL-3.0, ein Fork von
-Felucca) als Modul, 45 HP, Farbe **cyan** (GENRAs Melodiefarbe). Ein analoger Synth im Aufbau des microKORG. Der Klang
-ist die Original-Firmware, unverändert (`golana/`): Sie läuft wie K-WASUB als eigene kleine Bibliothek
-(`res/glcore.*`, eine Kopie pro Modul) mit 44,1 kHz, das Modul rechnet auf die Rack-Rate um.
+![K-WASUB FX](../docs/readme/instruments/kwasub_fx.jpg)
 
-- **OSCILLATORS:** OSC 1 mit Wellenform-Feld (SAW, PULSE, TRI, SINE, MORPH), CTRL 1 (je nach Welle: zweite Säge eine
-  Oktave höher, Pulsbreite, Falten, Kreuzmodulation, Säge → Rechteck), CTRL 2 (LFO 1 auf CTRL 1, z. B. PWM), DRIFT
-  (analoges Altern). OSC 2: Welle (SAW, SQR, TRI, MIX), SEMI, TUNE, MOD (OFF, RING, SYNC, R+S).
-- **MIXER:** OSC 1, OSC 2, NOISE, SUB (Feld: −1/−2 Oktaven, Rechteck, Sinus, Säge, Mix) und FOLD (Wavefolder vor dem Filter).
-- **FILTER:** Typ-Feld (LPF24, LPF12, BPF, HPF, MS20), CUTOFF, RESO, EG INT (±), KEY TRK, DIST (weicher Drive).
-- **Display:** links der Klang als Spur mit Nachleuchten (TRAIL), die Filterkurve und die Noten, die gerade klingen;
-  rechts Preset, Stil, Tempo, Stimmen-Modus und Arpeggio.
-- **ENVELOPES:** Filter-EG und Amp-EG (ADSR). **LFO 1 · 2** (eine Sektion, oben LFO 1, darunter LFO 2): Welle (SAW, SQR, TRI, SIN, S&H), KEY SYNC (OFF, TIMBRE,
-  VOICE), SYNC im Tempo (OFF, 4 BAR … 1/32, über CLOCK), FREQ und ein **RETRIG**-Eingang: Jeder Trigger startet den LFO
-  von vorn, für alle Stimmen. **VOICE:** POLY 4, MONO, LEGATO, UNISON, DETUNE, PORTA.
-- **PATCH:** die vier Modulationswege der Firmware, je Quelle (FEG, AEG, LFO1, LFO2, VELO, KBD, MODW, MW*LFO1, MW*LFO2,
-  AFTER) → Ziel (PITCH, OSC2, CTRL1, NOISE, CUTOFF, AMP, LFO2F) mit INT. Die LFOs haben keinen eigenen Tiefe-Regler:
-  die Tiefe ist das INT ihres Patch-Wegs.
-- **VOICE · ARP:** Felder für den Stimmen-Modus, den Arp-Typ und die Rate. In den schmalen Feldern (OSCILLATORS, LFO,
-  PATCH, VOICE · ARP) steht nur der Wert; welches Feld es ist, zeigt der Tooltip. ARP: Typ (UP, DOWN, ALT1, ALT2, RANDOM, TRIGGER, ORDER, CONVERGE, PEDAL, DOUBLE), Rate (1/32 … 1/4, im Tempo von
-  CLOCK), RANGE (1–4 Oktaven), SWING, ON. Im Rechtsklick-Menü: Latch, Key Sync, Gate.
-- **FX · OUT:** MOD FX, DELAY, REVERB als Summenregler (wie bei K-WASUB); die Einzelheiten stehen im Expander.
-  Drehst du einen davon auf, schaltet er seinen Effekt im Expander ein.
-- **Presets:** 55 im Feld oben rechts: 30 eigene und Golanas 25 Werksklänge, ab 2.41.0 im Menü
-  nach Klang (BASS, LEAD, PAD, KEYS, FX, wie bei FUNKE). Eigene Presets per Rechtsklick (`Rack2/Genra/GolanaPresets`), samt den Werten von GOLANA FX.
-- **Eingänge:** die GENRA-Leiste V/OCT, GATE (bis 4 Stimmen, auf Halbtöne gerundet), VEL, ACC, SLIDE, MOD (Modrad; ohne
-  Patch-Weg ein Vibrato), CLOCK (setzt das Tempo; Standard 16tel wie GENRA), RESET (Arp und LFOs von vorn); CV für CUT,
-  RESO, EG INT, CTRL 1, FOLD, LFO 1, LFO 2, AFTER (Aftertouch, eine Patch-Quelle). **Ausgänge:** L, R, dazu SPREAD
-  (Stereobreite der Stimmen) und LEVEL.
-- Rechtsklick ausserdem: EG Reset, Clock-Auflösung, Follow GENRA (Melody, für Flächen auch Pad). Der ganze Klang wird
-  im Patch gespeichert.
+Place it to the right of K-WASUB (LINK lights up), 41 HP: all settings of the firmware's effect rack. SATURATE (type,
+amount, mix), CRUSH, CHORUS, PHASER, DELAY (type, time in tempo, feedback, tone, mix), REVERB (type, size, damping,
+mix), COMPRESSOR (with PUMP and PUMP RATE), MULTIBAND, EQ (4 bands), MASTER (glue, sub boost, mono bass). Each block
+with an ON button; 16 CV inputs in a row at the bottom, grouped by effect. Knobs found on both panels (SAT, DELAY,
+VERB, GLUE) follow each other. Without the expander the preset's effects apply.
 
-| Stil | Presets |
+### GOLANA: analog-style poly synth (firmware by Gadlele)
+
+![GOLANA](../docs/readme/instruments/golana.jpg)
+
+The firmware [Golana](https://github.com/Gadlele/Golana) for the M-VAVE FM-1 by Gadlele (GPL-3.0, a fork of Felucca)
+as a module, 45 HP, colour **cyan**. An analog synth laid out like the microKORG. The sound is the original firmware,
+unchanged (`golana/`): like K-WASUB it runs as a small library of its own (`res/glcore.*`, one copy per module) at
+44.1 kHz; the module converts to Rack's rate.
+
+- **OSCILLATORS:** OSC 1 with waveform field (SAW, PULSE, TRI, SINE, MORPH), CTRL 1 (depending on the wave: a second
+  saw an octave up, pulse width, folding, cross modulation, saw → square), CTRL 2 (LFO 1 on CTRL 1, e.g. PWM), DRIFT
+  (analog ageing). OSC 2: wave (SAW, SQR, TRI, MIX), SEMI, TUNE, MOD (OFF, RING, SYNC, R+S).
+- **MIXER:** OSC 1, OSC 2, NOISE, SUB (field: −1/−2 octaves, square, sine, saw, mix) and FOLD (wavefolder before the
+  filter).
+- **FILTER:** type field (LPF24, LPF12, BPF, HPF, MS20), CUTOFF, RESO, EG INT (±), KEY TRK, DIST (soft drive).
+- **Display:** on the left the sound as a trace with afterglow (TRAIL), the filter curve and the notes playing; on the
+  right preset, style, tempo, voice mode and arpeggio.
+- **ENVELOPES:** filter EG and amp EG (ADSR). **LFO 1 · 2** (one section, LFO 1 above, LFO 2 below): wave (SAW, SQR,
+  TRI, SIN, S&H), KEY SYNC (OFF, TIMBRE, VOICE), SYNC in tempo (OFF, 4 BAR … 1/32, via CLOCK), FREQ and a **RETRIG**
+  input: each trigger restarts the LFO, for all voices. **VOICE:** POLY 4, MONO, LEGATO, UNISON, DETUNE, PORTA.
+- **PATCH:** the firmware's four modulation routes, each source (FEG, AEG, LFO1, LFO2, VELO, KBD, MODW, MW*LFO1,
+  MW*LFO2, AFTER) → destination (PITCH, OSC2, CTRL1, NOISE, CUTOFF, AMP, LFO2F) with INT. The LFOs have no depth knob of
+  their own: the depth is the INT of their patch route.
+- **VOICE · ARP:** fields for voice mode, arp type and rate. The narrow fields (OSCILLATORS, LFO, PATCH, VOICE · ARP)
+  show only the value; the tooltip says which field it is. ARP: type (UP, DOWN, ALT1, ALT2, RANDOM, TRIGGER, ORDER,
+  CONVERGE, PEDAL, DOUBLE), rate (1/32 … 1/4, in CLOCK's tempo), RANGE (1–4 octaves), SWING, ON. In the right-click
+  menu: latch, key sync, gate.
+- **FX · OUT:** MOD FX, DELAY, REVERB as sum knobs (as on K-WASUB); the details are in the expander. Turning one up
+  switches its effect on in the expander.
+- **Presets:** 55 in the field at the top right: 30 of our own and Golana's 25 factory sounds, sorted by sound (BASS,
+  LEAD, PAD, KEYS, FX). Own presets by right-click (`Rack2/Genra/GolanaPresets`), with the values of GOLANA FX.
+- **Inputs:** V/OCT, GATE (up to 4 voices, rounded to semitones), VEL, ACC, SLIDE, MOD (mod wheel; without a patch
+  route a vibrato), CLOCK (sets the tempo; default 16ths), RESET (arp and LFOs from the start); CV for CUT, RESO,
+  EG INT, CTRL 1, FOLD, LFO 1, LFO 2, AFTER (aftertouch, a patch source). **Outputs:** L, R, plus SPREAD (stereo width
+  of the voices) and LEVEL.
+- Right-click also: EG reset, clock resolution, Follow (melody, for pads also pad). The whole sound is stored in the
+  patch.
+
+| Style | Presets |
 |---|---|
 | SOUL · JAZZ · LO-FI | WARM POLY KEYS · LO-FI CHORDS · SOFT SQUARE LEAD · DUSTY BELLS |
 | HOUSE · GARAGE | HOUSE ORGAN · DEEP CHORD · GARAGE STAB · DISCO BRASS |
 | DUB · REGGAE | DUB SIREN · DUB CHORD ECHO · MELODICA |
 | TECHNO · ELECTRO | ACID LINE · HYPNOTIC ARP · DUB TECHNO CHORD · ELECTRO SYNC LEAD · MINIMAL BLIP |
-| GRIME · DUBSTEP · DRILL | GRIME SQUARE · REESE · DRILL GLIDE · WOBBLE LEAD (für den Drop: GATE auf RETRIG 1) |
+| GRIME · DUBSTEP · DRILL | GRIME SQUARE · REESE · DRILL GLIDE · WOBBLE LEAD (for the drop: GATE into RETRIG 1) |
 | POP · SYNTHWAVE · TRANCE | SUPERSAW · 80S BRASS · SYNTHWAVE POLY · GLIDE LEAD · TRANCE PLUCK · UNISON LEAD |
 | AMBIENT | SOFT PAD · PHASE PAD · SLOW ARP · DRONE |
-| GOLANA ORIGINALS | die 25 Werksklänge der Firmware, von FAT BASS bis SUPERSAW |
+| GOLANA ORIGINALS | the firmware's 25 factory sounds, from FAT BASS to SUPERSAW |
 
-### GOLANA FX: Effekt-Expander
+### GOLANA FX: effect expander
 
-![GOLANA FX](docs/panels/golana_fx.png)
+![GOLANA FX](../docs/readme/instruments/golana_fx.jpg)
 
-Rechts neben GOLANA setzen (LINK leuchtet), 14 HP: **MOD FX** (Typ: Chorus, Flanger, Ensemble, Phaser, Metal; RATE,
-DEPTH), **DELAY** (Typ: Stereo, Cross, L/R; Zeit in Notenwerten im Tempo; FDBK, COLOR, MIX), **REVERB** (Typ: Room,
-Spring, Hall; SIZE, DAMP) und **CHAIN** (die Reihenfolge der drei, neben dem REVERB-Typ). Jeder Block mit EIN-Taster,
-die CV-Eingänge unten. Ohne Expander gelten die Effekte des Presets.
+Place it to the right of GOLANA (LINK lights up), 14 HP: **MOD FX** (type: chorus, flanger, ensemble, phaser, metal;
+RATE, DEPTH), **DELAY** (type: stereo, cross, L/R; time in note values in tempo; FDBK, COLOR, MIX), **REVERB** (type:
+room, spring, hall; SIZE, DAMP) and **CHAIN** (the order of the three, next to the REVERB type). Each block with an ON
+button, the CV inputs at the bottom. Without the expander the preset's effects apply.
 
-### MONK: die zwölf Sänger
+### GRUND: bass voice
 
-![MONK](docs/panels/monk.png)
+![GRUND](../docs/readme/instruments/grund.jpg)
 
-Der Vokal-Synthesizer (26 HP) aus der FM-1-Firmware [MONK-1](https://github.com/charlesvestal/fm1-monk) (Charles Vestal, GPL-3.0), dessen Klang [MonkSynth](https://github.com/JonET/monksynth) ist (Jonathan Taylor, MIT; eine Hommage an Delay Lama). FOF-Formantsynthese: pro Periode ein Korn aus drei abklingenden Formant-Sinus plus Atem, fünf Vokale OO–OH–AH–EH–EE. Farbe: **safran**.
+A bass voice, 30 HP, colour **green** (the bass colour). Inputs V/OCT, GATE, VEL, ACC, SLIDE, MOD; without cables via
+right-click › Follow › bass.
 
-- **Display:** links singt der Sänger (eigene Zeichnungen, ab 2.21.0): der Mund formt den Vokal (OO, OH, AH, EH, EE), die Brauen heben sich mit der Lautstärke, bei BOLT glüht dazu die Antenne; ohne Ton blinzelt er ab und zu und probt Vokale. Rechts Name, Note, Stimmen, ob die Stimme bearbeitet ist, Vokal-Chips (Klick setzt VOWEL), PRESS und ENV. Die Werte der Regler zeigt Rack beim Darüberfahren.
-- **Sänger-Feld** im Kopf (anklicken = Liste, Mausrad = blättern): die zwölf Sänger: **BOLT** (Blech-Tenor, ein Roboter), **CROAK** (Sumpf-Bass, ein Frosch), **DIVA** (Opernstar), **HOOT** (Nacht-Alt, eine Eule), **ZORP** (Weltraum-Sopran, ein Ausserirdischer), **BONES** (Grab-Crooner, ein Skelett), **SPIKE** (Wüsten-Ballade, ein Kaktus), **BLUB** (Tiefsee-Bariton, ein Wal), **LOOP** (Tape-Looper, eine Kassette), **LUNA** (Wiegenlied-Mond), **SPORE** (Waldchor, ein Pilz), **EMBER** (Feuer-Belterin, ein Drache). Die Stimmen sind dieselben wie bisher auf denselben Plätzen, alte Patches singen gleich. Ein Sänger lädt seine Stimme auf alle Regler. Auch per SINGER-CV (0–10 V) und Rechtsklick-Menü, dort auch *Stimme wie geliefert*.
-- **SING · CHOIR** (je mit CV, ±5 V = ganzer Reglerweg): VOWEL, HEAD (Vokaltrakt in cm), BREATH, GLIDE, VOICES (Unisono 1–10), DETUNE (Cent), SPREAD (Kopfgrössen der Stimmen), TUNE (±12 Halbtöne).
-- **PRESS** (Lämpchen VOWEL · PITCH · BOTH · INV): wohin der PRESS-Eingang (Aftertouch, 0–10 V) wirkt; DEPTH wie weit, VEL wie stark VEL die Lautstärke setzt, LEVEL.
-- **ENVELOPE** ATK DEC SUS REL (bis 5 s), **VIBRATO · ECHO** DEPTH, RATE, ECHO (Menge), TIME, FDBK (neu, im Original fest 50 %).
-- **Ein/Aus:** V/OCT (C4 = 0 V), GATE, VEL, PRESS, SINGER · ENV (0–10 V), DRY (mono ohne Echo), L, R. Einstimmig wie das Original: GATE startet die Note, V/OCT bei gehaltenem Gate gleitet ohne neuen Anschlag (GLIDE).
-- Mit MIDI: MIDI-CV-Modul → V/OCT, GATE, VEL und AFT → PRESS.
+- **MODEL** (field, click = list, mouse wheel steps; CV): UPRIGHT (plucked double bass) · ARCO (bowed double bass) ·
+  FINGER (electric bass, fingers) · PICK (plectrum) · SLAP (thumb and pop) · FRETLESS (with “mwah”) · SYNTH (saw/pulse) ·
+  REESE (detuned saws) · FM (2-op, DX bass) · 808 (sine with pitch drop). Strings as a Karplus-Strong model.
+- **TIMBRE / BITE** depending on the model (tooltip), **BODY** (wood, cabinet), **SUB** (octave down), **MUTE** (palm:
+  shorter, drier), **MONO · LEGATO**, **GLIDE** on SLIDE, **ACCENT** (with SLAP: pop).
+- **AMP:** DI · FLIP-TOP · STACK · FUZZ (field), TONE (low-pass), RES, F.ENV/F.DEC, DRIVE, COMP, KEY.
+- **ENVELOPE** ADSR. **FX:** CHORUS, OCTAVE (octaver), WIDTH (highs only), VERB.
+- **Presets:** factory presets as one list (field at the top right, click = list, mouse wheel steps, dot = changed),
+  own ones by right-click › Save preset as … (`Rack2/Genra/GrundPresets`). Presets store the FX settings too.
+- **CV:** MODEL, TIMBRE, BITE, CUT (1 V/oct), MUTE, DRIVE, SUB, ATK, REL. **Outputs:** ENV, L, R (L only: mono).
 
-### UMLAUF: Orbit-Vektor-Synth (Engine von VADER)
+| Style | Presets (model) |
+|---|---|
+| FUNK · SOUL · DISCO | MOTOWN P-BASS (FINGER) · FUNK SLAP (SLAP) · DISCO PICK (PICK) · FRETLESS SING (FRETLESS) |
+| JAZZ · LO-FI · TRIP-HOP | JAZZ UPRIGHT (UPRIGHT) · WALKING BASS (UPRIGHT) · LO-FI FINGER (FINGER) · ARCO DARK (ARCO) |
+| DUB · REGGAE | DUB ROOTS (FINGER) · STEPPERS SUB (SYNTH) |
+| HOUSE · GARAGE | DEEP HOUSE (SYNTH) · ORGAN BASS (FM) · 2-STEP SUB (808) |
+| TECHNO | TECHNO ROLL (SYNTH) · RUMBLE (808) · HARD RUMBLE (808) · HYPNOTIC PLUCK (SYNTH) · OFFBEAT SUB (SYNTH) · DUB TECHNO (SYNTH) · INDUSTRIAL (FM) |
+| DRUM'N'BASS · JUNGLE | REESE (REESE) · NEURO REESE (REESE) · JUNGLE SUB (808) |
+| HIP-HOP · TRAP · DRILL | 808 BOOM (808) · DRILL SLIDE (808) · BOOM BAP (UPRIGHT) |
+| DUBSTEP · GRIME | GRIME SQUARE (SYNTH) · GROWL (FM) |
+| ROCK · POP | ROCK PICK (PICK) · 80S DX BASS (FM) |
 
-![UMLAUF](docs/panels/umlauf.png)
+### GRUND FX: effect expander
 
-Die Engine von [VADER](https://github.com/sunskiefer/VADER) (L'Cronx, MIT) als Modul, 54 HP, Farbe **Sith-Rot**. Ein
-Punkt, der **Orbiter**, läuft auf einer Bahn in einem Quadrat; in den vier Ecken spielt je ein Klang, und wo der
-Orbiter gerade ist, entscheidet, wie viel man von jeder Ecke hört. Die Engine läuft wie im Original mit 44,1 kHz
-(`vader/`, bis auf wenige markierte Änderungen, siehe `vader/README-UMLAUF.md`), das Modul rechnet auf die Rack-Rate um.
+![GRUND FX](../docs/readme/instruments/grund_fx.jpg)
 
-- **Display:** das Quadrat mit Bahn, Orbiter, Sub-Orbit-Punkt und den Bällen der Modi; daneben Form, Modus, Clock und
-  der Anteil jeder Ecke, rechts die Live-Namen von M1–M8 (sonst die Engines der Ecken).
-- **ORBIT · MODE:** SHAPE (15 eingebaute Formen, USER = eigene Datei, 35 Mathe-Formen), SPEED, SIZE, ROTATE, 3D SPIN,
-  3D TILT (für Würfel, Ikosaeder, OBJ), SUB SIZE, SUB SPEED, ENV>SIZE (die Hüllkurve öffnet oder schliesst die Bahn).
-  MODE: PATH (die Form) oder eine von 26 Simulationen (CHASE, KEPLER, LORENZ, PENDULUM, BOIDS, MEDUSA, THUNDER …);
-  M1–M8 sind ihre Regler, die Namen stehen im Display.
-- **CORNER A–D:** ENGINE: SYNTH (VADERs zwei Oberton-Generatoren mit je 32 Spektren und BLEND: MIX, AM, PM, AM+PM, PD,
-  RING, FOLD), die 14 Stimmen ANALOG, TRIO, WAVE, CHIP, MACRO, WHEEL, VOICE, NOISE, TONE, METAL, BAZZ, DRONE,
-  TEXTURE, FX oder WAV (ein Sample). Die Regler 1–5 wechseln mit der Engine, das Mini-Display zeigt ihre Namen
-  (SYNTH: GEN 1, GEN 2, BLEND, B.MODE, G2 TUNE · Stimmen: ihre vier Klangregler + LIMIT · WAV: START, END, LENGTH,
-  LIMIT). Darunter FILTER (LP12, LP24, BP, HP, LADDER), ON (nach dem Blend, auf GEN 1 oder GEN 2), CUTOFF, RES, OCT,
-  LEVEL. Klick aufs Mini-Display: Engine- und Sample-Auswahl.
-- **Eingänge:** V/OCT, GATE (polyphon, bis 16 Stimmen), VEL, CLOCK (Tempo und Takt für Arpeggiator, synchrone Bahnen,
-  Delay; Standard 16tel wie GENRA), RESET, X/Y (steuern den Orbiter von Hand, ±5 V), CV für SHAPE, MODE, SPEED, SIZE,
-  ROT, SUB, M1–M4, Pegel A–D, VOL, Cutoff A–D und Regler 1 jeder Ecke.
-- **Ausgänge:** X, Y (wo der Orbiter ist, ±5 V), WT A–D (Anteil jeder Ecke, 0–10 V), ENV, A–D (jede Ecke einzeln,
-  trocken), L, R.
-- **Ordner:** Beim ersten Start legt UMLAUF `Rack2/Genra/Umlauf/` an: `Samples` (eigene WAVs, auch in
-  Unterordnern) und `Shapes` (die 7 Beispiel-Formen von VADER; eigene SVG, OBJ, PNG, JPG dazulegen). Die
-  Beispiel-Samples von VADER sind nicht dabei (sie stammen aus kommerziellen Sample-Packs).
-- **Sample-Ordner (neu in 2.36.0):** Rechtsklick › *Choose the samples folder…* wählt einen eigenen Ordner, zum Beispiel
-  deine Sample-Bibliothek, wie bei SCHLAG. Er gilt für alle Patches auf diesem Computer (gespeichert in
-  `Rack2/Genra/umlauf.json`), es wird nichts kopiert; Unterordner werden mitgelesen. Der Patch speichert pro Ecke den
-  Weg innerhalb dieses Ordners: Auf einem anderen Computer spielt er wieder, sobald dort der Ordner gesetzt ist. Fehlt
-  ein Sample, zeigt das Mini-Display NO SAMPLE.
-- **Presets:** das Feld im Kopf wie bei GRUND, FUNKE und SCHMELZ (Nummer, Name, Stil, Punkt bei verstellten Reglern;
-  Klick = Liste nach Klang: BASS, LEAD, PAD, KEYS, FX, Mausrad blättert, Laden lässt sich rückgängig machen). 28 eigene Werksklänge, dahinter
-  die 22 Presets von VADER, in dieselben Gruppen einsortiert (die sechs Sample-Presets brauchen eigene WAVs). Eigene Presets per
-  Rechtsklick (*Save preset as …*, löschen, Ordner `Rack2/Genra/UmlaufPresets`): der ganze Zustand der Engine samt
-  UMLAUF FX.
+14 HP, dock it to the right of GRUND (LINK lights up). Five sections, each with an on/off button and its CV input right
+in the section: **COMP** (THRESH, RATIO, ATK, REL, sidechain input SC: a kick ducks the bass, GR meter) · **DRIVE**
+(TUBE, FET, FUZZ, CRUSH; TONE, MIX) · **EQ** (HPF 20–200 Hz, LOW, MID, HIGH ±12 dB) · **CHORUS** (RATE, DEPTH) ·
+**VERB** (SIZE, DAMP, PRE). By default chorus and reverb only work on the highs (context menu); the bass stays mono.
+The settings belong to GRUND: without the expander the presets sound the same; when docked, the expander takes
+GRUND's values.
 
-| Stil | Presets |
+### MONK: the twelve singers
+
+![MONK](../docs/readme/instruments/monk.jpg)
+
+The vocal synthesizer (26 HP) from the FM-1 firmware [MONK-1](https://github.com/charlesvestal/fm1-monk) (Charles
+Vestal, GPL-3.0), whose sound is [MonkSynth](https://github.com/JonET/monksynth) (Jonathan Taylor, MIT; a homage to
+Delay Lama). FOF formant synthesis: per period a grain of three decaying formant sines plus breath, five vowels
+OO–OH–AH–EH–EE. Colour: **saffron**.
+
+- **Display:** on the left the singer sings (drawings of our own): the mouth forms the vowel (OO, OH, AH, EH, EE), the
+  brows rise with the volume, with BOLT the antenna glows too; without sound he blinks now and then and practises
+  vowels. On the right name, note, voices, whether the voice is edited, vowel chips (click sets VOWEL), PRESS and ENV.
+  Rack shows the knob values on hover.
+- **Singer field** in the header (click = list, mouse wheel = step): the twelve singers: **BOLT** (tin tenor, a robot),
+  **CROAK** (swamp bass, a frog), **DIVA** (opera star), **HOOT** (night alto, an owl), **ZORP** (space soprano, an
+  alien), **BONES** (grave crooner, a skeleton), **SPIKE** (desert ballad, a cactus), **BLUB** (deep-sea baritone, a
+  whale), **LOOP** (tape looper, a cassette), **LUNA** (lullaby moon), **SPORE** (forest choir, a mushroom),
+  **EMBER** (fire belter, a dragon). A singer loads its voice onto all knobs. Also by SINGER CV (0–10 V) and the
+  right-click menu, which also has *Voice as shipped*.
+- **SING · CHOIR** (each with CV, ±5 V = the whole knob range): VOWEL, HEAD (vocal tract in cm), BREATH, GLIDE, VOICES
+  (unison 1–10), DETUNE (cents), SPREAD (head sizes of the voices), TUNE (±12 semitones).
+- **PRESS** (lamps VOWEL · PITCH · BOTH · INV): where the PRESS input (aftertouch, 0–10 V) acts; DEPTH how far, VEL how
+  strongly VEL sets the volume, LEVEL.
+- **ENVELOPE** ATK DEC SUS REL (up to 5 s), **VIBRATO · ECHO** DEPTH, RATE, ECHO (amount), TIME, FDBK (new; fixed at
+  50 % in the original).
+- **In/out:** V/OCT (C4 = 0 V), GATE, VEL, PRESS, SINGER · ENV (0–10 V), DRY (mono without echo), L, R. Monophonic like
+  the original: GATE starts the note; V/OCT under a held gate glides without a new attack (GLIDE).
+- With MIDI: a MIDI-CV module → V/OCT, GATE, VEL and AFT → PRESS.
+
+### UMLAUF: orbit vector synth (engine of VADER)
+
+![UMLAUF](../docs/readme/instruments/umlauf.jpg)
+
+The engine of [VADER](https://github.com/sunskiefer/VADER) (L'Cronx, MIT) as a module, 54 HP, colour **Sith red**. A
+point, the **orbiter**, travels on a path in a square; each of the four corners plays a sound, and where the orbiter
+is decides how much you hear of each corner. The engine runs at 44.1 kHz as in the original (`vader/`, apart from a
+few marked changes, see `vader/README-UMLAUF.md`); the module converts to Rack's rate.
+
+- **Display:** the square with path, orbiter, sub-orbit point and the balls of the modes; next to it shape, mode,
+  clock and each corner's share, on the right the live names of M1–M8 (otherwise the corners' engines).
+- **ORBIT · MODE:** SHAPE (15 built-in shapes, USER = a file of your own, 35 maths shapes), SPEED, SIZE, ROTATE,
+  3D SPIN, 3D TILT (for cube, icosahedron, OBJ), SUB SIZE, SUB SPEED, ENV>SIZE (the envelope opens or closes the
+  path). MODE: PATH (the shape) or one of 26 simulations (CHASE, KEPLER, LORENZ, PENDULUM, BOIDS, MEDUSA, THUNDER …);
+  M1–M8 are their knobs, the names are in the display.
+- **CORNER A–D:** ENGINE: SYNTH (VADER's two overtone generators with 32 spectra each and BLEND: MIX, AM, PM, AM+PM,
+  PD, RING, FOLD), the 14 voices ANALOG, TRIO, WAVE, CHIP, MACRO, WHEEL, VOICE, NOISE, TONE, METAL, BAZZ, DRONE,
+  TEXTURE, FX, or WAV (a sample). Knobs 1–5 change with the engine; the mini display shows their names (SYNTH: GEN 1,
+  GEN 2, BLEND, B.MODE, G2 TUNE · voices: their four sound knobs + LIMIT · WAV: START, END, LENGTH, LIMIT). Below:
+  FILTER (LP12, LP24, BP, HP, LADDER), ON (after the blend, on GEN 1 or GEN 2), CUTOFF, RES, OCT, LEVEL. Click the mini
+  display: engine and sample choice.
+- **Inputs:** V/OCT, GATE (polyphonic, up to 16 voices), VEL, CLOCK (tempo and bar for arpeggiator, synced paths,
+  delay; default 16ths), RESET, X/Y (move the orbiter by hand, ±5 V), CV for SHAPE, MODE, SPEED, SIZE, ROT, SUB,
+  M1–M4, levels A–D, VOL, cutoff A–D and knob 1 of each corner.
+- **Outputs:** X, Y (where the orbiter is, ±5 V), WT A–D (each corner's share, 0–10 V), ENV, A–D (each corner on its
+  own, dry), L, R.
+- **Folders:** on first start UMLAUF creates `Rack2/Genra/Umlauf/`: `Samples` (your own WAVs, also in subfolders) and
+  `Shapes` (VADER's 7 example shapes; add your own SVG, OBJ, PNG, JPG). VADER's example samples are not included (they
+  come from commercial sample packs).
+- **Samples folder:** right-click › *Choose the samples folder…* picks a folder of your own, for example your sample
+  library, as in SCHLAG. It applies to all patches on this computer (stored in `Rack2/Genra/umlauf.json`); nothing is
+  copied; subfolders are read too. The patch stores each corner's path inside this folder: on another computer it
+  plays again as soon as the folder is set there. If a sample is missing, the mini display shows NO SAMPLE.
+- **Presets:** the field in the header as on GRUND (number, name, style, dot for changed knobs; click = list by sound:
+  BASS, LEAD, PAD, KEYS, FX; the mouse wheel steps; loading can be undone). 28 factory sounds of our own, then VADER's
+  22 presets sorted into the same groups (the six sample presets need your own WAVs). Own presets by right-click
+  (*Save preset as …*, delete, folder `Rack2/Genra/UmlaufPresets`): the whole state of the engine including UMLAUF FX.
+
+| Style | Presets |
 |---|---|
 | TECHNO | HYPNO STAB, WAREHOUSE DRONE, ACID ORBIT, RAVE CHORD |
 | HOUSE · DEEP | DEEP CHORD, ORGAN HOUSE, GARAGE PLUCK, DISCO STRINGS |
@@ -193,421 +263,449 @@ Orbiter gerade ist, entscheidet, wie viel man von jeder Ecke hört. Die Engine l
 | CINEMATIC · FX | LORENZ STORM, BOIDS SWARM, THUNDER RISER, DARK HORIZON |
 | VADER | INIT ORBIT, GLASS STAR, DARK FIGURE … SAMPLE TEXTURES (22) |
 
-- **Rechtsklick:** Presets, Formdatei für USER wählen oder laden, pro Ecke Engine, Sample und Abspielart (One Shot, Loop 1–4 Takte), Ordner öffnen, neu einlesen,
-  Clock-Auflösung, Delay im Takt.
-- Pro Modul ein Timbre (VADERs Timbre B, Layer/Split, gibt es hier nicht: für Layer zwei UMLAUF nehmen).
+- **Right-click:** presets, pick or load the shape file for USER, per corner engine, sample and playback (one shot,
+  loop 1–4 bars), open folders, rescan, clock resolution, delay in time.
+- One timbre per module (VADER's timbre B, layer/split, isn't here: for layers use two UMLAUFs).
 
-### UMLAUF FX: Expander
+### UMLAUF FX: expander
 
-![UMLAUF FX](docs/panels/umlauf_fx.png)
+![UMLAUF FX](../docs/readme/instruments/umlauf_fx.jpg)
 
-Rechts neben UMLAUF setzen (LINK leuchtet), 39 HP. ENVELOPE (ADSR) · VOICE (UNISON 1/2/4/8, VOICES 8/16, DETUNE, GLIDE, OCTAVE,
-VELOCITY, Vibrato und Tremolo mit Rate) · ARPEGGIATOR (ON, LATCH, Richtung UP/DOWN/U·D/RND/ORDER/CHORD, RATE im
-Takt, OCT, LENGTH, STEPS, HUMAN und 16 Schritt-Taster in einer Reihe: Klick schaltet OFF → ON → ACCENT → TIE) · FX · MASTER (DRIVE,
-CHORUS mit Rate, DELAY mit TIME und FEEDBACK, REVERB mit SIZE, M.RES = Resonanz aller Eckfilter, VOLUME) · 20
-CV-Eingänge. Beim Andocken übernehmen die Regler den aktuellen Klang; ohne Expander gelten die Werte des Presets.
+Place it to the right of UMLAUF (LINK lights up), 39 HP. ENVELOPE (ADSR) · VOICE (UNISON 1/2/4/8, VOICES 8/16, DETUNE,
+GLIDE, OCTAVE, VELOCITY, vibrato and tremolo with rate) · ARPEGGIATOR (ON, LATCH, direction UP/DOWN/U·D/RND/ORDER/CHORD,
+RATE in time, OCT, LENGTH, STEPS, HUMAN and 16 step buttons in a row: a click switches OFF → ON → ACCENT → TIE) · FX ·
+MASTER (DRIVE, CHORUS with rate, DELAY with TIME and FEEDBACK, REVERB with SIZE, M.RES = resonance of all corner
+filters, VOLUME) · 20 CV inputs. When docked, the knobs take the current sound; without the expander the preset's
+values apply.
 
-### JIANT-Stimmen: VOICE und ANIMAL
+### JIANT voices: VOICE and ANIMAL
 
-
-| VOICE | DRUM-X | ANIMAL |
+| VOICE | ANIMAL | VOICE BEND |
 |---|---|---|
-| ![VOICE](docs/panels/jiant_voice.png) | ![DRUM-X](../docs/panels/jiant_drumx.png) | ![ANIMAL](docs/panels/jiant_animal.png) |
+| ![VOICE](../docs/readme/instruments/jiant_voice.jpg) | ![ANIMAL](../docs/readme/instruments/jiant_animal.jpg) | ![VOICE BEND](../docs/readme/instruments/jiant_voicebend.jpg) |
 
-![VOICE BEND](docs/panels/jiant_voicebend.png)
+Sound generators from the firmware of [JIANT FM](https://github.com/juanjiant-bit/JIANT) (Juan Jiant, a fork of
+[Felucca](https://github.com/hugelton/Felucca), GPL-3.0), each in a colour of its own: **VOICE red**, **ANIMAL green**
+(DRUM-X, the third one, is part of GENRA CHOP and GENRA TECHNO). The display shows the firmware's drawing on the left
+(vocal tract, creature), preset and settings on the right.
 
-Drei Klangerzeuger aus der Firmware von [JIANT FM](https://github.com/juanjiant-bit/JIANT) (Juan Jiant, ein Fork von [Felucca](https://github.com/hugelton/Felucca), GPL-3.0), im GENRA-Look und jeweils in einer eigenen Farbe: **VOICE rot**, **DRUM-X blau-violett** (GENRAs Drum-Farbe), **ANIMAL grün**. Das Display zeigt links die Zeichnung der Firmware (Vokaltrakt, Kit-Kolonie, Kreatur), rechts Preset bzw. Kit und die Einstellungen.
-
-- **VOICE** (24 HP): Formant-Sänger. Preset-Feld im Kopf (15 Presets aus JIANT + 3 für SPELL), in ENGINE die Felder **LANG** (OFF singt Vokale, ES/EN/JA singen Wörter, **SPELL** ist die LPC-Sprechstimme aus SPELLBOX) und **SPELL** (SING / LETTER / SPEAK), in PLAY das Feld **LYRIC** (TEXT, W1–W16 oder S1–S8); das Textfeld unten im Display nimmt einen eigenen Text (bis 63 Zeichen). Alle Felder: anklicken = Liste, Mausrad = blättern. Jede neue Note singt die nächste Silbe, WORD ↺ startet den Text neu. 8 Klangregler mit CV, ihre Namen wechseln mit LANG.
-- **SPELL** (in VOICE, nur Englisch, eine Stimme): im Feld SPELL **SING** (ein Wort auf der Note, der Vokal hält mit dem Gate), **LETTER** (jede Taste ihr Buchstabe, A auf F3) oder **SPEAK** (liest den Text im Lyrics-Feld, pro Note die nächsten Wörter). Regler: POS, WORD/LETTER/WORDS, ARTIC, SHIFT, SPEED, TONE, MONO, LOOP. Das Wort leuchtet türkis Buchstabe für Buchstabe.
-- **VOICE BEND** (10 HP, rechts neben VOICE): Circuit Bending für SPELL. BEND (Taster oder Gate an ON) schaltet ein; CLOCK, CORRUPT, STUTTER, CRUSH je mit CV. Das Display zeigt, ob ein VOICE links steht und auf SPELL ist, und die vier Werte als Balken.
-- **ANIMAL** (22 HP): Tierrufe aus physikalischen Modellen. Feld **MODE** in PLAY (CMOS, PULSE, WHSTL, WING, GLOTT), Preset-Feld im Kopf (24 Presets), 7 Klangregler mit CV, ihre Namen wechseln mit MODE.
-- **Gemeinsam (VOICE, ANIMAL):** CALL spielt einen Ton ohne Kabel (auch per Gate am CALL-Eingang), POLY · MONO · LEGATO per Klick auf die Lampen, Hüllkurve ATK–REL, FX DIST–REVERB, V/OCT, GATE, VEL polyphon, LEVEL und Stereo-Ausgang (nur L gesteckt = Mono).
-- Presets bzw. Kits gibt es auch im Rechtsklick-Menü. Alte Patches mit den einzelnen Plugins *JiantVoice*, *JiantDrumX*, *JiantAnimal* finden die Module hier nicht automatisch – dort einmal neu einsetzen.
-
+- **VOICE** (24 HP): formant singer. Preset field in the header (15 presets from JIANT + 3 for SPELL); in ENGINE the
+  fields **LANG** (OFF sings vowels, ES/EN/JA sing words, **SPELL** is the LPC talking voice from SPELLBOX) and
+  **SPELL** (SING / LETTER / SPEAK); in PLAY the field **LYRIC** (TEXT, W1–W16 or S1–S8); the text field at the bottom of
+  the display takes a text of your own (up to 63 characters). All fields: click = list, mouse wheel = step. Each new
+  note sings the next syllable, WORD ↺ restarts the text. 8 sound knobs with CV; their names change with LANG.
+- **SPELL** (in VOICE, English only, one voice): in the field SPELL **SING** (one word on the note; the vowel holds with
+  the gate), **LETTER** (each key its letter, A on F3) or **SPEAK** (reads the text in the lyrics field, the next words
+  per note). Knobs: POS, WORD/LETTER/WORDS, ARTIC, SHIFT, SPEED, TONE, MONO, LOOP. The word lights up turquoise letter
+  by letter.
+- **VOICE BEND** (10 HP, to the right of VOICE): circuit bending for SPELL. BEND (button or gate at ON) switches it on;
+  CLOCK, CORRUPT, STUTTER, CRUSH each with CV. The display shows whether a VOICE is on the left and set to SPELL, and the
+  four values as bars.
+- **ANIMAL** (22 HP): animal calls from physical models. Field **MODE** in PLAY (CMOS, PULSE, WHSTL, WING, GLOTT),
+  preset field in the header (24 presets), 7 sound knobs with CV; their names change with MODE.
+- **Both (VOICE, ANIMAL):** CALL plays a note without cables (also by a gate at the CALL input), POLY · MONO · LEGATO by
+  clicking the lamps, envelope ATK–REL, FX DIST–REVERB, V/OCT, GATE, VEL polyphonic, LEVEL and a stereo output (only L
+  patched = mono).
+- Presets are also in the right-click menu.
 
 ---
 
-### Aus GENRA Test (seit 2.38.0): MATH, KURBEL, SWARM, LIED, CANTA, MIAOU, SAURUS, FUMI, KESSEL
-
-Diese Instrumente wurden im Testplugin GENRA Test gebaut und getestet und sind mit 2.38.0 hierher umgezogen (in GENRA Test gibt es sie nicht mehr).
-
 ### MATH
 
-Die MATH-Engine aus der FM-1-Firmware **JIANT FM** von Juan Jiant: Bytebeat und Floatbeat. Die Musik steckt in einer
-Formel der Zeit; daraus entstehen Klänge, Rhythmen und Melodien.
+![MATH](../docs/readme/instruments/math.jpg)
 
-**Display:** links das Wesen der Engine (die Zeichnung der Firmware), rechts Preset, Einstellungen, Tempo und die
-ersten Reglerwerte.
+The MATH engine from the FM-1 firmware **JIANT FM** by Juan Jiant: bytebeat and floatbeat. The music is a formula of
+time; sounds, rhythms and melodies come out of it.
 
-**Kopf:** das **Preset-Feld** (12 Werks-Presets; anklicken = Liste, Mausrad = blättern; auch per Rechtsklick › Preset).
+**Display:** on the left the engine's creature (the firmware's drawing), on the right preset, settings, tempo and the
+first knob values.
 
-**ENGINE:** oben die Felder **WAVE** (BYTE / FLOAT) und **CHIP** (4BIT, 4B/2, 8BIT bzw. FULL, 1BIT); jedes Feld
-reagiert auch aufs Mausrad.
+**Header:** the **preset field** (12 factory presets; click = list, mouse wheel = step; also by right-click › Preset).
+
+**ENGINE:** at the top the fields **WAVE** (BYTE / FLOAT) and **CHIP** (4BIT, 4B/2, 8BIT or FULL, 1BIT); every field
+reacts to the mouse wheel too.
 
 **PLAY:**
-- **CALL**: bei KEYS spielt C4, bei THRU startet die Formel von vorn.
+- **CALL**: with KEYS plays C4, with THRU starts the formula from the beginning.
 - **PLAY**:
-  - **KEYS**: gespielt wie ein normales Instrument. V/OCT ist die Tonhöhe, GATE an = Ton, mit der Hüllkurve.
-  - **THRU**: die Formel läuft von selbst durch, ohne Gate, wie ein Oszillator bzw. Loop. V/OCT verschiebt die
-    Tonhöhe, ohne die Formel neu zu starten. Der Sustain steht dabei immer auf voll.
+  - **KEYS**: played like a normal instrument. V/OCT is the pitch, GATE on = note, with the envelope.
+  - **THRU**: the formula runs by itself, without a gate, like an oscillator or loop. V/OCT shifts the pitch without
+    restarting the formula. Sustain is always full.
 - **VOICE**: POLY, MONO, LEGATO.
 - **LEVEL**.
 
-**ENGINE** (je mit CV-Eingang, ±5 V = ± halber Bereich):
-- **ALGO**: welche Formel (B01 … bei BYTE, F01 … bei FLOAT).
-- **VAR**: verändert die Formel.
-- **MOTION**: wie schnell sich die langsamen Teile (Rhythmus, Melodie) entwickeln. Ab der Hälfte **SYNC**: Rhythmus
-  und Melodie laufen im Takt von CLOCK mit, die Note ändert nur noch die Tonhöhe.
-- **GRIT** (bei FLOAT **FEEDBK**), **BEND**.
-- **LOOP**: auf 0 entwickelt sich die Formel frei; hoch wird sie zu einem kurzen, gleichbleibenden Ton gefaltet.
+**ENGINE** (each with a CV input, ±5 V = ± half the range):
+- **ALGO**: which formula (B01 … with BYTE, F01 … with FLOAT).
+- **VAR**: changes the formula.
+- **MOTION**: how fast the slow parts (rhythm, melody) develop. From the middle on **SYNC**: rhythm and melody run in
+  time with CLOCK, the note only changes the pitch.
+- **GRIT** (with FLOAT **FEEDBK**), **BEND**.
+- **LOOP**: at 0 the formula develops freely; turned up it is folded into a short, steady sound.
 
-**ENVELOPE** und **FX** wie bei VOICE und ANIMAL.
+**ENVELOPE** and **FX** as on VOICE and ANIMAL.
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste), **CLOCK · RESET**, L/R.
-- **CLOCK**: Tempo und Takt für MOTION SYNC. Standard sind 16tel wie GENRAs Clock-Ausgang; per Rechtsklick ›
-  Clock input auch 8tel, Viertel oder 24 PPQN. Ohne Clock läuft die Zeit im letzten Tempo weiter (anfangs 120 BPM).
-- **RESET**: setzt die Song-Position auf Anfang; bei THRU startet auch die Formel neu.
-- **Ohne Kabel:** Rechtsklick › Follow GENRA. Dann kommen Noten, Clock und Reset direkt von GENRA.
+**Jacks at the bottom:** V/OCT · GATE · VEL, **CLOCK · RESET**, L/R.
+- **CLOCK**: tempo and bar for MOTION SYNC. Default 16ths; by right-click › Clock input also 8ths, quarters or 24 PPQN.
+  Without a clock, time runs on at the last tempo (120 BPM at first).
+- **RESET**: sets the song position to the start; with THRU the formula restarts too.
+- **Without cables:** right-click › Follow. Notes, clock and reset then come straight from GENRA TECHNO or GENRA CHOP.
 
 ### KURBEL
 
-Die Drehleier aus der FM-1-Firmware **ESTAMPIE** (die GURDY-Engine von GHOULBOX) und dazu die Schalmei. Eine
-Melodiesaite, zwei Bordun-Saiten (Grundton und Quinte), die schnarrende Trompette und ein Holzkörper.
+![KURBEL](../docs/readme/instruments/kurbel.jpg)
 
-**Display:** links das Rad mit den Saiten. Das Rad dreht sich mit der Kurbel (bei COUP CRANK) bzw. gleichmässig,
-solange ein Ton klingt; die Melodiesaite leuchtet, die Trompette blitzt bei jedem Stoss. Rechts Preset, Einstellungen,
-Tempo bzw. Kurbel.
+The hurdy-gurdy from the FM-1 firmware **ESTAMPIE** (GHOULBOX's GURDY engine), plus the shawm. A melody string, two
+drone strings (root and fifth), the buzzing trompette and a wooden body.
 
-**ENGINE:** oben die Felder **ENGINE** (WHEEL / REED: Drehleier / Schalmei) und **TEMP**, die Stimmung **EQUAL, PYTH,
-MEAN, JUST** (gleichstufig, pythagoreisch, mitteltönig, rein; gezählt ab dem Bordun). Alle Felder: anklicken = Liste,
-Mausrad = blättern.
+**Display:** on the left the wheel with the strings. The wheel turns with the crank (with COUP CRANK) or steadily while
+a note sounds; the melody string glows, the trompette flashes at each stroke. On the right preset, settings, tempo or
+crank.
 
-**Kopf und PLAY:**
-- **Preset-Feld** und **CALL**: 8 Werks-Klänge (Hurdy Gurdy, Drone Wheel, Dance Gurdy, Trompette, Vielle, Bagpipe, Trotto Gurdy,
-  Shawm). Auch per Rechtsklick › Preset.
-- **RING** (Taster mit Licht): die Bordun-Saiten klingen durch die Pausen weiter, wie bei einer echten Drehleier.
-- **DRONE**: Tonart der Bordun-Saiten (C bis B), zugleich Grundton der Stimmung.
-- **COUP**: die Handgelenk-Stösse, die das Schnarren anstossen: HOLD (immer), 1/4, 1/8, 1/8T, 1/16 im Tempo von
-  CLOCK, oder **CRANK**.
-- **CRANK**: wie schnell gekurbelt wird (Umdrehungen pro Minute, daneben angezeigt). Gilt bei COUP CRANK: die
-  Geschwindigkeit ist der Bogendruck (Lautstärke, Helligkeit); still = stumm. Ein schneller Ruck nach oben ist ein
-  Stoss (das Schnarren setzt kräftig ein).
+**ENGINE:** at the top the fields **ENGINE** (WHEEL / REED: hurdy-gurdy / shawm) and **TEMP**, the temperament
+**EQUAL, PYTH, MEAN, JUST** (equal, Pythagorean, meantone, just; counted from the drone). All fields: click = list,
+mouse wheel = step.
+
+**Header and PLAY:**
+- **Preset field** and **CALL**: 8 factory sounds (Hurdy Gurdy, Drone Wheel, Dance Gurdy, Trompette, Vielle, Bagpipe,
+  Trotto Gurdy, Shawm). Also by right-click › Preset.
+- **RING** (button with light): the drone strings ring on through the rests, like on a real hurdy-gurdy.
+- **DRONE**: key of the drone strings (C to B), also the root of the temperament.
+- **COUP**: the wrist strokes that kick off the buzz: HOLD (always), 1/4, 1/8, 1/8T, 1/16 in CLOCK's tempo, or
+  **CRANK**.
+- **CRANK**: how fast it is cranked (revolutions per minute, shown next to it). Applies with COUP CRANK: the speed is
+  the bow pressure (volume, brightness); still = silent. A quick jerk upwards is a stroke (the buzz sets in hard).
 - **LEVEL**.
 
-**ENGINE** (je mit CV): bei WHEEL **DLVL** (Bordun), **5TH** (Quinte), **WHL** (Raddruck; bei CRANK: wie schnell
-für vollen Druck), **BUZZ** (Schnarren), **BODY**, **WOBL** (Unruhe des Rads). Bei REED wechseln Namen und Funktion
-(INT2, INT3, DTN, CUT, RES, PW der Schalmei); die Anzeige wechselt mit.
+**ENGINE** (each with CV): with WHEEL **DLVL** (drone), **5TH** (fifth), **WHL** (wheel pressure; with CRANK: how fast
+for full pressure), **BUZZ** (buzz), **BODY**, **WOBL** (unsteadiness of the wheel). With REED names and functions
+change (INT2, INT3, DTN, CUT, RES, PW of the shawm); the display changes with them.
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste; eine Melodiesaite: ein neuer Ton bei gehaltenem Gate gleitet),
-**CLOCK · RESET** (Tempo der Stösse; RESET startet die Stösse eines gehaltenen Tons neu), **CRANK** (CV, zum Regler
-addiert: 1 V = 24 rpm), **BUZZ** (Trigger: ein Stoss, bei COUP CRANK), L/R. Ohne Kabel: Rechtsklick › Follow GENRA.
+**Jacks at the bottom:** V/OCT · GATE · VEL (one melody string: a new note under a held gate glides), **CLOCK · RESET**
+(tempo of the strokes; RESET restarts the strokes of a held note), **CRANK** (CV, added to the knob: 1 V = 24 rpm),
+**BUZZ** (trigger: a stroke, with COUP CRANK), L/R. Without cables: right-click › Follow.
 
-**Kurbeln ohne Gate** (ab 2.2.1 Standard aus): Rechtsklick › *Crank plays without a gate* einschalten. Dann spielt
-KURBEL bei COUP CRANK ohne Gate von selbst, solange gekurbelt wird: Bordune und Melodiesaite auf dem DRONE-Ton (C3 …),
-mit V/OCT auf dessen Ton. Ein Gate spielt wie gewohnt die Note von V/OCT. Die Einstellung wird im Patch gespeichert.
+**Cranking without a gate** (off by default): switch on right-click › *Crank plays without a gate*. Then with COUP CRANK
+KURBEL plays by itself as long as it is cranked: drones and melody string on the DRONE note (C3 …), with V/OCT on its
+note. A gate plays the V/OCT note as usual. The setting is stored in the patch.
 
-**CALL** (ab 2.2.1): spielt die Melodiesaite, solange gedrückt (auf V/OCT, ohne Kabel D4), zum schnellen Anspielen.
+**CALL**: plays the melody string while pressed (on V/OCT, without a cable D4), for a quick try.
 
-**Kurbel-Tempo** (ab 2.2.1): 90 rpm (der Standard) geben bei jeder WHL-Einstellung vollen Bogendruck, darunter wird
-es leiser bis still; vorher brauchte es je nach WHL deutlich mehr.
+**Crank tempo**: 90 rpm (the default) give full bow pressure at every WHL setting; below that it gets quieter down to
+silent.
 
 ### SWARM
 
-![SWARM](docs/panels/swarm.png)
+![SWARM](../docs/readme/instruments/swarm.jpg)
 
-Der Schwarm aus der JIANT-Firmware: Jedes Gerät in der Nähe ist eine Stimme. Hier ohne echtes Bluetooth: die Geräte
-sind **virtuell** und schicken der unveränderten Engine erfundene Funkpakete. Ihre Adresse ist der Ton, der
-Hersteller die Klangfamilie (Glas/Glocken, Rohrblatt, Holz), die Datenbytes der FM-Modulator, der Sendeabstand der
-Rhythmus (die Schwankung ein Vibrato), die Signalstärke die Nähe, der Funkkanal die Seite im Stereobild. Dazu spielt
-eine Lead-Stimme eine Melodie im Tempo; sie folgt den Änderungen der Nähe.
+The swarm from the JIANT firmware: every device nearby is a voice. Here without real Bluetooth: the devices are
+**virtual** and send made-up radio packets to the unchanged engine. Their address is the note, the manufacturer the
+sound family (glass/bells, reed, wood), the data bytes the FM modulator, the send interval the rhythm (its wobble a
+vibrato), the signal strength the closeness, the radio channel the place in the stereo image. On top a lead voice
+plays a melody in tempo; it follows the changes in closeness.
 
-**Display:** links der Schwarm, wie die Firmware ihn zeichnet (jedes Gerät ein Punkt, Linien zum lautesten, unten
-FAR … NEAR). Rechts Preset, PLAY, Anzahl der Geräte, Tonart, die Nähe als Balken, Tempo.
+**Display:** on the left the swarm as the firmware draws it (each device a dot, lines to the loudest, FAR … NEAR at the
+bottom). On the right preset, PLAY, number of devices, key, closeness as a bar, tempo.
 
-**Kopf:** das Preset-Feld (SWARM, SWARM PLUCK, SWARM CHOIR; Mausrad = blättern). **PLAY:** **NEW** (ein neuer Schwarm: alle Geräte neu),
-**PLAY** THRU (summt ständig) oder KEYS (spielbar: das Gate ist der Ton, seine Spannung die Lautstärke, kurze
-Rampe gegen Klicks), **VOICES** (1–8 Geräte), **LEVEL**.
+**Header:** the preset field (SWARM, SWARM PLUCK, SWARM CHOIR; mouse wheel = step). **PLAY:** **NEW** (a new swarm: all
+devices new), **PLAY** THRU (hums all the time) or KEYS (playable: the gate is the note, its voltage the volume, a short
+ramp against clicks), **VOICES** (1–8 devices), **LEVEL**.
 
-**ENGINE** (je mit CV): PLUCK, FM, IMAGE, DRIFT, OCTAVE, CHAOS. **AIR:** BUSY (wie oft sie senden), MOVE (sie laufen
-herum, kommen und gehen), NEAR (wie nah sie sind). **FX:** DIST, CHORUS, DELAY, REVERB.
+**ENGINE** (each with CV): PLUCK, FM, IMAGE, DRIFT, OCTAVE, CHAOS. **AIR:** BUSY (how often they send), MOVE (they
+wander around, come and go), NEAR (how close they are). **FX:** DIST, CHORUS, DELAY, REVERB.
 
-**Buchsen unten:** V/OCT (transponiert, C4 = Originallage) · GATE · VEL, CLOCK · RESET (das Raster der Lead-Stimme),
-**NEAR** (CV, zum Regler addiert), **ARRIVE** (Trigger: ein neues Gerät kommt), **NEW** (Trigger: neuer Schwarm), L/R.
-Rechtsklick: Follow GENRA, Clock-Eingang, Root und Scale der Geräte-Töne, Preset. Der Schwarm wird im Patch gespeichert.
+**Jacks at the bottom:** V/OCT (transposes, C4 = original pitch) · GATE · VEL, CLOCK · RESET (the grid of the lead
+voice), **NEAR** (CV, added to the knob), **ARRIVE** (trigger: a new device arrives), **NEW** (trigger: new swarm), L/R.
+Right-click: Follow, clock input, root and scale of the devices' notes, preset. The swarm is stored in the patch.
 
 ### LIED
 
-![LIED](docs/panels/lied.png)
+![LIED](../docs/readme/instruments/lied.jpg)
 
-Ein Textsänger (25 HP): Du tippst bis zu vier Zeilen Liedtext direkt aufs Panel, **eSpeak NG** spricht sie, und LIED
-singt sie Silbe für Silbe auf die Töne von V/OCT. Jedes Gate singt die nächste Silbe, der Vokal hält, solange das Gate
-offen ist, beim Loslassen kommt der Rest der Silbe (z. B. das „cht“ von „Nacht“).
+A text singer (25 HP): type up to four lines of lyrics right onto the panel, **eSpeak NG** speaks them and LIED sings
+them syllable by syllable on the notes of V/OCT. Each gate sings the next syllable, the vowel holds while the gate is
+open, and on release the rest of the syllable comes (e.g. the “cht” of “Nacht”).
 
-**Display:** links Zeile und Silbe, die gesungene Silbe gross und ihre Laute (eSpeaks Lautschrift), in der Mitte das
-Spektrum ihres Vokals (die Formanten), rechts Sprache · Stimme, der Ton und STEP. „…“ heisst: eSpeak spricht gerade
-eine geänderte Zeile.
+**Display:** on the left line and syllable, the sung syllable large with its sounds (eSpeak's phonetic spelling), in
+the middle the spectrum of its vowel (the formants), on the right language · voice, the note and STEP. “…” means
+eSpeak is just speaking a changed line.
 
-**Kopf:** das **Preset-Feld** (16 Werks-Klänge, z. B. POP LEAD, SOUL DIVA, MONK CHANT, ANGEL CHOIR, ROBOT, WHISPER,
-DUB ECHO, SPOKEN). Ein Preset stellt Stimme und Regler; Text, Sprache und STEP bleiben. Auch per Rechtsklick › Preset.
+**Header:** the **preset field** (16 factory sounds, e.g. POP LEAD, SOUL DIVA, MONK CHANT, ANGEL CHOIR, ROBOT, WHISPER,
+DUB ECHO, SPOKEN). A preset sets voice and knobs; text, language and STEP stay. Also by right-click › Preset.
 
 **LYRICS:**
-- Vier Zeilen, direkt anklicken und tippen. Ein **Bindestrich** trennt Silben dort, wo du willst („sin-gen“); ohne
-  Bindestrich teilt LIED nach eSpeaks Lauten (eine Silbe pro Vokal). Die Silbe, die gerade klingt, leuchtet.
-- **Zeilennummer** anklicken = diese Zeile wird gesungen (der Balken links zeigt sie). Per **LINE**-CV auch von aussen
-  (0–2,5 V Zeile 1, 2,5–5 V Zeile 2 …). Beim Zeilenwechsel geht es bei der ersten Silbe los.
-- **STEP**: **SYLL** (jedes Gate eine Silbe), **WORD** (jedes Gate ein ganzes Wort, der letzte Vokal hält),
-  **FREE** (ein Gate singt die ganze Zeile in einem Zug, V/OCT bleibt live).
-- **RESTART**: zurück zur ersten Silbe (wie der RESET-Eingang). **NEXT**: eine Silbe überspringen (wie der
-  NEXT-Eingang). Nach der letzten Silbe geht es wieder von vorn los.
+- Four lines; click right into them and type. A **hyphen** splits syllables where you want (“sin-gen”); without hyphens
+  LIED splits by eSpeak's sounds (one syllable per vowel). The syllable sounding lights up.
+- Click a **line number** = this line is sung (the bar on the left shows it). Also from outside by the **LINE** CV
+  (0–2.5 V line 1, 2.5–5 V line 2 …). On a line change it starts at the first syllable.
+- **STEP**: **SYLL** (each gate a syllable), **WORD** (each gate a whole word, the last vowel holds), **FREE** (one
+  gate sings the whole line in one go, V/OCT stays live).
+- **RESTART**: back to the first syllable (like the RESET input). **NEXT**: skip a syllable (like the NEXT input).
+  After the last syllable it starts again from the beginning.
 
 **VOICE:**
-- **Sprache**: Deutsch, English, English US, Français, Español, Italiano, Nederlands, Português, Svenska, Polski,
-  Suomi, Latina. **Stimme**: KLATT 1–6, MALE 1/3/6, FEMALE 1/3/5, CROAK, WHISPER.
-- **FORMANT** (mit CV): kleinerer / grösserer Sänger, ohne dass sich der Ton ändert. **BREATH** (mit CV): Hauch.
-  **BRIGHT**: heller / dunkler. **ROUGH**: raue, unruhige Stimme. **CHOIR** (mit CV): drei weitere Sänger, leicht
-  verstimmt und versetzt, links und rechts.
+- **Language**: German, English, English US, French, Spanish, Italian, Dutch, Portuguese, Swedish, Polish, Finnish,
+  Latin. **Voice**: KLATT 1–6, MALE 1/3/6, FEMALE 1/3/5, CROAK, WHISPER.
+- **FORMANT** (with CV): smaller / bigger singer without the pitch changing. **BREATH** (with CV): breathiness.
+  **BRIGHT**: brighter / darker. **ROUGH**: rough, unsteady voice. **CHOIR** (with CV): three more singers, slightly
+  detuned and offset, left and right.
 
-**SING:** **SPEED** (mit CV): wie schnell die Konsonanten kommen (0,5- bis 2-fach). **VOWEL** (mit CV): wie lange
-der Vokal hält; ganz rechts so lange wie das Gate, ganz links wie gesprochen. **GLIDE**: Gleiten zum nächsten Ton.
-**ACCENT**: wie stark ein ACC-Gate die Note anhebt (lauter, heller).
+**SING:** **SPEED** (with CV): how fast the consonants come (0.5 to 2 times). **VOWEL** (with CV): how long the vowel
+holds; fully right as long as the gate, fully left as spoken. **GLIDE**: glide to the next note. **ACCENT**: how much an
+ACC gate lifts the note (louder, brighter).
 
-**VIBRATO:** DEPTH, RATE, DELAY (setzt nach der Verzögerung sanft ein). Der **MOD**-Eingang der GENRA-Leiste gibt
-mehr Vibrato dazu (wie ein Modulationsrad).
+**VIBRATO:** DEPTH, RATE, DELAY (sets in softly after the delay). The **MOD** input adds more vibrato (like a mod
+wheel).
 
-**FX:** **ECHO** (punktierte Achtel im Tempo von CLOCK, Ping-Pong), **FDBK**, **VERB** (mit CV), **LO-FI**.
+**FX:** **ECHO** (dotted eighths in CLOCK's tempo, ping-pong), **FDBK**, **VERB** (with CV), **LO-FI**.
 
-**Buchsen:** GENRA-Leiste V/OCT · GATE · VEL · ACC · SLIDE · MOD, dann CLOCK · RESET; LINE, NEXT, FORMANT, BREATH,
-SPEED, VOWEL, CHOIR, VERB; Ausgänge **SYLL** (Trigger bei jeder gesungenen Silbe), **END** (Trigger bei der letzten
-Silbe der Zeile), L/R (nur L gesteckt: Mono-Summe). **SLIDE**: ein Gate bei hohem SLIDE singt keine neue Silbe, der
-Vokal gleitet zum neuen Ton weiter (Melisma). Ohne Kabel: Rechtsklick › Follow GENRA (z. B. GENRAs Melodiespur);
-per Rechtsklick auch der Clock-Eingang (16tel wie GENRA, 8tel, Viertel, 24 PPQN).
+**Jacks:** V/OCT · GATE · VEL · ACC · SLIDE · MOD, then CLOCK · RESET; LINE, NEXT, FORMANT, BREATH, SPEED, VOWEL, CHOIR,
+VERB; outputs **SYLL** (trigger at each sung syllable), **END** (trigger at the last syllable of the line), L/R (only L
+patched: mono sum). **SLIDE**: a gate with SLIDE high sings no new syllable; the vowel glides on to the new note
+(melisma). Without cables: right-click › Follow (e.g. the melody track); by right-click also the clock input (16ths,
+8ths, quarters, 24 PPQN).
 
-**Wie es klingt:** eSpeak ist eine Formant-Sprachsynthese, keine Aufnahme eines Sängers; es klingt eher nach Roboter
-oder Vocoder als nach einer echten Stimme. Am natürlichsten: eine KLATT- oder FEMALE-Stimme, etwas Vibrato, CHOIR
-und Hall. Text und Einstellungen werden im Patch gespeichert.
+**How it sounds:** eSpeak is formant speech synthesis, not a recording of a singer; it sounds more like a robot or
+vocoder than a real voice. Most natural: a KLATT or FEMALE voice, some vibrato, CHOIR and reverb. Text and settings are
+stored in the patch.
 
 ### CANTA
 
-![CANTA](docs/panels/canta.png)
+![CANTA](../docs/readme/instruments/canta.jpg)
 
-Die Singstimme aus der FM-1-Firmware **MIKU-FM** (26 HP): eine Formant-Stimme, die japanische Silben (Morae) singt.
-Nur die Stimme; die Band von MIKU-FM (Akkorde, Bass, Drums) und ihr Sequencer sind nicht dabei, das übernimmt GENRA.
-Jedes Gate singt die nächste Silbe des Liedtexts, ein neuer Ton bei gehaltenem Gate gleitet.
+The singing voice from the FM-1 firmware **MIKU-FM** (26 HP): a formant voice singing Japanese syllables (morae). Only
+the voice; MIKU-FM's band (chords, bass, drums) and its sequencer are not included – GENRA TECHNO or GENRA CHOP do
+that. Each gate sings the next syllable of the lyrics; a new note under a held gate glides.
 
-**Display:** links die Sängerin der Sprache (eigene Pixel-Figuren, nichts aus MIKU-FM): **KIKO** (JAPAN),
-**MOMO** (ANIMAL), **NANA** (SCAT), **SORA** (VOWEL). Sie öffnet den Mund je nach Vokal und blinzelt; mit **DANCE**
-macht sie auf jeden Schlag einen Schritt (mit CLOCK im Takt, sonst bei jedem Gate). Daneben gross die Silbe, die
-gerade klingt. In der Mitte Preset, Sprache · Charakter · Harmonie. Rechts die **Textzeile**: die Silbe, die als
-nächste bzw. gerade klingt, leuchtet. **Anklicken** öffnet den Editor (auch Rechtsklick › Edit the lyrics…), Enter
-übernimmt.
+**Display:** on the left the singer of the language (pixel figures of our own, nothing from MIKU-FM): **KIKO** (JAPAN),
+**MOMO** (ANIMAL), **NANA** (SCAT), **SORA** (VOWEL). She opens her mouth according to the vowel and blinks; with
+**DANCE** she takes a step on every beat (in time with CLOCK, otherwise at each gate). Next to her, large, the syllable
+sounding. In the middle preset, language · character · harmony. On the right the **lyrics line**: the syllable that
+sounds next or now lights up. **Click** it to open the editor (also right-click › Edit the lyrics…); Enter takes it.
 
-**Lämpchen:**
-- In PLAY der Stil: **JAPAN** (der Text wie geschrieben), **ANIMAL** (Tierlaute-Gebabbel, solange das Gate offen
-  ist, mit kleinen Tonsprüngen), **SCAT** (da ba bi do … in Achteln von CLOCK), **VOWEL** (nur die Vokale des Texts),
-  dazu **DANCE** (an/aus).
-- In VOICE **DEEP, LOW, MID, YOUNG, TINY**: die Grösse der Stimme (Formanten).
+**Lamps:**
+- In PLAY the style: **JAPAN** (the text as written), **ANIMAL** (animal-sound babble while the gate is open, with small
+  pitch jumps), **SCAT** (da ba bi do … in CLOCK's eighths), **VOWEL** (only the text's vowels), plus **DANCE** (on/off).
+- In VOICE **DEEP, LOW, MID, YOUNG, TINY**: the size of the voice (formants).
 
-**Liedtext** (MIKU-FMs Schreibweise, in Romaji): Silben mit Bindestrich, Wörter mit Leerzeichen: `ka-ze ni no-ru`.
-`_` hält den Vokal weiter (ohne Konsonant), `/` ist eine Pause, `|` das Ende einer Phrase (Pausen werden beim Singen
-übersprungen), `!` nach einer Silbe setzt sie neu an. Gültig sind die 72 Silben von MIKU-FM (a i u e o, ka … n, ga …
-po, sha, ja, rya); ein Fehler wird rot angezeigt, dann bleibt der alte Text. Nach der letzten Silbe geht es von vorn
-los.
+**Lyrics** (MIKU-FM's spelling, in romaji): syllables with hyphens, words with spaces: `ka-ze ni no-ru`. `_` holds the
+vowel (without consonant), `/` is a rest, `|` the end of a phrase (rests are skipped when singing), `!` after a syllable
+attacks it anew. Valid are MIKU-FM's 72 syllables (a i u e o, ka … n, ga … po, sha, ja, rya); an error shows in red,
+then the old text stays. After the last syllable it starts again.
 
-**Kopf:**
-- **Preset-Feld** (Mausrad = blättern): 12 eigene Presets (KIKO, HANA, YUME, DUET, ROBO, SASAYAKI, MOMO, KUMA, NANA, BEBOP, SORA,
-  CHOIR), jedes mit Sprache, Klang und Liedtext. LEVEL und LYRICS/SYLLABLE bleiben. Rechtsklick › *Presets keep the
-  lyrics*: der eigene Text bleibt auch beim Presetwechsel.
-- **CALL**: singt, solange gedrückt (auf V/OCT, ohne Kabel G4).
-- **LYRICS**: **FOLLOW** (jedes Gate die nächste Silbe) oder **FIXED** (immer die SYLLABLE).
-- **SYLLABLE**: die Silbe für FIXED (Liste aller 72).
-- **HARMONY**: eine zweite Stimme im Intervall (OFF, −12, +3, +4, +5, +7, +12), mit eigenem Charakter und leicht
-  verstimmt; **MIX** ihre Lautstärke. **LEVEL**.
+**Header:**
+- **Preset field** (mouse wheel = step): 12 presets of our own (KIKO, HANA, YUME, DUET, ROBO, SASAYAKI, MOMO, KUMA,
+  NANA, BEBOP, SORA, CHOIR), each with language, sound and lyrics. LEVEL and LYRICS/SYLLABLE stay. Right-click ›
+  *Presets keep the lyrics*: your own text stays even when the preset changes.
+- **CALL**: sings while pressed (on V/OCT, without a cable G4).
+- **LYRICS**: **FOLLOW** (each gate the next syllable) or **FIXED** (always the SYLLABLE).
+- **SYLLABLE**: the syllable for FIXED (list of all 72).
+- **HARMONY**: a second voice at an interval (OFF, −12, +3, +4, +5, +7, +12), with a character of its own and slightly
+  detuned; **MIX** its volume. **LEVEL**.
 
-**VOICE** (je mit CV, ±5 V = ± halber Bereich): **BREATH** (Hauch), **BRIGHT**, **GLIDE** (Gleiten zum neuen Ton,
-0–500 ms), **TENSE** (weich ↔ gepresst, Mitte neutral), **FRY** (Knarren), **WHISPR** (Flüstern), **FORMNT** (feine
-Verschiebung der Formanten, Mitte neutral), **HUMAN** (kleine Unruhe in Tonhöhe und Vibrato; 0 = maschinengenau).
-**SHAPE:** ATK, REL, **SCOOP** (der Einsatz kommt von unten), **VIB** (Vibrato-Tiefe). **FX:** CHORUS, DELAY
-(punktierte Achtel im Tempo), REVERB, DRIVE.
+**VOICE** (each with CV, ±5 V = ± half the range): **BREATH** (breathiness), **BRIGHT**, **GLIDE** (glide to the new
+note, 0–500 ms), **TENSE** (soft ↔ pressed, centre neutral), **FRY** (vocal fry), **WHISPR** (whisper), **FORMNT**
+(fine shift of the formants, centre neutral), **HUMAN** (small unsteadiness in pitch and vibrato; 0 = machine-exact).
+**SHAPE:** ATK, REL, **SCOOP** (the attack comes from below), **VIB** (vibrato depth). **FX:** CHORUS, DELAY (dotted
+eighths in tempo), REVERB, DRIVE.
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste), **CLOCK · RESET** (Tempo für SCAT, Delay und DANCE; RESET
-springt an den Anfang des Texts), **SYL** (CV 0–10 V: bei FOLLOW wo im Text das nächste Gate singt, bei FIXED welche
-Silbe), **NEXT** (Trigger: die nächste Silbe sofort, gebunden), L/R (nur L gesteckt: Mono). Ohne Kabel: Rechtsklick ›
-Follow GENRA. Rechtsklick auch: Clock-Eingang (16tel wie GENRA, 8tel, Viertel, 24 PPQN) und *A new pitch under a held
-gate sings the next syllable* (gebundene Silben bei Sequencern, die das Gate offen halten). Text und Einstellungen
-werden im Patch gespeichert.
+**Jacks at the bottom:** V/OCT · GATE · VEL, **CLOCK · RESET** (tempo for SCAT, delay and DANCE; RESET jumps to the
+start of the text), **SYL** (CV 0–10 V: with FOLLOW where in the text the next gate sings, with FIXED which syllable),
+**NEXT** (trigger: the next syllable at once, tied), L/R (only L patched: mono). Without cables: right-click › Follow.
+Right-click also: clock input (16ths, 8ths, quarters, 24 PPQN) and *A new pitch under a held gate sings the next
+syllable* (tied syllables with sequencers that keep the gate open). Text and settings are stored in the patch.
 
 ### MIAOU
 
-![MIAOU](docs/panels/miaou.png)
+![MIAOU](../docs/readme/instruments/miaou.jpg)
 
-Das Spielzeug-Keyboard aus der FM-1-Firmware **MIAOU** (19 HP): fünf Klänge, polyphon (bis 16 Stimmen über ein
-Poly-Kabel). Nur die Klänge und der kleine Lautsprecher; Rhythmen, Kinderlieder, Recorder, Arpeggiator und Sequencer
-von MIAOU sind nicht dabei, das übernimmt GENRA.
+The toy keyboard from the FM-1 firmware **MIAOU** (19 HP): five sounds, polyphonic (up to 16 voices over a poly cable).
+Only the sounds and the little speaker; MIAOU's rhythms, nursery songs, recorder, arpeggiator and sequencer are not
+included – GENRA TECHNO or GENRA CHOP do that.
 
-**Display:** links eine eigene Pixel-Katze (nichts aus MIAOU): die Augen folgen dem letzten Ton (tief links, hoch
-rechts), sie blinzelt ab und zu, und beim Miauen geht das Maul auf. **Anklicken** = ein kurzes Miau. Rechts der Klang,
-PAW an/aus, der letzte Ton, der Lautsprecher und 27 Tasten (C3–D5), die beim Spielen leuchten.
+**Display:** on the left a pixel cat of our own (nothing from MIAOU): its eyes follow the last note (low left, high
+right), it blinks now and then, and when meowing its mouth opens. **Click** it = a short meow. On the right the sound,
+PAW on/off, the last note, the speaker and 27 keys (C3–D5) that light up when played.
 
-**Kopf:**
-- **PAW**: alle Tasten miauen (rastet ein, leuchtet); nochmal drücken = zurück zum Klang.
-- **SOUND** (das Feld oben, Mausrad = blättern): **PIANO** (Chip-Klavier), **BELLS** (FM-Glocken), **ORGAN**
-  (Rechteck-Orgel), **BANJO** (gezupfte Saite, Karplus-Strong), **MEOW** (eine Stimme durch drei wandernde Formanten:
-  m-i-a-ou). **LEVEL**.
+**Header:**
+- **PAW**: all keys meow (latches, lights up); press again = back to the sound.
+- **SOUND** (the field at the top, mouse wheel = step): **PIANO** (chip piano), **BELLS** (FM bells), **ORGAN** (square
+  organ), **BANJO** (plucked string, Karplus-Strong), **MEOW** (a voice through three moving formants: m-i-a-ou).
+  **LEVEL**.
 
-**TOY** (je mit CV, ±5 V = ± halber Bereich): **DECAY** (Ausklang und Loslassen, 25–400 %), **TONE** (Helligkeit:
-Filter von Klavier und Orgel, Glockenhelligkeit, Banjo-Anschlag), **MEOW** (Länge des Miaus, 0,2–1,55 s), **SWOOP**
-(wie weit das Miau hoch- und runtergeht), **BRTH** (Hauch), **KITTEN** (Formanten in Halbtönen: höher = jüngere
-Katze; +3 ist MIAOUs eigenes Kätzchen), **SPEAKER** (der Spielzeug-Lautsprecher: keine Bässe, weiche Höhen,
-angezerrt, 8 Bit; 0 = sauber). Mitte bzw. Standard = wie in MIAOU. **FX:** CHORUS, DELAY (330 ms, Ping-Pong), REVERB
-(Raum).
+**TOY** (each with CV, ±5 V = ± half the range): **DECAY** (decay and release, 25–400 %), **TONE** (brightness: filter
+of piano and organ, bell brightness, banjo pluck), **MEOW** (length of the meow, 0.2–1.55 s), **SWOOP** (how far the
+meow goes up and down), **BRTH** (breath), **KITTEN** (formants in semitones: higher = younger cat; +3 is MIAOU's own
+kitten), **SPEAKER** (the toy speaker: no bass, soft highs, slightly driven, 8 bit; 0 = clean). Centre or default = as
+in MIAOU. **FX:** CHORUS, DELAY (330 ms, ping-pong), REVERB (room).
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste, polyphon), **PAW** (Gate: miaut, solange es anliegt), **SOUND**
-(CV, 2 V pro Klang, zum Schalter addiert), L/R (nur L gesteckt: Mono). Ohne Kabel: Rechtsklick › Follow GENRA.
+**Jacks at the bottom:** V/OCT · GATE · VEL (polyphonic), **PAW** (gate: meows while high), **SOUND** (CV, 2 V per
+sound, added to the switch), L/R (only L patched: mono). Without cables: right-click › Follow.
+
 ### SAURUS
 
-![SAURUS](docs/panels/saurus.png)
+![SAURUS](../docs/readme/instruments/saurus.jpg)
 
-Die Kreaturenrufe aus der FM-1-Firmware **PALEOTONE** (die SAURUS-Engine, 22 HP): eine brummende Kehle durch drei
-Formanten, von einem kleinen Vogel bis zum Sauropoden. Jeder Ton ist ein Ruf: Tonhöhe, Maul und Lautstärke folgen der
-Form des Rufs über LEN.
+The creature calls from the FM-1 firmware **PALEOTONE** (the SAURUS engine, 22 HP): a growling throat through three
+formants, from a little bird to a sauropod. Each note is a call: pitch, mouth and volume follow the shape of the call
+over LEN.
 
-**Display:** links eine von acht eigenen Pixel-Kreaturen (T-REX, RAPTOR, LONGNECK, CRESTED, PTEROSAUR, FRILLED,
-TOAD, GIANT APE), je nach Preset; sie reisst das Maul auf, solange der Ruf laut ist. Beim KEYS-Kit zeigt sie die
-Kreatur der zuletzt gespielten Taste. Rechts Preset, Kreatur · Ruf · Stimme und die Form des Rufs (Tonhöhe grün,
-Maul gestrichelt), mit einem Strich, wo der Ruf gerade ist.
+**Display:** on the left one of eight pixel creatures of our own (T-REX, RAPTOR, LONGNECK, CRESTED, PTEROSAUR, FRILLED,
+TOAD, GIANT APE), depending on the preset; it opens its jaws while the call is loud. With the KEYS kit it shows the
+creature of the last key played. On the right preset, creature · call · voice and the shape of the call (pitch green,
+mouth dashed), with a line where the call is now.
 
-**Kopf:**
-- **Preset-Feld** (Mausrad = blättern): 21 Werks-Klänge (Brachio Call, Tyrant Roar, Raptor Bark … Compy Pack, dazu CALL KIT). Auch per
-  Rechtsklick › Preset.
-- **CALL** (Taster mit Licht): ein Ruf, solange gedrückt (auf V/OCT, ohne Kabel C3; beim Kit die Kreaturen der
-  Reihe nach).
-- **TYPE**: die Form des Rufs: HOLD (wie gespielt), BELLOW, ROAR, BARK, HOOT, TRILL, CHIRP, MOAN, HISS, SNORT,
-  **KEYS** (das Kit: ab C2 jede Taste eine der 20 Kreaturen, mit ihren eigenen Einstellungen; die Regler verschieben
-  sie alle, Mitte = wie sie ist).
+**Header:**
+- **Preset field** (mouse wheel = step): 21 factory sounds (Brachio Call, Tyrant Roar, Raptor Bark … Compy Pack, plus
+  CALL KIT). Also by right-click › Preset.
+- **CALL** (button with light): a call while pressed (on V/OCT, without a cable C3; with the kit the creatures in turn).
+- **TYPE**: the shape of the call: HOLD (as played), BELLOW, ROAR, BARK, HOOT, TRILL, CHIRP, MOAN, HISS, SNORT, **KEYS**
+  (the kit: from C2 each key one of the 20 creatures, with its own settings; the knobs shift them all, centre = as they
+  are).
 - **VOICE**: POLY, MONO, LEGATO. **LEVEL**.
 
-**THROAT** (je mit CV, ±5 V = ± halber Bereich): **SIZE** (Grösse des Tiers: tiefe Kehle), **SWOOP** (wie weit die
-Tonhöhe im Ruf wandert), **LEN** (Länge des Rufs), **GROWL** (Knurren, Rauheit), **BRTH** (Atem), **MOUTH** (wie
-weit das Maul aufgeht), **WILD** (jeder Ruf etwas anders). **ENVELOPE** ATK DEC SUS REL, **FX** DIST, CHORUS,
+**THROAT** (each with CV, ±5 V = ± half the range): **SIZE** (size of the animal: deep throat), **SWOOP** (how far the
+pitch moves in the call), **LEN** (length of the call), **GROWL** (growl, roughness), **BRTH** (breath), **MOUTH** (how
+wide the mouth opens), **WILD** (each call a little different). **ENVELOPE** ATK DEC SUS REL, **FX** DIST, CHORUS,
 DELAY, REVERB.
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste, polyfon), **CALL** (Trigger: ein Ruf in der Länge von LEN),
-**TYPE** (CV, zum Schalter addiert: 1 V je Rufform), L/R (nur L gesteckt: Mono). Ohne Kabel: Rechtsklick › Follow
-GENRA; solange SAURUS einem GENRA folgt, läuft das Delay in dessen Tempo (sonst 120 BPM). Kein CLOCK/RESET.
+**Jacks at the bottom:** V/OCT · GATE · VEL (polyphonic), **CALL** (trigger: a call as long as LEN), **TYPE** (CV, added
+to the switch: 1 V per call shape), L/R (only L patched: mono). Without cables: right-click › Follow; while SAURUS
+follows, the delay runs in its tempo (otherwise 120 BPM). No CLOCK/RESET.
+
 ### FUMI
 
-![FUMI](docs/panels/fumi.png)
+![FUMI](../docs/readme/instruments/fumi.jpg)
 
-Die Shigin-Begleitung aus der FM-1-Firmware **FuMi-1** (25 HP), nach dem Suiko ST-50: Koto und verwandte Klänge auf
-einer 6-Operator-FM-Engine, gestimmt wie das Vorbild. Der Looper von FuMi-1 ist nicht dabei, das übernimmt GENRA.
+The shigin accompaniment from the FM-1 firmware **FuMi-1** (25 HP), after the Suiko ST-50: koto and related sounds on a
+6-operator FM engine, tuned like the original. FuMi-1's looper is not included.
 
-**Klänge:** die sechs eigenen Instrumente von FuMi-1: **Koto Pluck** (爪音), **Koto Ring** (響), **Koto Warm** (名残),
-**Harp** (箜篌), **Hyoshigi** (拍子木) und **Mokugyo** (木魚). Die 15 Community-DX7-Klänge von FuMi-1 (patches.fm) sind
-nicht dabei: Ihre Autoren nennen keine Lizenz, darum werden sie hier nicht weitergegeben.
+**Sounds:** FuMi-1's six instruments of its own: **Koto Pluck** (爪音), **Koto Ring** (響), **Koto Warm** (名残),
+**Harp** (箜篌), **Hyoshigi** (拍子木) and **Mokugyo** (木魚). FuMi-1's 15 community DX7 sounds (patches.fm) are not
+included: their authors give no license, so they are not passed on here.
 
-**Display:** links der japanische Name des Klangs gross mit Lesung, rechts Name, Nummer, **本数 · 三 · Stimmung ·
-Tonleiter**, die 16 Tasten des ST-50 (mi fa la ti do dreimal und ein hohes mi; die Grundtöne dunkel hervorgehoben, was
-klingt leuchtet), die Zahl der Stimmen und welche Verzierungen an sind (颪: Oroshi gesetzt).
+**Display:** on the left the sound's Japanese name, large, with reading; on the right name, number,
+**本数 · 三 · temperament · scale**, the ST-50's 16 keys (mi fa la ti do three times and a high mi; the roots
+highlighted dark, what sounds lights up), the number of voices and which ornaments are on (颪: oroshi set).
 
-**Kopf:**
-- **Preset-Feld** (Mausrad = blättern): das Instrument (auch Rechtsklick › Instrument).
-- **KEY** (Feld): der 本数 (S4 … S1 = 水4 … 水1, dann 1 … 12本; bei 1本 ist 三 = A3).
-- **TUNING**: **EQUAL** (gleichstufig), **SUIKO** (die reine Stimmung des ST-50, aus Aufnahmen gemessen: fa −20,8,
-  do −16 Cent), **KOTO** (reine Quinten), **USER** (gleichstufig, mit Fine verschoben).
-- **SCALE**: **IN** (mi fa la ti do), **YŌ** (fa und do einen Halbton höher), **MIN'YŌ** (einen Ganzton höher).
-- **VOICE**: **MONO** (letzte Note, gleitend) oder **POLY** (8 Stimmen). **LEVEL**.
+**Header:**
+- **Preset field** (mouse wheel = step): the instrument (also right-click › Instrument).
+- **KEY** (field): the 本数 (S4 … S1 = 水4 … 水1, then 1 … 12本; with 1本 三 = A3).
+- **TUNING**: **EQUAL** (equal temperament), **SUIKO** (the ST-50's just tuning, measured from recordings: fa −20.8,
+  do −16 cents), **KOTO** (pure fifths), **USER** (equal, shifted by Fine).
+- **SCALE**: **IN** (mi fa la ti do), **YŌ** (fa and do a semitone higher), **MIN'YŌ** (a whole tone higher).
+- **VOICE**: **MONO** (last note, gliding) or **POLY** (8 voices). **LEVEL**.
 
-**SOUND** (je mit CV, ±5 V = ± halber Bereich): **YOIN** (余韻, Nachklang nach dem Gate, 20 ms bis 8 s), **RATE**
-(Triller-Tempo), **VIB** (Vibrato-Tiefe), **FEEL** (Triller: 0 = gleichmässig wie eine Maschine, 100 = paarweise wie
-eine Hand), **ORO** (Oroshi: der Triller per Gate beginnt langsam und wird schneller), **CHAR** (Klangcharakter),
-**REV** (Plattenhall).
+**SOUND** (each with CV, ±5 V = ± half the range): **YOIN** (余韻, decay after the gate, 20 ms to 8 s), **RATE** (trill
+tempo), **VIB** (vibrato depth), **FEEL** (trill: 0 = even like a machine, 100 = in pairs like a hand), **ORO** (oroshi:
+the gated trill starts slowly and speeds up), **CHAR** (sound character), **REV** (plate reverb).
 
-**HANDS** (Taster und Gate-Buchse je Verzierung): **VIB** und **TRILL** rasten ein (Vibrato bzw. Triller dauernd an);
-ihr Gate schaltet die Verzierung, solange es anliegt (TRILL dann mit Oroshi). **DAMP** (alle Töne sofort aus),
-**HARD** (die nächsten Töne hart angeschlagen), **OSHI** (押し手: klingende Töne einen Ganzton hoch, solange
-gehalten), **HIKI** (引き色: jeder neue Ton sinkt nach dem Anschlag kurz ab), **ATO** (後押し: jeder neue Ton wird kurz
-nach dem Anschlag einen Halbton hochgedrückt) wirken, solange gedrückt bzw. das Gate anliegt.
+**HANDS** (button and gate jack per ornament): **VIB** and **TRILL** latch (vibrato or trill always on); their gate
+switches the ornament while high (TRILL then with oroshi). **DAMP** (all notes off at once), **HARD** (the next notes
+struck hard), **OSHI** (押し手: sounding notes a whole tone up while held), **HIKI** (引き色: each new note dips briefly
+after the attack), **ATO** (後押し: each new note is pushed up a semitone shortly after the attack) act while pressed or
+while the gate is high.
 
-**Buchsen unten:** V/OCT · GATE · VEL (GENRA-Leiste, polyfon), **BEND** (über +1 V die federnde Biegung nach oben,
-unter −1 V nach unten), **KEY** (CV 1 V/Okt: jeder Halbton ein Schritt im 本数), L/R (nur L gesteckt: Mono). Ohne
-Kabel: Rechtsklick › Follow GENRA. V/OCT spielt chromatisch, die Stimmung (SUIKO, KOTO) gilt für jeden Ton;
-Rechtsklick › *Snap V/OCT to the scale* rastet auf die Töne der Tonleiter ein. Rechtsklick auch: **Fine** (±50 Cent)
-und **A4** (430–445 Hz).
+**Jacks at the bottom:** V/OCT · GATE · VEL (polyphonic), **BEND** (above +1 V the springy bend upwards, below −1 V
+downwards), **KEY** (CV 1 V/oct: each semitone a step in the 本数), L/R (only L patched: mono). Without cables:
+right-click › Follow. V/OCT plays chromatically; the temperament (SUIKO, KOTO) applies to every note; right-click ›
+*Snap V/OCT to the scale* snaps to the notes of the scale. Right-click also: **Fine** (±50 cents) and **A4**
+(430–445 Hz).
 
 ### KESSEL
 
-![KESSEL](docs/panels/kessel.png) ![KESSEL FX](docs/panels/kessel_fx.png)
+| KESSEL | KESSEL FX |
+|---|---|
+| ![KESSEL](../docs/readme/instruments/kessel.jpg) | ![KESSEL FX](../docs/readme/instruments/kessel_fx.jpg) |
 
-Drum-Modul mit der Klang-Engine der Open-Source-Firmware des **LXR** von Erica Synths (26 HP; nicht von Erica
-Synths, nur ihre freie Engine). Sechs Stimmen: drei Drum-Stimmen (Kick, Rim, Tom), Snare, Becken und Hi-Hat. Look wie
-FUNKE und SCHMELZ, Farbe der Drumspur (wie DRUM-X).
+A drum module with the sound engine of the open-source firmware of the **LXR** by Erica Synths (26 HP; not by Erica
+Synths, only their free engine). Six voices: three drum voices (kick, rim, tom), snare, cymbal and hi-hat. Colour of the
+drum track.
 
-**Spuren in GENRAs Reihenfolge:** KICK, SNARE, (frei), RIM, HAT CL, HAT OP, TOM, CYM. GENRAs Clap spielt die Snare
-(beim LXR ist der Clap die Snare mit **REPEAT**), darum bleibt ihr Platz frei. HAT CL und HAT OP sind eine Stimme
-(die offene wird von der geschlossenen abgewürgt); HAT OP hat ihren eigenen DEC.
+**Tracks in the order of GENRA TECHNO / GENRA CHOP:** KICK, SNARE, (free), RIM, HAT CL, HAT OP, TOM, CYM. The clap plays
+the snare (on the LXR the clap is the snare with **REPEAT**), so its slot stays free. HAT CL and HAT OP are one voice
+(the open one is choked by the closed one); HAT OP has its own DEC.
 
-**Spur-Tasten:** wählen die Spur, die die Regler darunter zeigen, und spielen sie an. Sie leuchten bei jedem Schlag.
+**Track buttons:** pick the track the knobs below show, and play it. They light up at each hit.
 
-**VOICE · <Spur>:** Oszillator per Dropdown (Mausrad geht), **TUNE** (gross), dazu je nach Stimme: Drum-Stimmen
-**FM · FM FREQ · CLICK · P.AMT · P.DEC**, Snare **NOISE · N.FREQ · REPEAT** (0 = Snare, höher = Clap) **· P.AMT ·
-P.DEC**, Becken **FM · FM FREQ · REPEAT · FM 2 · FREQ 2**, Hi-Hat **FM · FM FREQ · CLICK · FM 2 · FREQ 2**; **PAN**.
-**FILTER · AMP:** Filtertyp per Dropdown, **CUTOFF** (gross), **RES**, **DRIVE**, **LEVEL**, **ATK**, **DEC**, **FX
-SEND** (wie viel der Stimme in KESSEL FX geht).
+**VOICE · <track>:** oscillator by dropdown (the mouse wheel works), **TUNE** (large), plus per voice: drum voices
+**FM · FM FREQ · CLICK · P.AMT · P.DEC**, snare **NOISE · N.FREQ · REPEAT** (0 = snare, higher = clap) **· P.AMT ·
+P.DEC**, cymbal **FM · FM FREQ · REPEAT · FM 2 · FREQ 2**, hi-hat **FM · FM FREQ · CLICK · FM 2 · FREQ 2**; **PAN**.
+**FILTER · AMP:** filter type by dropdown, **CUTOFF** (large), **RES**, **DRIVE**, **LEVEL**, **ATK**, **DEC**,
+**FX SEND** (how much of the voice goes into KESSEL FX).
 
-**KIT · MASTER:** für alle Stimmen **TUNE** (±24 Halbtöne), **DECAY**, **TONE** (alle Cutoffs), **DRIVE**, **ACCENT**
-(wie viel leiser die Schläge ohne ACC sind, wenn ACC gesteckt ist), **FX** (alle Sends), **VOLUME**.
+**KIT · MASTER:** for all voices **TUNE** (±24 semitones), **DECAY**, **TONE** (all cutoffs), **DRIVE**, **ACCENT**
+(how much quieter the hits without ACC are when ACC is patched), **FX** (all sends), **VOLUME**.
 
-**Kits:** 25 Werks-Kits nach Stil im Feld oben (Klick: Liste, Mausrad: nächstes), eigene über Rechtsklick › Save
-preset as. Ein Punkt hinter dem Namen: verändert. NEW an GENRA kann ein Kit fürs Genre laden (Follow GENRA).
+**Kits:** 25 factory kits by style in the field at the top (click: list, mouse wheel: next), your own via right-click ›
+Save preset as. A dot after the name: changed. NEW on GENRA TECHNO or GENRA CHOP can load a kit for the genre (Follow).
 
-**Buchsen:** GENRA-Leiste **DRUMS** (GENRAs 8 Drum-Trigger, polyfon; Höhe = Velocity) **· VEL · ACC**, dann **CLOCK ·
-RESET** (das Tempo für das Delay von KESSEL FX), CV für **TUNE** (1 V/Okt), **DECAY, TONE, DRIVE, FX, VOL**. Unten
-die Einzelausgänge der Spuren (trocken, mono) und **L/R**. Ohne Kabel: Rechtsklick › Follow GENRA (Drums, Clock, Reset).
+**Jacks:** **DRUMS** (the 8 drum triggers, polyphonic; height = velocity) **· VEL · ACC**, then **CLOCK · RESET** (the
+tempo for KESSEL FX's delay), CV for **TUNE** (1 V/oct), **DECAY, TONE, DRIVE, FX, VOL**. At the bottom the individual
+track outputs (dry, mono) and **L/R**. Without cables: right-click › Follow (drums, clock, reset).
 
 #### KESSEL FX
 
-Expander rechts neben KESSEL (12 HP): **ein** Effekt aus dem Effektbus des LXR, gespeist von den FX-SEND-Reglern:
-**DELAY**, **PING PONG**, **REVERB**, **TUBE**, **FOLD**, **RAT**, **RING MOD**, dazu eigene **BIT CRUSH** und **DJ
-FILTER** (unter der Mitte Tiefpass, darüber Hochpass). Auswahl per Dropdown (Mausrad geht), **MIX** (gross), **ON**,
-vier Regler, deren Beschriftung mit dem Effekt wechselt. Mit Clock (von KESSEL oder der eigenen CLOCK-Buchse) wählt
-**TIME** beim Delay Notenwerte (1/32 bis 1/4). **MOD · OUT:** das Ziel des CV-Eingangs per Dropdown, **DEPTH**,
-**LEVEL** (Rückweg). Buchsen: **CLOCK, CV, IN L/R** (fremdes Audio in den Effekt), Ausgänge **L/R**: der Rückweg allein;
-sind sie nicht gesteckt, geht der Rückweg in KESSELs Mix.
+Expander to the right of KESSEL (12 HP): **one** effect from the LXR's effect bus, fed by the FX SEND knobs: **DELAY**,
+**PING PONG**, **REVERB**, **TUBE**, **FOLD**, **RAT**, **RING MOD**, plus our own **BIT CRUSH** and **DJ FILTER**
+(below the centre low-pass, above it high-pass). Choice by dropdown (the mouse wheel works), **MIX** (large), **ON**,
+four knobs whose labels change with the effect. With a clock (from KESSEL or its own CLOCK jack) **TIME** picks note
+values for the delay (1/32 to 1/4). **MOD · OUT:** the destination of the CV input by dropdown, **DEPTH**, **LEVEL**
+(return). Jacks: **CLOCK, CV, IN L/R** (outside audio into the effect), outputs **L/R**: the return alone; if they are
+not patched, the return goes into KESSEL's mix.
 
 ## Shoutouts 🙌
 
 ### Juan Jiant – VOICE, DRUM-X, ANIMAL
 
-Ein ganz besonderer Dank an **[Juan Jiant](https://github.com/juanjiant-bit)**! Seine Firmware [JIANT FM](https://github.com/juanjiant-bit/JIANT) steckt hinter VOICE, DRUM-X und ANIMAL – der singende Vokaltrakt, die Kit-Kolonie aus kleinen Kreaturen und die Tierrufe aus physikalischen Modellen sind seine Ideen und seine Arbeit. Ohne seinen offenen Code (GPL-3.0) gäbe es die drei Stimmen in diesem Plugin nicht. Gracias, Juan – schaut euch sein Repo an und lasst ihm einen Stern da! ⭐
+A very special thanks to **[Juan Jiant](https://github.com/juanjiant-bit)**! His firmware
+[JIANT FM](https://github.com/juanjiant-bit/JIANT) is behind VOICE, DRUM-X and ANIMAL – the singing vocal tract, the kit
+colony of little creatures and the animal calls from physical models are his ideas and his work. Without his open code
+(GPL-3.0) these voices wouldn't exist in this plugin. Gracias, Juan – check out his repo and leave him a star! ⭐
 
 ### Omnipotard – K-WASUB
 
-Ein grosses Dankeschön an **[Omnipotard (Guizmoh)](https://github.com/Guizmoh)**! Seine Firmware [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) für den M-VAVE FM-1 ist der komplette Klang des K-WASUB-Moduls: Die Bass-Engines und Effekte laufen hier als sein unveränderter Code (GPL-3.0). K-WASUB ist aus seinem KAWA entstanden und baut auf der FM-1-Plattform von Leo Kuroshita (Hügelton Instruments) auf. Merci, Omnipotard – schaut euch sein Repo an und lasst einen Stern da! ⭐
+A big thank you to **[Omnipotard (Guizmoh)](https://github.com/Guizmoh)**! His firmware
+[K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) for the M-VAVE FM-1 is the complete sound of the K-WASUB
+module: the bass engines and effects run here as his unchanged code (GPL-3.0). K-WASUB grew out of his KAWA and builds
+on the FM-1 platform by Leo Kuroshita (Hügelton Instruments). Merci, Omnipotard – check out his repo and leave a star! ⭐
 
 ### Gadlele – GOLANA
 
-Danke an **[Gadlele](https://github.com/Gadlele)**! Seine Firmware [Golana](https://github.com/Gadlele/Golana) macht aus dem M-VAVE FM-1 einen analogen Synth im Geist des microKORG – mit Sub-Oszillator, Drift, Wavefolder, MS-20-Filter, Arpeggiator und dem Bildschirm, der den Klang zeichnet. Im GOLANA-Modul läuft sein unveränderter Code (GPL-3.0); Golana baut auf Felucca von Leo Kuroshita (Hügelton Instruments) auf. Schaut euch sein Repo an und lasst einen Stern da! ⭐
+Thanks to **[Gadlele](https://github.com/Gadlele)**! His firmware [Golana](https://github.com/Gadlele/Golana) turns the
+M-VAVE FM-1 into an analog synth in the spirit of the microKORG – with sub oscillator, drift, wavefolder, MS-20 filter,
+arpeggiator and the screen that draws the sound. The GOLANA module runs his unchanged code (GPL-3.0); Golana builds on
+Felucca by Leo Kuroshita (Hügelton Instruments). Check out his repo and leave a star! ⭐
 
 ### L'Cronx – UMLAUF
 
-Ein riesiges Dankeschön an **[L'Cronx](https://github.com/sunskiefer)**! UMLAUF ist die Engine seines Vektor-Synths [VADER](https://github.com/sunskiefer/VADER) für Akai Force und MPC: vier Klangquellen in den Ecken eines Quadrats und der Orbiter, der auf einer Form durch sie hindurch kreist und den Klang dabei morphen lässt. Die Idee, die Engine und die Formen sind seine Arbeit, und dank seines offenen Codes (MIT) laufen sie jetzt auch in VCV Rack. Danke, L'Cronx – schaut euch VADER an und lasst ihm einen Stern da! ⭐
+A huge thank you to **[L'Cronx](https://github.com/sunskiefer)**! UMLAUF is the engine of his vector synth
+[VADER](https://github.com/sunskiefer/VADER) for Akai Force and MPC: four sound sources in the corners of a square and
+the orbiter circling through them on a shape, morphing the sound as it goes. The idea, the engine and the shapes are his
+work, and thanks to his open code (MIT) they now run in VCV Rack too. Thank you, L'Cronx – check out VADER and leave him
+a star! ⭐
 
 ---
 
-## Lizenz und Credits
+## License and credits
 
-GPL-3.0-only (siehe `LICENSE`).
-- **VOICE, ANIMAL:** [JIANT FM](https://github.com/juanjiant-bit/JIANT) von Juan Jiant, ein Fork von [Felucca](https://github.com/hugelton/Felucca) – GPL-3.0
-- **VOICE SPELL, VOICE BEND:** [SPELLBOX](https://github.com/pjac1810/spellbox) von pjac1810 (LPC-Sprechstimme, Daten mit espeak-ng erzeugt, Wortauswahl nach wordfreq) – GPL-3.0, siehe `licenses/SPELLBOX-LICENSING.md`
-- **MONK:** Klang-Engine portiert aus [MONK-1](https://github.com/charlesvestal/fm1-monk) von Charles Vestal – GPL-3.0; DSP [MonkSynth](https://github.com/JonET/monksynth) von Jonathan Taylor – MIT. Die Sänger-Zeichnungen sind GENRAs eigene.
-- **K-WASUB:** [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) von Omnipotard – GPL-3.0 (`kwasub/`)
-- **UMLAUF:** [VADER](https://github.com/sunskiefer/VADER) von L'Cronx – MIT (`vader/`)
-- **GOLANA:** [Golana](https://github.com/Gadlele/Golana) von Gadlele, ein Fork von [Felucca](https://github.com/hugelton/Felucca) – GPL-3.0 (`golana/`); darin DaisySP und Rings (MIT) und Instrument-Samples von Versilian Studios (CC0)
+GPL-3.0-only (see `LICENSE`).
+- **VOICE, ANIMAL:** [JIANT FM](https://github.com/juanjiant-bit/JIANT) by Juan Jiant, a fork of
+  [Felucca](https://github.com/hugelton/Felucca) – GPL-3.0
+- **VOICE SPELL, VOICE BEND:** [SPELLBOX](https://github.com/pjac1810/spellbox) by pjac1810 (LPC talking voice, data made
+  with espeak-ng, word choice after wordfreq) – GPL-3.0, see `licenses/SPELLBOX-LICENSING.md`
+- **MONK:** sound engine ported from [MONK-1](https://github.com/charlesvestal/fm1-monk) by Charles Vestal – GPL-3.0;
+  DSP [MonkSynth](https://github.com/JonET/monksynth) by Jonathan Taylor – MIT. The singer drawings are our own.
+- **K-WASUB:** [K-WASUB](https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1) by Omnipotard – GPL-3.0 (`kwasub/`)
+- **UMLAUF:** [VADER](https://github.com/sunskiefer/VADER) by L'Cronx – MIT (`vader/`)
+- **GOLANA:** [Golana](https://github.com/Gadlele/Golana) by Gadlele, a fork of
+  [Felucca](https://github.com/hugelton/Felucca) – GPL-3.0 (`golana/`); inside it DaisySP and Rings (MIT) and instrument
+  samples by Versilian Studios (CC0)
+- **MATH, SWARM:** JIANT FM (see above). **KURBEL:** ESTAMPIE. **LIED:** eSpeak NG (GPL-3.0). **CANTA:** MIKU-FM.
+  **MIAOU:** MIAOU. **SAURUS:** PALEOTONE. **FUMI:** FuMi-1. **KESSEL:** the open-source LXR firmware by Erica Synths.
 
-Alle Lizenztexte der Fremdteile liegen im Plugin-Ordner unter `licenses/` (Übersicht: `licenses/README.md`).
+All license texts of the third-party parts are in the plugin folder under `licenses/` (overview: `licenses/README.md`).
 
-Ausserdem enthalten: in VADER die LXRXXL-ZYNTH-Stimmen, Code von Mutable Instruments (MIT), stb_image (Public Domain/MIT) und der
-FM-Algorithmus-Tabelle von music-synthesizer-for-android (Apache 2.0). Die Wavetables der LXR02-Firmware, die VADER
-für TONE, METAL und BAZZ nutzt, sind nicht dabei (ihre Lizenz verbietet kommerzielle Nutzung): UMLAUF rechnet
-gleichartige Tabellen selbst (`tools/umlauf_wavetables.py`).
+Also included: in VADER the LXRXXL-ZYNTH voices, code by Mutable Instruments (MIT), stb_image (public domain/MIT) and the
+FM algorithm table of music-synthesizer-for-android (Apache 2.0). The wavetables of the LXR02 firmware that VADER uses
+for TONE, METAL and BAZZ are not included (their license forbids commercial use): UMLAUF computes similar tables itself
+(`tools/umlauf_wavetables.py`).

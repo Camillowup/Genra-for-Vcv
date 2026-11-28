@@ -1,5 +1,5 @@
-Alle 22 Instrumente im einheitlichen Look von GENRA TECHNO.
+All 22 instruments in the unified look of GENRA TECHNO.
 
-- **GRUND** und **GRUND FX** gehören jetzt zu GENRA Instruments.
-- Jedes Instrument behält seine Farbe, alle Bedienelemente bleiben, wo sie waren.
-- **Follow** (Rechtsklick) arbeitet mit GENRA CHOP und GENRA TECHNO.
+- **GRUND** and **GRUND FX** are part of GENRA Instruments now.
+- Every instrument keeps its colour; all controls stay where they were.
+- **Follow** (right-click) works with GENRA CHOP and GENRA TECHNO.

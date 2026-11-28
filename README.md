@@ -15,9 +15,12 @@ GENRA CHOP and GENRA TECHNO are complete on their own: each has a main module th
 an FX module, drums (SCHLAG, DRUM-X), three voices (GENRA MONO, FUNKE, SCHMELZ) and MAP-X for MIDI controllers.
 The shared modules are the same code in both packages, each in its package's look.
 
-**Install:** open **Actions**, pick the latest green run of the plugin you want (`build-chop`, `build-techno`, …),
-download its artifact, put the `.vcvplugin` file into Rack's plugins folder (Rack › Help › Open user folder) and
-restart Rack.
+**Install:** download the plugin from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases) – one
+release per plugin (`GenraChop-v…`, `GenraTechno-v…`, `GenraInstruments-v…`, `GenraNeon-v…`, `WingLink-v…`), each with
+a file for Windows (`win-x64`), Linux (`lin-x64`), Mac with Apple chip (`mac-arm64`) and Mac with Intel (`mac-x64`).
+Put the `.vcvplugin` file into the plugins folder of the Rack user folder (Rack › Help › Open user folder, then
+`plugins-<system>`) and restart Rack. Windows is tested; Linux and Mac are built but not tested yet. Development
+builds: under **Actions**, the latest green run of a plugin's build, its artifacts.
 
 ---
 
@@ -240,7 +243,9 @@ folder per take with markers; drives the WING's SD recorder.</td>
 
 - Shared code in `shared/src`: GRID (`gridx/`), FX (`fxx/`), SCHLAG, DRUM-X (`jiant/`), GENRA MONO, FUNKE, SCHMELZ,
   MAP-X, Follow and the link hub; the look per package in `core/Palette.hpp` (`GENRA_LOOK` in the Makefile).
-- One GitHub Actions workflow per plugin (`.github/workflows/build-*.yml`); it runs only when its folder changes.
+- One GitHub Actions workflow per plugin (`.github/workflows/build-*.yml`; Windows, Linux and Mac through `unix.yml`);
+  it runs only when its folder or `shared/` changes. Releases: `.github/workflows/release.yml` with the notes in
+  `.github/release-notes/`.
 - The former plugin **GENRA** (GENRA, ABLAUF, ABLAUF MINI, MIX, STOTTER, GENRA FX, GENRA BOX) was dropped in the
   2026 rebuild; its code stays in the history (branches `dev` and `main`). How the rebuild went: `docs/UMBAU.md`.
 - Panel look: `docs/DESIGN.md`.

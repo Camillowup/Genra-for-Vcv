@@ -1,33 +1,57 @@
 # GENRA CHOP
 
-*English version. Deutsche Fassung: [README.de.md](README.de.md).*
+A hip-hop beat generator for VCV Rack 2, styled after a classic production center (beige case, grey pads, red, green
+LCD): 29 styles from the 80s to the 2020s, a sample chopped onto 16 playable pads, chords and key found from the
+sample, and a whole song around it. Plugin **GENRA CHOP** (slug `GenraChop`, version **2.9.2**), brand **Genra**, part
+of the repo [Genra-for-Vcv](https://github.com/Camillowup/Genra-for-Vcv). The package is complete on its own: song,
+editor, effects, drums, three voices and a MIDI mapper.
 
-A hip-hop beat generator styled after a classic production center (beige case, grey pads, Akai red, green LCD).
-A plugin of its own (**GENRA CHOP**, slug `GenraChop`; up to 2.1.0 it was called GENRA HipHop, up to 2.4.0 it lived in
-the GENRA Test repo) under the **Genra** brand. Five modules in one file: **GENRA CHOP** (38 HP),
-**GENRA CHOP GRID** (the grid editor, 44 HP), from 2.2.0 **GENRA CHOP ABLAUF** (the song arranger, 26 HP), from 2.3.0
-**GENRA CHOP FX** (two effect buses for live playing, modelled on the SP-404, 36 HP) and from 2.7.0 **GENRA CHOP BREAK**
-(a drum break to load and mangle, 36 HP).
-Patches made with the old GENRA HipHop no longer load (new slug).
+![GENRA CHOP, page MAIN](../docs/readme/chop/genra_chop_main.jpg)
 
-![Panel](docs/genra_chop.png)
+## The modules
+
+| Module | What it does |
+|---|---|
+| **GENRA CHOP** | The generator and player, with the page **SONG** (pattern pads, song list, variations, MAKE SONG) |
+| **GRID** | The grid editor: drum and chop raster, piano roll, velocity, chance and ratchet lanes |
+| **FX** | Two effect buses to play live (after the SP-404), 39 effects, HALL and ECHO in detail, DJ pads |
+| **BREAK** | A drum break to load and mangle: cut at its hits, every hit a drum voice |
+| **KRATZ** | A scratch module with one record: mouse or two faders, 23 scratch patterns in time |
+| **SCHLEIFE** | A four-track looper in step with the clock (after the Boss RC-505) |
+| **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
+| **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
+| **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
+| **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
+| **SCHMELZ** | String machine of the 70s/80s with a polyphonic solo section |
+| **MAP-X CHOP** | MIDI mapper: pick a controller and get a ready-made map (Akai MIDImix, MPD218) |
+
+GRID, FX, BREAK, KRATZ, SCHLEIFE and the instruments connect to GENRA CHOP without cables (automatically to the only
+one in the patch; otherwise right-click › Connect to … or Follow). Every knob, button and field can be learned with
+Rack's **MIDI-MAP**. GRID, FX, SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ and MAP-X are the same code as in GENRA
+TECHNO (`shared/src`), here in GENRA CHOP's retro look.
 
 ## Installing
 
-Under **Actions**, open the latest successful run, download the artifact **genra-chop-windows** (Mac:
-**genra-chop-mac-…**, only via Actions › Run workflow), put the `.vcvplugin` file into the plugins folder inside the
-Rack user folder (Rack › Help › Open user folder) and restart Rack.
+Download the file for your system from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases)
+(tags `GenraChop-v…`): `GenraChop-2.x.x-win-x64.vcvplugin` (Windows), `…-lin-x64` (Linux), `…-mac-arm64` (Mac with
+Apple chip) or `…-mac-x64` (Mac with Intel). Put it into the plugins folder of the Rack user folder (Rack › Help ›
+Open user folder, then `plugins-<system>`) and restart Rack. Windows is tested; Linux and Mac are built but not tested
+yet.
+
+Development builds: under **Actions**, the green run of *Build GENRA CHOP*, artifacts `chop-windows`, `chop-linux`,
+`chop-mac-arm64`, `chop-mac-x64`.
 
 ## Building it yourself
 
-With the [VCV Rack SDK](https://vcvrack.com/manual/PluginDevelopmentTutorial) (Rack 2, on Windows in MSYS2 MINGW64):
+With the [VCV Rack SDK](https://vcvrack.com/manual/PluginDevelopmentTutorial) (Rack 2; on Windows in MSYS2 MINGW64),
+from the folder `chop/` of the repo (it needs `../shared` and `../jiant.tar.gz`):
 
 ```
 make RACK_DIR=/path/to/Rack-SDK SLUG=GenraChop dist
 ```
 
-The finished plugin is then in `dist/`. Nothing needs to be downloaded; the libraries for WARP are in `dep/`.
-The engine tests run without Rack (see `.github/workflows/build.yml`).
+The finished plugin is then in `dist/`. The libraries for WARP are in `dep/`. The engine tests run without Rack (see
+`.github/workflows/build-chop.yml`).
 
 ## License
 
@@ -36,10 +60,9 @@ origin and license texts in `licenses/`.
 
 ## Operation
 
-**Header:** STOP and PLAY (larger from 2.3.0): STOP halts and jumps to bar 1 (pressing STOP twice also cuts off the
+**Header:** **MAIN | SONG** switch the page (the page SONG is described below). STOP and PLAY: STOP halts and jumps to bar 1 (pressing STOP twice also cuts off the
 chops still ringing), PLAY starts at bar 1 (when nothing is patched into the RUN input). **BPM**, **SWING** (50 %
-straight to 75 %) and **CHOP** (volume of the chops). From 2.7.0 the break has a module of its own, **GENRA CHOP
-BREAK** (see below).
+straight to 75 %) and **CHOP** (volume of the chops). The break has a module of its own, **BREAK** (see below).
 
 **Display:** era and style, tempo, key (a `*` means: set by hand), swing, bar; below that the sample (name, number of
 chops, whether the key comes from the sample) or the progress of the analysis.
@@ -54,7 +77,7 @@ chops, whether the key comes from the sample) or the progress of the analysis.
 A new style sets BPM and swing to its own values and re-rolls everything (UNDO takes it back). **KEY Auto** takes the
 key from the sample; setting a key by hand re-rolls chords, bass, melody and pads.
 
-**Pads (1–64):** 16 pads on the panel (from 2.4.0 laid out like on the MPC: 1–4 in the bottom row, 13–16 at the top),
+**Pads (1–64):** 16 pads on the panel (laid out like on the MPC: 1–4 in the bottom row, 13–16 at the top),
 below them **Banks A–D** (click selects; a bank without chops is shown faded). Each pad is one chop of the sample,
 labelled with the detected chord (red = set by hand, HIT = no pitch; long chord names get smaller so they fit on the
 pad). **Click** plays the pad. **Right-click:** Lock (stays put on NEW and MUTATE), Reverse, Pitch (−12 to +12) and
@@ -63,10 +86,10 @@ Playable via MIDI (right-click › MIDI input; C1 = pad 1 up to pad 64, with vel
 on the controller).
 
 **CHOP:**
-- **MODE:** Transient (cut at the strongest hits) or Equal (equal-length slices). Changing it re-slices. From 2.7.0
-  every transient cut sits right before its hit (on the quietest point just ahead), so no chop starts with its hit
+- **MODE:** Transient (cut at the strongest hits) or Equal (equal-length slices). Changing it re-slices.
+  Every transient cut sits right before its hit (on the quietest point just ahead), so no chop starts with its hit
   bitten off; every chop fades out over its last 5 ms (SAVE too), so nothing clicks.
-- **PAT** (from 2.7.0, the dark red field next to MODE): the kind of chop pattern. **AUTO** (the style chooses),
+- **PAT** (the dark red field next to MODE): the kind of chop pattern. **AUTO** (the style chooses),
   **ORDER** (the chops as in the sample, each as long as it is), **STABS** (short hits on a rhythm), **CALL+RESP**
   (bars 1 and 3 call, bars 2 and 4 answer with other chops), **HOLD** (a few long chops, a chord per bar), **MELODY**
   (one chop plays a little tune in the key), **HALF ORIG** (one bar as in the sample, the next turned round),
@@ -75,7 +98,7 @@ on the controller).
   syncopation, drill 3-3-2 …) and likes other kinds. The chops follow the style's chord progression: per bar the
   chops whose detected chord fits are chosen (pitched to fit in styles that pitch); stabs take chops with a clear
   chord before bare little fragments.
-- **CHOPS** (from 2.3.0, replaces DUST): how many chops, 4 to 64 (default 16). When the knob stops moving for a moment,
+- **CHOPS** (replaces DUST): how many chops, 4 to 64 (default 16). When the knob stops moving for a moment,
   the sample is re-sliced (like a new MODE: the chop pattern is re-rolled). If Transient finds fewer hits, the longest
   slices are halved; whatever is still missing stays empty (the display shows the count).
 - **MUTATE:** how much of the chop track changes every four bars (0 = fixed).
@@ -88,20 +111,19 @@ on the controller).
   right-click › Sample root folder). Or drag the WAV file onto the module. The analysis runs in the background: chops,
   a chord per chop, key. Without a sample the display shows the last step (read, analysed, handed over, in use) or the
   error; the same is written to Rack's `log.txt`.
-- **Cut by hand in the waveform window** (from 2.6.0): **drag a chop line** to move that cut (it snaps to the quietest
+- **Cut by hand in the waveform window**: **drag a chop line** to move that cut (it snaps to the quietest
   point nearby, so it does not click; while dragging a yellow line shows "CHOP n"); **double-click on a line** = that
   chop goes (it merges into the one before); **double-click elsewhere** = a new chop there (up to 64). Chords and key
   are found anew, the pattern keeps playing (its pad numbers follow when a chop goes or comes). **UNDO** takes an edit
   back. With WARP the original is cut along, so warping again keeps the edit. Turning CHOPS cuts the sample fresh
   (the edits go). Without a sample a click in the window loads one; with a sample a click no longer loads (use LOAD
   SAMPLE).
-- **Follow GENRA** (from 2.6.0, with GENRA / GENRA Instruments 2.39.0 or newer): the GENRA instruments (DRUM-X, SCHLAG,
-  GRUND, FUNKE, SCHMELZ, MONO …) can follow GENRA CHOP without cables: right-click on the instrument › Follow GENRA ›
-  the track, and under "Which GENRA" **GENRA CHOP #n** (automatic takes a GENRA first, a GENRA CHOP when there is
-  none). They get drums, bass, melody, pads, clock and reset as from GENRA.
-- **SAMPLE** (from 2.4.0, bottom left of the waveform window, lined up with STOP / PLAY below): plays the whole sample
+- **Follow:** the instruments of the package and of GENRA Instruments (SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ,
+  GRUND, K-WASUB …) follow GENRA CHOP without cables: right-click on the instrument › Follow › the track. They get drums,
+  bass, melody, pads, clock and reset.
+- **SAMPLE** (bottom left of the waveform window, lined up with STOP / PLAY below): plays the whole sample
   (as it sounds after WARP), a yellow line runs along in the waveform window; press again = stop.
-- **WARP** (from 2.4.0, the strip below the waveform window): fits the sample to the tempo of the beat (only the
+- **WARP** (the strip below the waveform window): fits the sample to the tempo of the beat (only the
   sample, not the break). **WARP** switches it on / off. **Mode:** AUTO (chooses by itself: many tonal chops = TONE,
   otherwise BEATS), **BEATS** (each chop stays unchanged and just moves to its new position: punchy, no artefacts;
   like Ableton's "Beats"), **TONE** (real time-stretching, pitch is kept). The display shows "87 > 92 BPM" (detected
@@ -109,14 +131,14 @@ on the controller).
   Top right in the waveform window, **RUBBER | SIGNAL**: which stretcher TONE uses (Rubber Band R3: best quality, about
   1 s of computation for a 6 s sample; Signalsmith Stretch: faster). If BPM changes, the sample is re-warped after a
   short pause (in the background; the chops and the pattern stay).
-- **LOOP** (from 2.5.0, right in the WARP strip): the whole sample plays as a loop in time instead of the chop
+- **LOOP** (right in the WARP strip): the whole sample plays as a loop in time instead of the chop
   pattern. It starts with PLAY on bar 1 and starts again every LOOP length; its speed always fits that length
   exactly, so it never drifts away from the beat. Switching LOOP on also switches WARP on. The field next to it: the
   length, **AUTO** (from the sample's length at the tempo playing, 1, 2, 4, 8 or 16 bars) or set by hand. The chop
-  pattern rests while LOOP is on (from 2.7.0 cleanly: chops still ringing or already queued go quiet too), the pads
-  can still be played on top. From 2.7.0, pressed while the beat plays, LOOP comes in (or goes) with the end of the
-  pattern; until then the button blinks. LOOP is stored with the pattern: GENRA CHOP
-  ABLAUF keeps it per pad, so one part can loop and the next one chop. The waveform window shows "LOOP 4 BARS" and a
+  pattern rests while LOOP is on (cleanly: chops still ringing or already queued go quiet too), the pads
+  can still be played on top. pressed while the beat plays, LOOP comes in (or goes) with the end of the
+  pattern; until then the button blinks. LOOP is stored with the pattern: the page SONG
+  keeps it per pad, so one part can loop and the next one chop. The waveform window shows "LOOP 4 BARS" and a
   line where the loop is.
 - **REC:** what you play on the pads (mouse or MIDI) lands on the next step of the chop track (one UNDO step per
   recording).
@@ -127,19 +149,19 @@ on the controller).
 - **UNDO:** up to eight steps back (before every NEW, CLEAR, recording, MOVE turn, style and sample change).
 - **SAVE:** saves the chops as WAV files into a folder (no file dialog; default
   `Documents/Chops from Genra/<date>_<sample>/`). Right-click: with the pads' pitch and reverse, or raw (default).
-- **NEW ALL:** everything new (also via the NEW input). From 2.4.0 this also re-slices the sample: CHOPS back to 16,
+- **NEW ALL:** everything new (also via the NEW input). this also re-slices the sample: CHOPS back to 16,
   all MOVE shifts 0, slicing in the selected MODE. The chop track no longer has its own NEW: bass and melody follow
   the chops anyway.
 
-**Tracks:** each has a field for the playing style, **DENS** (density), **NEW** and (from 2.4.0) **CLEAR**: empties the
+**Tracks:** each has a field for the playing style, **DENS** (density), **NEW** and **CLEAR**: empties the
 track, the chords stay; NEW or NEW ALL fills it again.
-- **DRUMS:** from 2.7.0 the **groove** (instead of KIT / BREAK / BOTH): **STYLE** (as the style plays), **HALF**
+- **DRUMS:** the **groove** (instead of KIT / BREAK / BOTH): **STYLE** (as the style plays), **HALF**
   (half-time: snare on the 3, heavier), **DOUBLE** (double-time: kick and snare twice as fast, hats on 16ths),
   **LAID BACK** (snare and hats a little late), **DRUNK** (Dilla-like, everything a little off except the kick),
   **MINIMAL** (only kick, snare and hat). Changing it re-rolls the drums. **CHOP** = MIDI chop (repeat, stutter, skip,
-  reverse beats). From 2.4.0, turning **DENS** to the right adds style-typical extras on
+  reverse beats). turning **DENS** to the right adds style-typical extras on
   voices the style leaves empty: rim ghosts, tambourine/shaker on PERC (syncopated for trap), open hats for funk and
-  trap, clap on the snare, a tom fill at the end of bar 4. From 2.5.0 the **hi-hats** come early (from about 30–40 %:
+  trap, clap on the snare, a tom fill at the end of bar 4. the **hi-hats** come early (from about 30–40 %:
   boom bap gets quiet ghost hats between the eighths, trap its 16ths and rolls sooner, an open hat into bar 1 more
   often); the **clap** only comes now and then (on bar 2 and / or 4, from about 80 %; styles with their own clap
   keep it); the **tambourine** is rarer and quieter (from about 75 %).
@@ -150,34 +172,29 @@ track, the chords stay; NEW or NEW ALL fills it again.
 - **MELODY:** STAB, LEAD, ARP, RIFF; **CHOP** = MIDI chop. Where a chop comes in, the melody steps back.
 - **PADS:** SUSTAIN, STAB, SWELL (MOD output rises); **CHOP** = MIDI chop.
 
-**Jacks:** CLK (16ths; 24 / 48 PPQN in the menu), RST, RUN, NEW. Drums: 8 triggers (voltage = velocity), from 2.4.0
-in the order **Kick, Snare, CH, OH, Clap, Rim, Tom, Perc** (only in GENRA CHOP and GRID; ABLAUF unchanged);
-CLK, RST, BAR (trigger on every downbeat). The BRK L/R jacks are gone from 2.7.0 (cables on them drop). Bass and melody: V/OCT, GATE, VEL, ACC, SLIDE.
+**Jacks:** CLK (16ths; 24 / 48 PPQN in the menu), RST, RUN, NEW. Drums: 8 triggers (voltage = velocity),
+in the order **Kick, Snare, CH, OH, Clap, Rim, Tom, Perc**; CLK, RST, BAR (trigger on every downbeat). Bass and melody: V/OCT, GATE, VEL, ACC, SLIDE.
 Pads: V/OCT and GATE poly 4, VEL, MOD. Chop L/R.
 
 **Right-click:** load sample, chop folder, **Export MIDI** (four bars, five tracks: drums on
 channel 10 with GM notes, bass, melody, pads, chop with pad 1 = C1, pitch as pitch bend ±12, reverse as CC 20;
 no file dialog, into the MIDI folder shared by all GENRA modules), MIDI input, clock resolution, MIDI control.
 
-## MIDI learn (from 2.2.0)
+## MIDI control
 
-Every knob, button and field of GENRA CHOP and GENRA CHOP ABLAUF can be controlled from a MIDI controller
-(e.g. Akai MPD218: pads, endless encoders).
-- **Choose a controller:** right-click the module › *MIDI control* › Controller 1–3 (up to three at once).
-- **Learn:** right-click a knob / button / field › *MIDI learn*, then turn or press something on the controller.
-  While it is waiting, a yellow ring blinks (the display shows what it is waiting for).
-- **Knobs:** absolute CC (0–127 across the range) or **endless encoder** (1 / 127 or 63 / 65). Auto detects an
-  encoder by itself (the same value twice in a row); can be changed by hand in the *MIDI mode* menu. On the MPD218,
-  set the knobs to relative (Inc/Dec) in the MPD218 Editor. MOVE is especially fine-grained with an encoder.
-- **Buttons:** note on/off or CC ≥ 64 = press (so holding CLEAR + pads also works from the controller).
-- **Fields (ERA, STYLE, KEY, modes, FORM):** CC across the list, encoder one step per detent, a note steps forward.
-- **Stored per controller** (device name) **on this computer**, valid in all patches
-  (`<Rack user folder>/Genra/chop-midi-map.json`); the chosen controllers too. Each target has exactly one control.
-- **Overview:** *MIDI control › Mappings* (change mode, delete), *Export mappings* (into the MIDI folder, subfolder
-  "MIDI maps"), *Import mappings…* (e.g. for a laptop or Mac).
-- A note learned as a button no longer plays a chop pad (the pad MIDI input skips it).
+- **Rack's MIDI-MAP:** every knob, button and field of all modules can be learned with Rack's own MIDI-MAP module
+  (click the control while MIDI-MAP learns, then move the controller). A knob mapped to a field steps through the list
+  and takes the entry after 0.3 s of rest; the pads and the song row of the page SONG can be learned too.
+- **MAP-X CHOP:** pick a controller and get a ready-made map for GENRA CHOP (Akai MIDImix; MPD218 bank A = pads,
+  B = SCHLEIFE, C = SONG pads). MAP-X CHOP also works with GENRA TECHNO (its own package first).
+- **MIDI learn of its own** (GENRA CHOP): right-click the module › *MIDI control* › Controller 1–3, then right-click a
+  control › *MIDI learn*. Absolute CC or endless encoders (auto-detected); stored per controller on this computer
+  (`<Rack user folder>/Genra/chop-midi-map.json`); *Mappings*, *Export mappings*, *Import mappings…* in the menu. A note
+  learned as a button no longer plays a chop pad.
 
-## GENRA CHOP GRID: the grid editor (44 HP)
+## GRID: the grid editor (52 HP)
+
+![GRID](../docs/readme/chop/grid.jpg)
 
 Edits the pattern of GENRA CHOP note by note. **Connection:** place it directly to the left or right of GENRA CHOP
 (LINK lights up green) or right-click › *Connect to…*.
@@ -187,10 +204,13 @@ Edits the pattern of GENRA CHOP note by note. **Connection:** place it directly 
 - **VIEW:** BAR (first visible bar), ZOOM (1/2/4 bars), PITCH (note range of the piano roll, remembered per track),
   AUTO (view follows playback). Top right: **ALL / SCALE / USED** (which note rows) and **ONE / GHOST / ALL 5**
   (one track; the other pitched tracks faded behind it; all five as strips, click selects, double-click opens).
+- **New in the shared GRID:** a **RATCHET** lane under VEL and CHANCE (rolls per step), **SOLO** per track, **NEW TRACK**
+  (re-roll one track), a **lock** on tracks you edited, a **STEP** area with **ACCENT**, **SLIDE** and a RATCHET knob
+  for the selected notes, and **SAVE TO PAD** (stores the pattern on the next free pad of the page SONG).
 - **NOTES:** VEL, LEN, CHANCE for new notes. **SNAP** switches OFF / SCALE / CHORD (with Shift: snap the whole
   track). **FOLLOW:** edited bass, melody and pad notes move along with new chords.
 - **EDIT:** UNDO, REDO (64 steps), COPY / PASTE BAR (first visible bar), CLEAR TRACK, GEN TRACK (track generative
-  again), **REC** (notes from the MIDI input at the play position; right-click › MIDI input; from 2.4.0: if nothing
+  again), **REC** (notes from the MIDI input at the play position; right-click › MIDI input; if nothing
   is selected there, the GRID uses GENRA CHOP's MIDI input).
 - **Grid (drums, chop):** click sets / deletes, drag paints / erases, mouse wheel = velocity. Clicking a row name
   selects the voice for the VEL/CHANCE lane.
@@ -208,23 +228,25 @@ Edits the pattern of GENRA CHOP note by note. **Connection:** place it directly 
 - **MIDI (right-click):** export (all tracks or only the selected one, no file dialog), import a MIDI file
   (tracks by name or channel: 10 drums, 1 bass, 2 melody, 3 pads, 4 chop).
 
-## GENRA CHOP ABLAUF: store patterns, build songs (26 HP, from 2.2.0)
+## Page SONG: store patterns, build songs
 
-The song arranger for GENRA CHOP, based on GENRA's ABLAUF. **Connection:** place it next to GENRA CHOP (ABLAUF | GRID |
-GENRA CHOP works too), or there is only one GENRA CHOP in the patch, or right-click › *Connect to…* (LINK lights up
-green). One sample per song: the pads store patterns, not samples.
+![GENRA CHOP, page SONG](../docs/readme/chop/genra_chop_song.jpg)
+
+The song arranger is built into GENRA CHOP: press **SONG** in the header (**MAIN** goes back). On SONG the 16 pads
+become pattern pads (banks A–D), the LCD shows the song, the song list sits on the right with INSERT, DELETE, CLEAR,
+CLR ALL, UNDO and MIDI, and VARIATION with MAKE SONG next to it. PLAY / STOP play the song on this page. One sample per
+song: the pads store patterns, not samples.
 
 - **PATTERNS:** 64 slots, banks **A–D** with 4 × 4 pads each. **Tapping an empty pad** stores what GENRA CHOP is
   currently playing (**GENRA 1**, **GENRA 2** … – each starts a family, with a bar at the top in its colour). Tapping
   a used pad selects it; in **PATT** mode it plays at the end of the current pattern (dashed = waiting, white =
   playing; immediately if GENRA CHOP is stopped). Right-click: name (type, Enter), part, insert into the song,
-  *Overwrite with GENRA CHOP*, export as MIDI, delete. The line below the pads shows the selected pad and messages.
+  *Overwrite with GENRA CHOP*, export as MIDI, delete. The pads can be learned with MIDI-MAP. The line below the pads shows the selected pad and messages.
 - **VARIATION** (INTRO, VERSE, HOOK, BRIDGE, BREAK, OUTRO): makes a variant of the family's original (from the selected
   pad; if the running pattern isn't stored yet, it is stored first) on the next free pad (**HOOK 1**, **HOOK 2** …)
-  and starts playing it. As in the old GENRA ABLAUF: **every press makes a new pattern** on the next free pad. Bass,
+  and starts playing it. **Every press makes a new pattern** on the next free pad. Bass,
   melody and pads get new notes; drums and the chop track stay those of the original (only shaped by the part), the
   chords always stay.
-  (The VARIATION RENEWS buttons are gone from 2.3.0.)
   - **INTRO:** thinner drums (no toms/percussion, hats on 8ths, kick on 1 and 3), pads up front, thin melody;
     across the song row: first half without bass, melody and snare, first quarter also without kick.
   - **VERSE:** room for the vocal: chops quieter and slightly fewer, melody leaves gaps (DENS still applies).
@@ -236,23 +258,23 @@ green). One sample per song: the pads store patterns, not samples.
     it; the bass changes with every press: long root notes, thinned out or gone; snare pickup at the end of the row.
   - **OUTRO:** thins out across the row (melody, then hats, then bass and snare), in the last bar only kick, chop,
     pads.
-- **CLEAR | CLEAR ALL** (below the pads, from 2.3.0): **CLEAR**, then tap a pad = that pad emptied (CLEAR lights red
+- **CLEAR | CLR ALL:** **CLEAR**, then tap a pad = that pad emptied (CLEAR lights red
   until a pad is tapped; pressing CLEAR again cancels). Press **CLEAR ALL** twice (blinks for 2.5 s after the first
   press) = all 64 pads emptied; the song list stays (its rows play nothing until the pads are filled again). **UNDO**
-  brings both back. Both can be controlled via MIDI learn.
+  brings both back.
 - **SONG:** the song list (row: pattern, bars, F = transition at the end). Click selects, mouse wheel scrolls,
   right-click: bars, transition on/off, pattern = selected pad, up/down, duplicate, delete. At the bottom: bars and
   play time.
-  From 2.5.0: a pad stores whether GENRA CHOP plays **LOOP** (a red **L** top right on the pad); right-click on a pad ›
+  A pad stores whether GENRA CHOP plays **LOOP** (a red **L** top right on the pad); right-click on a pad ›
   **LOOP** switches it for that pad. So a song can loop the sample in the intro and chop it in the verse.
-  From 2.4.0: **drag a pad into the list** to insert it there (a red line shows the spot), **drag a row** to move it.
+  **Drag a pad into the list** to insert it there (a red line shows the spot), **drag a row** to move it.
   Long songs get a **scroll bar** on the right (click or drag); when dragging to the top or bottom edge the list
   scrolls by itself.
   **INS** inserts the selected pad after the selected row, **DEL** deletes the row, **UNDO** takes steps back (pads
   and list), **MIDI** writes the whole song as MIDI (no file dialog, one marker per row).
 - **PATT | SONG:** the mode. **PLAY** in SONG plays from the selected row (if GENRA CHOP is already running: from the
-  next bar), in PATT the selected pad. **STOP** halts (STOP on GENRA CHOP also stops the song), STOP twice = back to
-  the start of the song. Right-click › *Loop the song*.
+  next bar), in PATT the selected pad. **STOP** halts, STOP twice = back to the start of the song. Right-click ›
+  *Loop the song*.
 - **MAKE SONG** builds a song from the family of the selected pad in the **FORM** next to it (AUTO = the style's
   form): existing variants are used, missing ones are built; the HOOK returns as the same one. Before every change of
   part MAKE SONG sets a transition. UNDO takes everything back in one step.
@@ -272,22 +294,21 @@ green). One sample per song: the pads store patterns, not samples.
   last beat and the chop runs backwards into it as a riser. **Boom bap and the rest:** snare fill, tom fill or stop
   (only the sample on the last beat; before a BREAK always the stop).
 - GENRA CHOP shows the part that is currently playing in its display.
-- **Jacks:** ROW CV (0–10 V across the song list, from the next bar), RESET (to the start of the song), RUN (trigger:
-  play/stop), NEXT / PREV (next / previous row or pad), PAD CV (0–10 V across the 64 pads, at the end of the pattern);
-  END (end of song), BAR (every bar), ROW (every new row).
-- **How it plays:** GENRA CHOP keeps its own clock. On the last 16th of every bar, ABLAUF decides in the audio thread
-  what the next bar is and hands GENRA CHOP its pattern; a new row restarts GENRA CHOP's loop at step 1. So a hanging
-  file dialog can't make a row come in late.
+- **Jacks** (on GENRA CHOP): ROW CV (0–10 V across the song list, from the next bar), PAD CV (0–10 V across the 64 pads,
+  at the end of the pattern), NEXT / PREV (next / previous row or pad); outputs END (end of song) and ROW (every new
+  row).
+- **How it plays:** on the last 16th of every bar the song decides in the audio thread what the next bar is; a new row
+  restarts the loop at step 1. So a hanging file dialog can't make a row come in late.
 
-## GENRA CHOP FX: two effect buses for live playing (36 HP, from 2.3.0; from 2.4.0 with individual inputs and outputs)
+## FX: two effect buses for live playing (46 HP)
 
-Modelled on the SP-404, in GENRA CHOP's retro look. From 2.4.0 the tracks come in individually and go out
-individually again (intended for WING-LINK with the Behringer Wing: one fader per track, 16 mono channels), the
-effects sit on their own returns. For now it is connected with cables only (GENRA CHOP's track outputs, its CLK output
-to CLK).
-**2.3.0 patches with GENRA CHOP FX no longer load the cables correctly** (the panel is new, 22 → 36 HP).
+![FX](../docs/readme/chop/fx.jpg)
 
-![Panel](docs/genra_chop_fx.png)
+Modelled on the SP-404, in GENRA CHOP's retro look; the same code as GENRA TECHNO's FX. The tracks come in individually
+and go out individually again (intended for WING-LINK with the Behringer WING: one fader per track), the effects sit on
+their own returns. New in the shared FX: the areas **HALL** (TYPE, FREEZE, PRE, DAMP, WIDTH, SHIMMER) and **ECHO**
+(TIME, PING-PONG, TONE, TAPE, DUCK, WIDTH) for the bus with reverb or echo, SCHLAG's **SEND A/B** on bus 1/2 without
+cables, and the tempo from GENRA CHOP.
 
 - **Inputs (8 sources):** IN L/R, KICK, SNR, CH, OH, BASS, MEL L/R, PADS L/R (for stereo: L only = mono to both).
   Above each source a **selector DRY / 1 / 2 / 1+2**: where it goes (click = next, mouse wheel, right-click = list).
@@ -314,7 +335,7 @@ to CLK).
 - **Jacks at the bottom in two rows:** **CLK** (16ths; without a clock the tempo from the menu, default 90 BPM),
   **RST**, per bus **CV 1–3** (±5 V = ± half the knob travel), **ON** (gate) and **FX** (0–10 V across the effect
   list).
-- **MIDI learn:** as on GENRA CHOP (right-click on knobs, buttons, fields, DJ pads; controller in the module menu).
+- **MIDI:** Rack's MIDI-MAP for every control; MIDI learn as on GENRA CHOP (right-click; controller in the module menu).
 
 **The effects** (CTRL 1 · CTRL 2 · CTRL 3):
 
@@ -333,7 +354,7 @@ to CLK).
 | | RESONATOR | TUNE (C2–C4, root, fifth, octave) · RING · MIX |
 | | TALK FILTER | VOWEL (A–E–I–O–U) · RESO · MIX |
 | | AUTO WAH | SENS · RANGE · RESO |
-| | LOW CUT · HIGH CUT (from 2.4.0) | TIME (sweep from FX ON) · RANGE · RESO |
+| | LOW CUT · HIGH CUT | TIME (sweep from FX ON) · RANGE · RESO |
 | DRIVE | SATURATOR | DRIVE · TONE · MIX |
 | | FUZZ | FUZZ · TONE · LEVEL |
 | | WAVEFOLDER | FOLD · BIAS · MIX |
@@ -364,25 +385,25 @@ to CLK).
   is computed). Only the selected effect is computed; filter coefficients only when a knob moves (checked every 16
   samples). The distortions use a cheaper smoothing (antiderivative anti-aliasing) instead of oversampling.
   In the test (48 kHz) a running effect costs less than 0.2 % of one CPU core (vinyl, reverb and saturator the most).
-- **Without cables** (from 2.6.0, right-click): **Sound at IN from GENRA CHOP** (off, CHOP L/R, or CHOP + BREAK) and
+- **Without cables** (right-click): **Sound at IN from GENRA CHOP** (off, CHOP L/R, or CHOP + BREAK) and
   **Clock and reset from GENRA CHOP**; which GENRA CHOP (automatic: the only / first one). A cable in IN L/R, CLK or
   RST always wins. A yellow segment over the jack shows what comes without a cable.
-- **Levels** (from 2.6.0): at their default settings the effects are about as loud as the dry signal (a level trim per
+- **Levels:** at their default settings the effects are about as loud as the dry signal (a level trim per
   effect, measured in `test/fx_test.cpp`); LOW CUT, TAPE STOP and BACKSPIN are quieter on purpose, echoes and reverb
   add on top. The presets "Spaced Out" and "Robot Talk" were tamed a little.
 
-## GENRA CHOP BREAK: a drum break to load and mangle (36 HP, from 2.7.0)
+## BREAK: a drum break to load and mangle (36 HP)
 
-![GENRA CHOP BREAK](docs/genra_chop_break.png)
+![BREAK](../docs/readme/chop/break.jpg)
 
 A break (WAV) is cut at its hits (at most 16 chops), every chop gets a drum voice (kick, snare, CH, OH, clap, rim,
 tom, perc, found from the sound: lows, brightness, decay, level), and it plays: on the drums of GENRA CHOP (or on the
 eight trigger inputs), as a loop in time, or as its own pattern, mangled on the way. Without a break of your own it
 plays its own: **GENRA FUNK BREAK** (two bars of funk at 96 BPM, made inside the module, free of anyone's rights).
 
-**Connection:** next to GENRA CHOP (or next to GRID, ABLAUF or FX sitting next to GENRA CHOP) it connects without
-cables (else the only GENRA CHOP in the patch, or right-click › Connect to…). It then gets the drum hits, the step and
-the tempo; NEW ALL and every change of part in ABLAUF roll its pattern too (unless LOCK). A cable at CLK or at a
+**Connection:** next to GENRA CHOP (or next to GRID or FX sitting next to GENRA CHOP) it connects without cables (else
+the only GENRA CHOP in the patch, or right-click › Connect to…). It then gets the drum hits, the step and the tempo;
+NEW ALL and every change of part on the page SONG roll its pattern too (unless LOCK). A cable at CLK or at a
 trigger input wins.
 
 **Header:** **TUNE** (±12 semitones, plus the PITCH input in V/OCT), **DRIVE** (saturation on the mix), **LEVEL**.
@@ -405,7 +426,7 @@ it plays for. **Assign a voice:** tap the voice's button (e.g. KICK), it lights 
 **Right-click on a voice:** mute (dark red), pick a chop from the list, all voices found again from the sound. Under
 every voice its **level**.
 
-**PATTERN:** **LOCK** (the pattern stays through NEW ALL and ABLAUF's parts; the NEW button here still rolls),
+**PATTERN:** **LOCK** (the pattern stays through NEW ALL and the song's parts; the NEW button here still rolls),
 **UNDO** (up to 16 steps), **CLEAR** (pattern empty: Chop is silent, Hits and Loop play unmangled), **COPY** /
 **PASTE** (also between two BREAK modules), **SAVE** (the chops as WAVs, their voice in the name, into the chop
 folder). **ROLL** (hold, also at the ROLL input): repeats the last hit in time while held (pattern and hits rest
@@ -420,6 +441,40 @@ Loop the step jumps whole beats; every bar's one stays). **NEW** rolls anew, **R
 (V/OCT), STUT (gate), ROLL (gate), NEW (trigger). Eight outputs, one voice per jack (mono), and MIX L/R. For GENRA
 CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the break along.
 
+## KRATZ: scratching
+
+![KRATZ](../docs/readme/chop/kratz.jpg)
+
+A scratch module with one record: scratch with the mouse on the platter or with two faders (record and crossfader),
+23 scratch patterns in time, cue points, **SYNC** to GENRA CHOP (tempo and bar). In GENRA CHOP's retro look.
+
+## SCHLEIFE: looper
+
+![SCHLEIFE](../docs/readme/chop/schleife.jpg)
+
+A four-track looper in step with the clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR and the length in bars per
+track, tempo and start from GENRA CHOP. MAP-X CHOP puts it on bank B of the MPD218.
+
+## SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ: the instruments
+
+| | |
+|---|---|
+| ![SCHLAG](../docs/readme/chop/schlag.jpg) | **SCHLAG** – sample drum machine after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step, 4 knobs per track with 18 functions, SEND A/B to FX without cables. |
+| ![DRUM-X](../docs/readme/chop/drumx.jpg) | **DRUM-X** – 8 synthesized drums (from Juan Jiant's JIANT FM firmware) with A/B morph and 9 kits, for a quick start without samples. |
+| ![GENRA MONO](../docs/readme/chop/mono.jpg) | **GENRA MONO** – monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models, two ADSRs, LFO. |
+| ![FUNKE](../docs/readme/chop/funke.jpg) | **FUNKE** – melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute), glide, vibrato, lo-fi, echo, reverb. |
+| ![SCHMELZ](../docs/readme/chop/schmelz.jpg) | **SCHMELZ** – string machine of the 70s/80s with a polyphonic solo section, animate, phaser and reverb. |
+
+They follow GENRA CHOP without cables (right-click › Follow › the track) and have a subtle track colour in the retro
+look: drums blue-violet, bass green, melody turquoise, pads pink.
+
+## MAP-X CHOP
+
+![MAP-X](../docs/readme/chop/mapx.jpg)
+
+MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix and MPD218 (bank A pads, bank B SCHLEIFE,
+bank C the SONG pads). It finds GENRA CHOP and GENRA TECHNO (its own package first, each with its map).
+
 ## Not in yet (to-do list)
 
 - The PITCH knob shifts the chops, but not yet the detected chords used for bass and pads.
@@ -431,20 +486,17 @@ CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the
   12-tone fingerprint per chop, chords (template matching), key (Krumhansl profiles). Testable without Rack:
   `test/hh_test.cpp` (runs as part of the build).
 - `src/hh/Song.*`: parts, song forms, progression across the row and transitions (also in the test).
-- `src/GenraChopModule.hpp`: the module (with the exchange interface for GRID and ABLAUF), `src/GenraChop.cpp`:
-  its panel, `src/ChopUI.hpp`: shared look, `src/ChopGrid.cpp`: the grid editor, `src/ChopAblauf.cpp`: the song
-  arranger, `src/MidiLearn.hpp`: MIDI learn, `src/Export.*`: MIDI file (whole songs too) and folders.
-- `tools/grid_panel.py` writes `res/ChopGrid.svg` and `src/ChopGridLayout.hpp`; `tools/ablauf_panel.py` writes
-  `res/ChopAblauf.svg` and `src/ChopAblaufLayout.hpp`.
-- `src/fx/FxEngine.*`: the 39 effects and the presets of GENRA CHOP FX (testable without Rack: `test/fx_test.cpp`, runs
-  as part of the build: every effect on, off, ringing out, sleeping, finite and level-safe, changing effects while
-  running, what it costs); `src/ChopFx.cpp`: module and panel; `tools/fx_panel.py` writes `res/ChopFx.svg` and
-  `src/ChopFxLayout.hpp` (preview: `--preview docs/genra_chop_fx.png`).
+- `src/GenraChopModule.hpp`: the module (with the exchange interface for GRID), `src/GenraChop.cpp`: its panel,
+  `src/ChopAblauf.cpp`: the page SONG, `src/ChopUI.hpp`: shared look, `src/MidiLearn.hpp`: MIDI learn, `src/Export.*`:
+  MIDI file (whole songs too) and folders.
+- Shared with GENRA TECHNO (`../shared/src`): GRID (`gridx/`, host `src/GridHost.cpp`), FX (`fxx/`, the 39 effects,
+  host `src/FxHost.cpp`; tested without Rack in `test/fx_test.cpp`), SCHLAG, DRUM-X (`jiant/`), GENRA MONO, FUNKE,
+  SCHMELZ, MAP-X; compiled here through `src/shared_*.cpp` with `GENRA_LOOK=1` (the retro look).
 - `src/warp/Stretch.*`: WARP with Rubber Band (R3) or Signalsmith Stretch, both unmodified in `dep/`; origin and
   licenses in `licenses/` (Rubber Band GPL-2.0-or-later, Signalsmith MIT). Tempo detection in `src/hh/Chop.*`
   (`findTempo`, in the test).
 - `tools/chop_panel.py` writes `res/GenraChop.svg`, the knobs and `src/GenraChopLayout.hpp`; checks that no text
-  overlaps. Preview: `python3 tools/chop_panel.py --preview docs/genra_chop.png`.
-- GENRA CHOP BREAK (2.7.0): `src/hh/Break.*` (pattern and dice, voices from the sound, its own break; in the test),
+  overlaps.
+- BREAK: `src/hh/Break.*` (pattern and dice, voices from the sound, its own break; in the test),
   `src/ChopBreak.cpp` (module and panel); `tools/break_panel.py` writes `res/ChopBreak.svg` and
-  `src/ChopBreakLayout.hpp` (preview: `--preview docs/genra_chop_break.png`).
+  `src/ChopBreakLayout.hpp`. KRATZ in `src/kratz/`, SCHLEIFE in `src/schleife/`.

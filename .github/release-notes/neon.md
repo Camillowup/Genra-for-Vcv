@@ -1,5 +1,5 @@
-GENRA Neon Punk: WELLE, NEBEL, WOGE, PULS, GLAS, FLUT und neu **KEHLE**.
+GENRA Neon Punk: WELLE, NEBEL, WOGE, PULS, GLAS, FLUT and, new, **KEHLE**.
 
-- **KEHLE** (Vocoder) ist jetzt hier; das eigene Plugin GENRA Kehle entfällt.
-- GLANZ wurde entfernt.
-- **Follow** arbeitet mit GENRA CHOP und GENRA TECHNO.
+- **KEHLE** (vocoder) is part of the plugin now; the separate plugin GENRA Kehle is gone.
+- GLANZ was removed.
+- **Follow** works with GENRA CHOP and GENRA TECHNO.

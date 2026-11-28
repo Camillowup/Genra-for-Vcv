@@ -1,23 +1,45 @@
 # GENRA TECHNO
 
-A VCV Rack 2 plugin by Bastian Ofner, part of the GENRA family: a generative sequencer for techno and club music,
-with its own grid editor, song arranger and song modulation. It only sends notes, gates and CV; the sounds come from
-the instruments you patch (GENRA Instruments or any other module).
+A VCV Rack 2 plugin by Bastian Ofner, part of the GENRA family: a generative sequencer for techno and club music – 34
+styles, five tracks and a whole song made live – with the song arranger built in, a grid editor, effects, song
+modulation and the instruments to play it. Plugin **GENRA TECHNO** (slug `GenraTechno`, version **2.1.1**), brand
+**Genra**, part of the repo [Genra-for-Vcv](https://github.com/Camillowup/Genra-for-Vcv). The package is complete on
+its own.
 
-![GENRA TECHNO](docs/panels/genratechno.png)
+![GENRA TECHNO, page MAIN](../docs/readme/techno/genra_techno_main.jpg)
 
 ## The modules
 
-| Module | HP | What it does |
-|---|---|---|
-| **GENRA TECHNO** | 48 | The generator and player: 34 styles, five tracks, a whole song made live |
-| **GENRA TECHNO GRID** | 44 | The editor: drum raster and piano roll, velocity, chance, ratchets, loop length per track |
-| **GENRA TECHNO ABLAUF** | 34 | The song arranger: 64 pattern pads, variations per part, a song list, MAKE SONG |
-| **GENRA TECHNO MOD** | 30 | Four CV lanes that move with the song (filter sweeps, sends, levels …) |
-| **GENRA TECHNO KUGEL** | 24 | An XY pad with a ball that follows physics; record its way in sync and loop it |
+| Module | What it does |
+|---|---|
+| **GENRA TECHNO** | The generator and player (page **MAIN**) with the song arranger built in (page **SONG**) |
+| **GRID** | The editor: drum raster and piano roll, velocity, chance and ratchet lanes, loop length per track |
+| **FX** | Two effect buses to play live: 39 effects, HALL and ECHO in detail, DJ pads, in GENRA TECHNO's tempo |
+| **MOD** | Four CV lanes that move with the song (filter sweeps, sends, levels …) |
+| **KUGEL** | An XY pad with a ball that follows physics; record its way in sync and loop it |
+| **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
+| **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
+| **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
+| **FUNKE** | Lead voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
+| **SCHMELZ** | String machine of the 70s/80s for the atmo track |
+| **MAP-X TECHNO** | MIDI mapper with ready-made maps (Akai MIDImix, MPD218, Novation Launchpad X) |
 
-GRID, ABLAUF and MOD connect to GENRA TECHNO without cables (automatically to the first one in the patch;
-right-click › Connect to …).
+GRID, FX and MOD connect to GENRA TECHNO without cables (automatically to the first one in the patch; right-click ›
+Connect to …); the instruments follow it (right-click › Follow). Every knob, button and field can be learned with
+Rack's **MIDI-MAP**. GRID, FX, SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ and MAP-X are the same code as in GENRA CHOP
+(`shared/src`), here in GENRA TECHNO's look; the instrument colours follow the tracks (drums violet, bass green, lead
+turquoise, atmo pink).
+
+## Installing
+
+Download the file for your system from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases)
+(tags `GenraTechno-v…`): `GenraTechno-2.x.x-win-x64.vcvplugin` (Windows), `…-lin-x64` (Linux), `…-mac-arm64` (Mac with
+Apple chip) or `…-mac-x64` (Mac with Intel). Put it into the plugins folder of the Rack user folder (Rack › Help ›
+Open user folder, then `plugins-<system>`) and restart Rack. Windows is tested; Linux and Mac are built but not tested
+yet.
+
+Development builds: under **Actions**, the green run of *Build GENRA TECHNO*, artifacts `techno-windows`,
+`techno-linux`, `techno-mac-arm64`, `techno-mac-x64`.
 
 ## GENRA TECHNO
 
@@ -37,9 +59,9 @@ right-click › Connect to …).
 - **Better patterns**: for every track the generator makes several candidates and keeps the one the rules like best
   (kick and bass apart, enough repetition, chord tones on the strong beats …).
 - **PATTERN** (was MAIN; the default, and after NEW ALL): the pattern in a loop, all tracks, 8 bars again and again (as a
-  drop, or as the part of the ABLAUF pad picked in PATT: BREAK 2 as a break). MUTATE and EVOLVE change it; BUILD, DROP,
+  drop, or as the part of the SONG pad picked in PATT: BREAK 2 as a break). MUTATE and EVOLVE change it; BUILD, DROP,
   BREAK play their part for 8 bars over it. Work on the theme here (NEW, LOCK, TYPE, DENS …), then switch to the song.
-- **LIVE SONG**: without ABLAUF (or with ABLAUF in PATT mode) GENRA TECHNO makes the whole song itself: intro, groove,
+- **LIVE SONG**: unless the page SONG plays its song (SONG mode), GENRA TECHNO makes the whole song itself: intro, groove,
   build, drop, break, build, drop, outro, as long as LENGTH says (2–12 minutes). One element changes every 8 bars.
   Right-click › DJ intro and outro: 32 bars, drums only (else a 16-bar intro).
 - **The timeline** in the display: click a part (or a place in it) and the song goes there at the end of the bar;
@@ -49,46 +71,73 @@ right-click › Connect to …).
   the drop, more percussion, the lead an octave up in melodic styles).
 - **PERFORM**: BUILD, DROP and BREAK go there at the start of the next phrase (8 bars); hold the key to stay in that
   part. FILL plays a fill at the end of the bar. NEW ALL, MUTATE, LOCK (all tracks), UNDO.
-- **LOCK** keeps a track as it is: NEW, NEW ALL, NEW TRACK, the NEW input, MUTATE, EVOLVE, a new TYPE and ABLAUF's
-  variations leave it alone (a TYPE chosen while locked comes with the next NEW). Edits by hand and KEY still act.
+- **LOCK** keeps a track as it is: NEW, NEW ALL, NEW TRACK, the NEW input, MUTATE, EVOLVE, a new TYPE and the SONG
+  page's variations leave it alone (a TYPE chosen while locked comes with the next NEW). Edits by hand and KEY still act.
 - **UNDO** (here and in GRID, one memory for both) also brings back style, key, scale, types, tempo and swing.
-- **Colours of the keys** (all four modules): orange makes something new, green plays, blue is the chosen mode.
+- **Colours of the keys**: orange makes something new, green plays, blue is the chosen mode.
 - **ENERGY** thins out or fills up hats, ghosts and percussion; **EVOLVE** changes one track a little every 8 bars.
 - **Outputs**: 8 drum triggers (level = velocity), BASS and LEAD (V/OCT, GATE, VEL, ACC, SLIDE), STAB (V/OCT and
   GATE poly 4, VEL), ATMO (V/OCT and GATE poly 4, MOD), CLK, RST, BAR, DUCK (a sidechain envelope on every kick) and
   RISE (0–10 V over a build).
 - **Inputs**: CLK (16ths), RST, RUN, NEW, BUILD, DROP, ENERGY and EVOLVE CV.
 - Right-click: export the pattern or the LIVE song as MIDI (into the MIDI folder of the GENRA plugins).
-- **Follow GENRA**: the instruments of GENRA and GENRA Instruments (2.40.0 or newer) follow GENRA TECHNO without cables
-  (right-click on the instrument › Follow GENRA): Drums, Bass, Melody (= LEAD), Pad (= ATMO) or Stab (GENRA TECHNO).
-  With "Presets follow GENRA" on, NEW and a new style load a preset for the style.
+- **Follow**: the instruments of the package and of GENRA Instruments follow GENRA TECHNO without cables (right-click
+  on the instrument › Follow): Drums, Bass, Melody (= LEAD), Pad (= ATMO) or Stab. With "Presets follow" on, NEW and a
+  new style load a preset for the style.
 
-## GENRA TECHNO GRID
+## Page SONG
 
-Pick a track (DRUMS … ATMO). Click: add or select a note; right-click: delete; drag a note: its length; click in the
-ruler: the END of the track's loop. Under the roll: velocity and chance (drag), ratchets (click: 1–4). VIEW: BAR,
-ZOOM (1/2/4 bars), PITCH, ALL · SCALE · USED. NOTES: VEL, LEN, CHANCE, RATCH, ACCENT, SLIDE, SNAP (only scale notes),
-FOLLOW (the page follows the playhead). EDIT: UNDO, REDO, CLEAR (press twice), COPY, PASTE, NEW TRACK. SOLO plays only this track.
-REC writes MIDI notes at the playing step (right-click › MIDI input).
+![GENRA TECHNO, page SONG](../docs/readme/techno/genra_techno_song.jpg)
 
-## GENRA TECHNO ABLAUF
+The song arranger is part of GENRA TECHNO: press **SONG** in the header (**MAIN** goes back).
 
-- **PATTERNS**: tap an empty pad to store what GENRA TECHNO plays; tap a pad to load it (PATT mode). VARIATION
-  INTRO … OUTRO makes a variant of the last pattern for that part on the next free pad (press again: another one).
-  COPY (from, to), CLEAR (then a pad), CLEAR ALL (press twice; UNDO brings it back). Right-click a pad: MIDI export.
-- **SONG**: the rows (pad, bars, part, build). ROW picks a row, PAD, BARS and PART change it; INSERT puts the last pad
-  after it, DELETE (press twice), UNDO. FORM + MAKE SONG builds a song in a club form from the pads.
-  TAKE LIVE (press twice) takes GENRA TECHNO's LIVE song: one pad per section with the pattern it plays, the rows as
-  in the LIVE song (UNDO: back).
-  DJ IN/OUT: intro and outro drums only.
-- **TRANSPORT** (beside RUN, RST, NEXT): PATT or SONG, PLAY plays the song from the selected row (SONG mode; green
-  while it plays), STOP stops, LOOP repeats the selected row (only in SONG mode, else greyed out).
+- **PATTERNS** (the large pads at the bottom, bank button in the header): tap an empty pad to store what GENRA TECHNO
+  plays; tap a pad to load it (PATT mode). Each pad shows its number and name. Right-click a pad: MIDI export. The pads
+  can be learned with MIDI-MAP.
+- **VARIATION** (narrow, next to the song list): INTRO … OUTRO makes a variant of the last pattern for that part on the
+  next free pad (press again: another one). FORM + **MAKE** builds a song in a club form from the pads; **TAKE** (press
+  twice) takes GENRA TECHNO's LIVE song: one pad per section with the pattern it plays, the rows as in the LIVE song
+  (UNDO: back). **DJ**: intro and outro drums only. **COPY** (from, to), **CLEAR** (then a pad), **CLEAR ALL** (press
+  twice; UNDO brings it back).
+- **SONG**: the rows (pad, bars, part, build). Pick a row; PAD, BARS and PART change it; INSERT puts the last pad after
+  it, DELETE (press twice), UNDO. PLAY plays the song from the selected row (SONG mode), STOP stops, LOOP repeats the
+  selected row.
 - While the song plays, edits in GENRA TECHNO and GRID (NEW, KEY, notes …) go onto the pad that plays, so they are
-  there again the next time the song comes to it.
-  EXPORT SONG / EXPORT PAD write MIDI.
-- Inputs: RUN, RST, NEXT, PAD CV, ROW CV. Outputs: END, ROW, PART (0–5 V), BUILD (gate), DROP, PHRASE.
+  there again the next time the song comes to it. EXPORT SONG / EXPORT PAD write MIDI.
+- **Jacks** on GENRA TECHNO: inputs NEXT, PAD CV, ROW CV; outputs END, ROW, PART (0–5 V), BUILD (gate), DROP, PHRASE.
 
-## GENRA TECHNO MOD
+## GRID
+
+![GRID](../docs/readme/techno/grid.jpg)
+
+The shared grid editor (the same code as GENRA CHOP's GRID) on the tracks DRUMS, BASS, STAB, LEAD, ATMO (STAB and ATMO
+as chords).
+
+- Drum raster and piano roll; click sets / selects a note, drag paints, double-click deletes; selection, copy / paste,
+  nudge, keyboard shortcuts.
+- Lanes VEL, CHANCE and **RATCHET** under the roll; rows ALL / SCALE / USED; views ONE / GHOST / ALL 5; SNAP to the
+  scale or the chord.
+- **SOLO** plays only this track. **NEW TRACK** rolls the track anew; **GEN TRACK** makes it generative again.
+- **The lock:** an edited track is locked – NEW leaves it, GEN makes it new. **FOLLOW CHORDS**: locked tracks go with a
+  new scale too (off: they stay).
+- **STEP:** ACCENT, SLIDE and a RATCHET knob for the selected notes. Each track can have its own loop length (polymeter).
+- **SAVE TO PAD** stores the pattern on the next free pad of the page SONG. MIDI export and import (right-click).
+- UNDO / REDO; REC writes MIDI notes at the playing step (right-click › MIDI input).
+
+## FX
+
+![FX](../docs/readme/techno/fx.jpg)
+
+Two effect buses to play live, after the SP-404: 39 effects in six groups, quick keys, eight DJ pads, a DJ filter, and
+the areas **HALL** (TYPE, FREEZE, PRE, DAMP, WIDTH, SHIMMER) and **ECHO** (TIME, PING-PONG, TONE, TAPE, DUCK, WIDTH).
+Sources IN, KICK, SNR, CH, OH, BASS, LEAD, ATMO, each with its own output and a selector DRY / 1 / 2 / 1+2; RET 1, RET 2
+and MIX outputs. Clock and reset come from GENRA TECHNO without cables; SCHLAG's SEND A/B go to bus 1/2 without cables.
+GENRA TECHNO makes no sound itself: patch the instruments' outputs into FX. The full list of effects is in the
+[GENRA CHOP manual](../chop/README.md#fx-two-effect-buses-for-live-playing-46-hp).
+
+## MOD
+
+![MOD](../docs/readme/techno/mod.jpg)
 
 Four lanes (A–D). The table MOVE PER SECTION has the song's sections as columns (9 shown; the mouse wheel on the head
 pages) and the lanes as rows. A cell takes its part's movement unless it is set for that one section (a white dot).
@@ -101,11 +150,13 @@ display draws what comes in from outside as a line. Per lane: DEPTH, SMOOTH, TAR
 GROW: later drops bigger; CHORD: a little lift on every chord change; FREEZE: hold. Presets in the head. Outputs A–D,
 PHRASE, PART OUT and BAR on the right. Without a GENRA TECHNO the table has the six parts.
 
-MOD follows the song GENRA TECHNO plays: ABLAUF's when ABLAUF is in SONG mode, else the LIVE song. Without a GENRA
+MOD follows the song GENRA TECHNO plays: the SONG page's when it is in SONG mode, else the LIVE song. Without a GENRA
 TECHNO it counts its CLK input (16ths) and takes the part from PART (0–5 V). The display shows the whole song, the
 four lanes over it and where the song is.
 
-## GENRA TECHNO KUGEL
+## KUGEL
+
+![KUGEL](../docs/readme/techno/kugel.jpg)
 
 An XY pad with a ball, after the Kaoss Physics of the Korg modwave. Drag the ball with the mouse and let go to throw it.
 
@@ -120,17 +171,38 @@ An XY pad with a ball, after the Kaoss Physics of the Korg modwave. Drag the bal
   back in sync (press LOOP to go back to the free ball, again to play the loop). RESET starts the loop again at bar 1.
   The REC jack works like the key; right-click on REC: clear the loop.
 - **Time:** from the CLK jack (16ths; right-click › Clock input: 8ths, quarters or 24 PPQN), else from the GENRA it
-  follows (right-click › Follow GENRA: GENRA, GENRA TECHNO or GENRA CHOP, automatically the first one; LINK lights up),
+  follows (right-click › Follow: GENRA TECHNO or GENRA CHOP, automatically the first one; LINK lights up),
   else its own clock at 120 BPM. Following a GENRA, the ball is also kicked by one of its tracks (right-click › Kick
   from: drums (the kick), bass, melody, pads, stab or nothing). A cable in CLK or GATE always wins.
 - Presets in the head (PINBALL, SUPERBALL, MOON, BILLIARD, RAIN, ORBIT …). MIDI-MAP can turn every knob and field,
-  press the four keys and go through the presets.
+  press the four keys, go through the presets and move the ball (BALL X / BALL Y).
+
+## The instruments
+
+| | |
+|---|---|
+| ![SCHLAG](../docs/readme/techno/schlag.jpg) | **SCHLAG** – sample drum machine after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step, 4 knobs per track with 18 functions, SEND A/B to FX without cables. |
+| ![DRUM-X](../docs/readme/techno/drumx.jpg) | **DRUM-X** – 8 synthesized drums (from Juan Jiant's JIANT FM firmware) with A/B morph and 9 kits. |
+| ![GENRA MONO](../docs/readme/techno/mono.jpg) | **GENRA MONO** – monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models, two ADSRs, LFO. |
+| ![FUNKE](../docs/readme/techno/funke.jpg) | **FUNKE** – lead voice: 8 models, glide, vibrato, lo-fi, echo, reverb. |
+| ![SCHMELZ](../docs/readme/techno/schmelz.jpg) | **SCHMELZ** – string machine with a polyphonic solo section, animate, phaser and reverb. |
+
+They follow GENRA TECHNO without cables (right-click › Follow › the track).
+
+## MAP-X TECHNO
+
+![MAP-X](../docs/readme/techno/mapx.jpg)
+
+MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix, MPD218 and Novation Launchpad X (its arranger
+keys play the page SONG). It finds GENRA TECHNO and GENRA CHOP (its own package first, each with its map).
 
 ## Building
 
-Windows and Mac builds come from GitHub Actions (Actions › the latest run › Artifacts). By hand:
-`make RACK_DIR=/path/to/Rack-SDK dist`. The engine has its own test: `g++ -std=c++11 test/tg_test.cpp src/tg/Engine.cpp`.
+GitHub Actions builds Windows, Linux and Mac (`.github/workflows/build-techno.yml`; Actions › the latest run ›
+Artifacts). By hand, from the folder `techno/` of the repo (it needs `../shared` and `../jiant.tar.gz`):
+`make RACK_DIR=/path/to/Rack-SDK SLUG=GenraTechno dist`. The engine has its own test:
+`g++ -std=c++11 test/tg_test.cpp src/tg/Engine.cpp`.
 
 ## License
 
-GPL-3.0-only. `src/link/` and `src/MidiFolder.*` are copied from the GENRA plugin (same author, same license).
+GPL-3.0-only. The shared code is in `../shared/src` (same author, same license).

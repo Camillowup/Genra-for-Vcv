@@ -1,7 +1,7 @@
-# Gemeinsamer Code (Umbau 2026)
+# Shared code
 
-Hier liegt der Code, den beide Pakete GENRA CHOP und GENRA TECHNO gleich nutzen (eine Quelle, keine Kopien):
-GRID (Basis: GENRA CHOP GRID), FX (Basis: GENRA CHOP FX), SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ, MAP-X,
-später MOTIV, dazu Follow und Link. Der Look ist umschaltbar: Retro (GENRA CHOP) oder TECHNO (GENRA TECHNO).
-
-Noch leer: wird in Schritt 2 des Umbaus gefüllt. Plan: Project-2501, `projekte/genra-umbau.md`.
+The code that both packages, GENRA CHOP and GENRA TECHNO, use alike (one source, no copies): GRID (`gridx/`, based on
+GENRA CHOP GRID), FX (`fxx/`, based on GENRA CHOP FX), SCHLAG (`schlag/`), DRUM-X (`jiant/`), GENRA MONO (`mono/`),
+FUNKE (`funke/`), SCHMELZ (`schmelz/`), MAP-X (`mapx/`), plus Follow and the link hub (`link/`). The look can be
+switched: retro (GENRA CHOP) or TECHNO (GENRA TECHNO), by `GENRA_LOOK` in the package's Makefile (palette in
+`core/Palette.hpp`). GENRA Instruments and GENRA Neon Punk use parts of it too.
