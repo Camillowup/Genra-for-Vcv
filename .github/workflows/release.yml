@@ -50,9 +50,9 @@ jobs:
 
       - name: Make the release
         run: |
-          SLUG=$(sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
-          NAME=$(sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
-          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
+          SLUG=$(jq -r .slug ${{ matrix.dir }}/plugin.json)
+          NAME=$(jq -r .name ${{ matrix.dir }}/plugin.json)
+          VER=$(jq -r .version ${{ matrix.dir }}/plugin.json)
           ls -la files
           for a in win-x64 lin-x64 mac-x64 mac-arm64; do
             test -f "files/$SLUG-$VER-$a.vcvplugin" || { echo "missing $SLUG-$VER-$a.vcvplugin"; exit 1; }
