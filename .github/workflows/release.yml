@@ -1,12 +1,15 @@
 name: Release (all five plugins)
 
-# 28.11.2026: on Bastian's "Release". Started by pushing a tag release-*; takes the newest successful build of each
+# 28.11.2026: on Bastian's "Release". Started by a change of the file .github/RELEASE on the branch umbau (a line per
+# release; tags can't be pushed from the session) or by hand (Actions › Run workflow); takes the newest successful build of each
 # plugin on the branch umbau (Windows, Linux, Mac Intel, Mac Apple chip) and makes one GitHub release per plugin
 # (tag <slug>-v<version>) with its four .vcvplugin files and the notes in .github/release-notes/.
 
 on:
   push:
-    tags: ["release-*"]
+    branches: [umbau]
+    paths: [".github/RELEASE"]
+  workflow_dispatch:
 
 permissions:
   contents: write
