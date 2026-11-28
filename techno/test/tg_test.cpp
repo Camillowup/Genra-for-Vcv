@@ -65,5 +65,54 @@ int main() {
 		}
 	}
 	std::printf(fails ? "%d FAILS\n" : "ok\n", fails);
+		{ // MOTIV (2.2.0): every group, both modes: notes in the scale, the close on the root, the part shaping
+		int total = 0;
+		for (int grp = 0; grp < motivGroupCount(); grp++)
+			for (int mode = 0; mode < NUM_SCALES; mode += 3) {
+				GenSettings g;
+				g.style = 2;
+				g.key = (grp * 7) % 12;
+				g.mode = mode;
+				g.motivGroup = grp;
+				Pattern p;
+				generate(p, g, 4242 + grp * 10 + mode);
+				const Note* m = p.mel[T_LEAD - 1];
+				int n = 0, out = 0, last = -1;
+				for (int i = 0; i < 64; i++)
+					if (m[i].on) {
+						n++;
+						last = i;
+						if (!inScale(p, m[i].pitch[0]))
+							out++;
+					}
+				CHECK(n >= 6, "MOTIV %s mode %d: only %d notes", motivGroupName(grp), mode, n);
+				CHECK(out <= n / 4, "MOTIV %s mode %d: %d of %d notes out of the scale", motivGroupName(grp), mode, out, n);
+				CHECK(last >= 48 && ((m[last].pitch[0] - p.key) % 12 + 12) % 12 == 0, "MOTIV %s: the close is not on the root", motivGroupName(grp));
+				// the same seed and settings: the same motif (the knobs turn it, they do not throw it away)
+				Pattern q;
+				generate(q, g, 4242 + grp * 10 + mode);
+				bool same = true;
+				for (int i = 0; i < 64; i++)
+					same = same && q.mel[T_LEAD - 1][i].on == m[i].on && (!m[i].on || q.mel[T_LEAD - 1][i].pitch[0] == m[i].pitch[0]);
+				CHECK(same, "MOTIV %s: not repeatable", motivGroupName(grp));
+				// the parts: a break plays fewer notes than a drop, density 0 plays none
+				int drop = 0, brk = 0, none = 0;
+				for (int st = 0; st < 64; st++) {
+					Ctx c; c.songStep = st; c.secBar = st / 16; c.secBars = 8; c.rnd = 5; c.djEdges = false;
+					StepOut o;
+					c.part = P_DROP; resolveStep(p, c, o); drop += o.mel[T_LEAD - 1].on;
+					c.part = P_BREAK; resolveStep(p, c, o); brk += o.mel[T_LEAD - 1].on;
+					c.part = P_GROOVE; c.leadPartDens[P_GROOVE] = 0.f; resolveStep(p, c, o); none += o.mel[T_LEAD - 1].on;
+				}
+				CHECK(brk <= drop && none == 0, "MOTIV %s: parts drop %d break %d none %d", motivGroupName(grp), drop, brk, none);
+				total += n;
+				if (mode == 0) {
+					std::printf("MOTIV %-20s", motivGroupName(grp));
+					for (int i = 0; i < 64; i++) std::printf("%s", i % 16 == 0 ? " |" : "") , std::printf("%c", m[i].on ? "0123456789ab"[((m[i].pitch[0] - p.key) % 12 + 12) % 12] : '.');
+					std::printf("\n");
+				}
+			}
+		std::printf("MOTIV: %d notes in all\n", total);
+	}
 	return fails ? 1 : 0;
 }

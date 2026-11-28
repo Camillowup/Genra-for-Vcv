@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0 (28 Nov 2026, test build on the branch motiv, no release)
+
+- **MOTIV** in place of the LEAD: the fourth track makes motifs from rules learned from a MIDI collection of 383 songs
+  in eight groups (HOUSE, RAVE & TRANCE, MELODIC & SYNTH, DARK & SYNTHPOP, HIP-HOP & BIG BEAT, REGGAE, LATIN, AMBIENT;
+  statistics only, no song is copied). Four bars: MOTIF, ANSWER, SEQUENCE, CLOSE (on the root). The field **MOTIF**
+  picks the group (AUTO: the style's) and shows the motif's number; **VARY** (how far answer and sequence leave the
+  motif), **DENS**, **RANGE** and **OCT** turn the same motif; NEW makes a new one, LOCK keeps it. The song shapes it:
+  sparse in the intro, rising in the build, high in the drop, only fragments and long notes in the break, shorter in
+  the outro, the outro ends on the root. Right-click › MOTIV density per part (0 %: that part without the motif).
+  The LEAD outputs, GRID, the page SONG and the MIDI export carry MOTIV. LOOP and LEN of the LEAD are off the panel.
+- **Track lanes in the display** (as in the old GENRA): the 16 steps of the bar that plays for each track, the step
+  that plays framed; beside them the part that plays (large), bar, key, tempo and swing. The timeline left the display
+  (it is on the page SONG).
+- **Page SONG larger**: a taller timeline with the bars of every part, the song list in larger type (three rows, where
+  the song is in the top line), larger pads and texts, and the track lanes under SONG MODE.
+- **Timeline click jumps**: while the song plays, a click on a part in the timeline jumps there at the next bar (the
+  part frames yellow until then); stopped, a click picks the row as before. NEXT still steps on.
+
 ## 2.1.1 (27 Nov 2026, test build, no release)
 
 - Page SONG: PATTERNS and VARIATION swapped. The pattern pads are large now (lower row, number and name), VARIATION

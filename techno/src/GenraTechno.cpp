@@ -47,7 +47,7 @@ static const int NUM_BTNS = (int) (sizeof(BTNS) / sizeof(BTNS[0]));
 // the fields MIDI-MAP can turn through (FLD_PARAM + i; only ever append)
 static const tui::BtnDef FLDS[] = {
     {L::F_STYLE, "STYLE"}, {L::F_KEY, "KEY"}, {L::F_SCALE, "SCALE"}, {L::F_FEEL, "FEEL"}, {L::F_BUILD, "BUILD"},
-    {L::F_TYPE0, "DRUMS TYPE"}, {L::F_TYPE1, "BASS TYPE"}, {L::F_TYPE2, "STAB TYPE"}, {L::F_TYPE3, "LEAD TYPE"}, {L::F_TYPE4, "ATMO TYPE"},
+    {L::F_TYPE0, "DRUMS TYPE"}, {L::F_TYPE1, "BASS TYPE"}, {L::F_TYPE2, "STAB TYPE"}, {L::F_TYPE3, "MOTIF"}, {L::F_TYPE4, "ATMO TYPE"},
 };
 static const int NUM_FLDS = (int) (sizeof(FLDS) / sizeof(FLDS[0]));
 
@@ -175,6 +175,14 @@ GenraTechno::GenraTechno() {
 		paramQuantities[LEN_PARAM + t]->snapEnabled = true;
 		paramQuantities[LEN_PARAM + t]->randomizeEnabled = false; // (a random loop length scrambles the pattern)
 	}
+	// MOTIV (2.2.0) in place of the LEAD
+	paramQuantities[DENS_PARAM + T_LEAD]->name = "MOTIV density";
+	paramQuantities[FLAV_PARAM + T_LEAD]->name = "Lead loop (off the panel since 2.2.0: MOTIV)";
+	paramQuantities[LEN_PARAM + T_LEAD]->name = "Lead loop length (off the panel since 2.2.0: MOTIV)";
+	configParam(MOTIV_VARY_PARAM, 0.f, 1.f, 0.5f, "MOTIV vary (answer and sequence leave the motif)", " %", 0.f, 100.f);
+	configParam(MOTIV_RANGE_PARAM, 0.f, 1.f, 0.5f, "MOTIV range", " %", 0.f, 100.f);
+	configParam(MOTIV_OCT_PARAM, -2.f, 2.f, 0.f, "MOTIV octave");
+	paramQuantities[MOTIV_OCT_PARAM]->snapEnabled = true;
 	configInput(CLK_INPUT, "Clock (16ths)");
 	configInput(RST_INPUT, "Reset");
 	configInput(RUN_INPUT, "Run (trigger: start / stop; a gate in the right-click menu)");
@@ -202,7 +210,8 @@ GenraTechno::GenraTechno() {
 	configOutput(DUCK_OUTPUT, "Duck (10 V on every kick, falling: sidechain)");
 	configOutput(RISE_OUTPUT, "Rise (0..10 V over a build)");
 	songSeed = random::u32();
-	generate(pat, settings(), random::u32());
+	motivSeed = random::u32();
+	generate(pat, settings(), motivSeed);
 	rebuildPlan();
 	cur = plans[0].s[0];
 	techno_registry::add(this);
@@ -242,8 +251,13 @@ void GenraTechno::onReset(const ResetEvent& e) {
 		typeSel[t] = -1;
 		lock[t] = mute[t] = false;
 	}
+	motivSel = -1;
+	motivNo = 1;
+	for (int i = 0; i < 6; i++)
+		motivPartDens[i] = 1.f;
+	motivSeed = random::u32();
 	Pattern p;
-	generate(p, settings(), random::u32());
+	generate(p, settings(), motivSeed);
 	post(p, true);
 	rebuildPlan();
 }
@@ -321,6 +335,10 @@ GenSettings GenraTechno::settings() {
 	}
 	g.mode = scaleSel;
 	g.feel = feelSel;
+	g.motivGroup = motivGroup();
+	g.motivVary = params[MOTIV_VARY_PARAM].getValue();
+	g.motivRange = params[MOTIV_RANGE_PARAM].getValue();
+	g.motivOct = (int) std::round(params[MOTIV_OCT_PARAM].getValue());
 	return g;
 }
 
@@ -697,6 +715,38 @@ void GenraTechno::tick(float sr) {
 	}
 }
 
+void GenraTechno::lanes(bool on[NUM_TRACKS][16], int* curStep) {
+	bool run = running.load();
+	int64_t st = run ? pubSongStep.load() : 0;
+	int64_t barStart = st - (st % 16);
+	Ctx c;
+	c.part = run ? pubPart.load() : (int) P_DROP;
+	c.secBar = run ? pubSecBar.load() : 0;
+	c.secBars = std::max(1, run ? pubSecBars.load() : 8);
+	c.build = pubBuild.load();
+	c.grow = pubGrow.load();
+	c.dropIdx = pubDropIdx.load();
+	c.nextPart = pubNextPart.load();
+	c.djEdges = false;
+	c.energy = params[ENERGY_PARAM].getValue();
+	c.rnd = songSeed;
+	for (int i = 0; i < 6; i++)
+		c.leadPartDens[i] = motivPartDens[i];
+	Pattern p = pat; // (a copy: the audio thread may take a new one meanwhile)
+	for (int i = 0; i < 16; i++) {
+		c.songStep = barStart + i;
+		StepOut o;
+		resolveStep(p, c, o);
+		bool d = false;
+		for (int v = 0; v < DRUMS; v++)
+			d = d || o.drum[v].vel > 0;
+		on[T_DRUMS][i] = d && !mute[T_DRUMS];
+		for (int t = T_BASS; t < NUM_TRACKS; t++)
+			on[t][i] = o.mel[t - 1].on && !mute[t];
+	}
+	*curStep = run ? (int) (st % 16) : -1;
+}
+
 void GenraTechno::fireStep(float sr) {
 	Ctx c;
 	c.part = cur.part;
@@ -717,6 +767,8 @@ void GenraTechno::fireStep(float sr) {
 	c.energy = clamp(params[ENERGY_PARAM].getValue() + inputs[ENERGY_INPUT].getVoltage() / 10.f, 0.f, 1.f);
 	c.songStep = songStep;
 	c.rnd = songSeed;
+	for (int i = 0; i < 6; i++)
+		c.leadPartDens[i] = motivPartDens[i];
 	StepOut o;
 	resolveStep(pat, c, o);
 	pubSecPos = (secBar * 16 + sib) / (float) (c.secBars * 16);
@@ -1052,6 +1104,13 @@ json_t* GenraTechno::dataToJson() {
 	json_object_set_new(root, "main", json_boolean(mainMode.load()));
 	json_object_set_new(root, "loopPart", json_integer(loopPart.load()));
 	json_object_set_new(root, "liveDj", json_boolean(liveDj));
+	json_object_set_new(root, "motivSel", json_integer(motivSel));
+	json_object_set_new(root, "motivNo", json_integer(motivNo));
+	json_object_set_new(root, "motivSeed", json_integer(motivSeed));
+	json_t* md = json_array();
+	for (int i = 0; i < 6; i++)
+		json_array_append_new(md, json_real(motivPartDens[i]));
+	json_object_set_new(root, "motivPartDens", md);
 	json_t* tr = json_array();
 	for (int t = 0; t < NUM_TRACKS; t++) {
 		json_t* o = json_object();
@@ -1090,6 +1149,18 @@ void GenraTechno::dataFromJson(json_t* root) {
 	if (json_t* lp = json_object_get(root, "loopPart"))
 		loopPart = clamp((int) json_integer_value(lp), -1, NUM_PARTS - 1);
 	liveDj = json_is_true(json_object_get(root, "liveDj"));
+	motivSel = -1;
+	if (json_t* j = json_object_get(root, "motivSel"))
+		motivSel = clamp((int) json_integer_value(j), -1, motivGroupCount() - 1);
+	if (json_t* j = json_object_get(root, "motivNo"))
+		motivNo = clamp((int) json_integer_value(j), 1, 99);
+	if (json_t* j = json_object_get(root, "motivSeed"))
+		motivSeed = (uint32_t) json_integer_value(j);
+	for (int i = 0; i < 6; i++)
+		motivPartDens[i] = 1.f;
+	if (json_t* md = json_object_get(root, "motivPartDens"))
+		for (int i = 0; i < 6 && i < (int) json_array_size(md); i++)
+			motivPartDens[i] = clamp((float) json_number_value(json_array_get(md, i)), 0.f, 1.f);
 	if (json_t* tr = json_object_get(root, "tracks"))
 		for (int t = 0; t < NUM_TRACKS && t < (int) json_array_size(tr); t++) {
 			json_t* o = json_array_get(tr, t);
@@ -1123,6 +1194,10 @@ struct GenraTechnoWidget : ModuleWidget {
 	float lastLength = -1.f, lastBpm = -1.f;
 	std::string flash;
 	float flashT = 0.f;
+	float motivLast[4] = {-9.f, -9.f, -9.f, -9.f};
+	float motivIdle = 9.f;
+	bool motivDirty = false, motivSeen = false;
+	uint32_t motivCode = 0;
 	float lastParam[GenraTechno::NUM_PARAMS] = {};
 	bool paramsSeen = false;
 
@@ -1131,7 +1206,7 @@ struct GenraTechnoWidget : ModuleWidget {
 	// the timeline in the display (px, relative to the display)
 	float tlX0() { return 10.f; }
 	float tlX1() { return dispBox.size.x - 52.f; }
-	bool inBand(Vec p) { return p.y > 38.f && p.y < 60.f && p.x >= tlX0() && p.x <= tlX1(); }
+	bool inBand(Vec p) { return false; } // 2.2.0: no timeline in the display any more (the lanes; the timeline is on the page SONG)
 	std::vector<Section> sections() {
 		std::vector<Section> s;
 		if (gm) {
@@ -1230,6 +1305,12 @@ struct GenraTechnoWidget : ModuleWidget {
 		}
 		else
 			generate(p, g, seed, track);
+		// MOTIV: the motif's seed (VARY, RANGE, OCT, DENS turn this motif) and its number in the field
+		if (track == T_LEAD || (track < 0 && !gm->lock[T_LEAD])) {
+			gm->motivSeed = track < 0 && anyLock ? hash(seed, T_LEAD) : seed;
+			gm->motivNo = gm->motivNo % 99 + 1;
+			motivSeen = true;
+		}
 		gm->post(p, !gm->running.load());
 		gm->userEdit(p);
 		// instruments that follow (Presets follow GENRA): a preset for the style
@@ -1333,9 +1414,16 @@ struct GenraTechnoWidget : ModuleWidget {
 		addParam(createParamCentered<GLargeKnob>(mm(L::K_EVOLVE), module, GenraTechno::EVOLVE_PARAM));
 		addParam(createParamCentered<GKnob>(mm(L::K_LENGTH), module, GenraTechno::LENGTH_PARAM));
 		static const float* const KD[5] = {L::K_DENS0, L::K_DENS1, L::K_DENS2, L::K_DENS3, L::K_DENS4};
-		static const float* const KF[5] = {L::K_FLAV0, L::K_FLAV1, L::K_FLAV2, L::K_FLAV3, L::K_FLAV4};
-		static const float* const KL[5] = {L::K_LEN0, L::K_LEN1, L::K_LEN2, L::K_LEN3, L::K_LEN4};
+		static const float* const KF[5] = {L::K_FLAV0, L::K_FLAV1, L::K_FLAV2, nullptr, L::K_FLAV4};
+		static const float* const KL[5] = {L::K_LEN0, L::K_LEN1, L::K_LEN2, nullptr, L::K_LEN4};
 		for (int t = 0; t < NUM_TRACKS; t++) {
+			if (t == T_LEAD) { // 2.2.0: MOTIV (VARY large, DENS, RANGE, OCT small)
+				addParam(createParamCentered<GLargeKnob>(mm(L::K_VARY), module, GenraTechno::MOTIV_VARY_PARAM));
+				addParam(createParamCentered<GTrimpot>(mm(KD[t]), module, GenraTechno::DENS_PARAM + t));
+				addParam(createParamCentered<GTrimpot>(mm(L::K_RANGE), module, GenraTechno::MOTIV_RANGE_PARAM));
+				addParam(createParamCentered<GTrimpot>(mm(L::K_OCT), module, GenraTechno::MOTIV_OCT_PARAM));
+				continue;
+			}
 			addParam(createParamCentered<GLargeKnob>(mm(KD[t]), module, GenraTechno::DENS_PARAM + t));
 			addParam(createParamCentered<GKnob>(mm(KF[t]), module, GenraTechno::FLAV_PARAM + t));
 			addParam(createParamCentered<GSmallKnob>(mm(KL[t]), module, GenraTechno::LEN_PARAM + t));
@@ -1537,12 +1625,42 @@ struct GenraTechnoWidget : ModuleWidget {
 		for (int t = 0; t < NUM_TRACKS; t++) {
 			TField* f = place<TField>(this, FT[t]);
 			f->col = TRACK_COL[t];
+			if (t == T_LEAD) { // 2.2.0: MOTIF, the group the motifs come from and the motif's number
+				f->prefix = "MOTIF";
+				f->value = [=]() {
+					if (!gm)
+						return std::string("HOUSE · 07");
+					std::string s = string::f("%s · %02d", motivGroupName(gm->motivGroup()), gm->motivNo);
+					return gm->motivSel < 0 ? s : s + " *";
+				};
+				f->count = [=]() { return motivGroupCount() + 1; };
+				f->current = [=]() { return gm ? gm->motivSel + 1 : 0; };
+				f->item = [=](int i) {
+					if (i == 0)
+						return std::string("AUTO (the style's: ") + motivGroupName(motivGroupOf(gm ? gm->style : 2)) + ")";
+					return std::string(motivGroupName(i - 1));
+				};
+				f->choose = [=](int i) {
+					if (!gm || gm->motivSel == i - 1)
+						return;
+					if (gm->lock[t]) {
+						gm->motivSel = i - 1;
+						say("MOTIV IS LOCKED: THE GROUP COMES WITH THE NEXT NEW");
+						return;
+					}
+					pushUndo();
+					gm->motivSel = i - 1;
+					regenerate(t, false);
+				};
+			}
+			else
 			f->value = [=]() {
 				if (!gm)
 					return std::string(typeName(t, styleType(2, t)));
 				std::string s = typeName(t, gm->effectiveType(t));
 				return gm->typeSel[t] < 0 ? s : s + " *";
 			};
+			if (t != T_LEAD) {
 			f->count = [=]() { return typeCount(t) + 1; };
 			f->current = [=]() { return gm ? gm->typeSel[t] + 1 : 0; };
 			f->item = [=](int i) {
@@ -1563,6 +1681,7 @@ struct GenraTechnoWidget : ModuleWidget {
 				gm->typeSel[t] = i - 1;
 				regenerate(t, false);
 			};
+			}
 			TButton* n = place<TButton>(this, BN[t]);
 			n->label = "NEW";
 			n->col = NEWCOL;
@@ -1683,96 +1802,67 @@ struct GenraTechnoWidget : ModuleWidget {
 	}
 
 	void drawDisplay(NVGcontext* vg, Vec sz) {
+		// 2.2.0 (sketch 28.11.2026): left the part that plays, big, with bar, tempo and key; right the track lanes as in
+		// the old GENRA: 16 steps of the bar that plays per track, the step that plays framed
 		using namespace tui;
 		auto f = bold();
-		float W = sz.x, H = sz.y;
+		auto X = [](float m) { return mm2px(m); };
 		int st = gm ? gm->style : 2;
 		const Style& s = styles()[st];
-		textFit(vg, f, 10, 17, std::string(FAMILY_NAMES[s.family]) + "  ›  " + s.name, 15.f, mm2px(63.f), TXT, NVG_ALIGN_LEFT, 1.f);
-		float bpm = gm ? gm->bpm() : s.bpm;
-		float en = gm ? gm->params[GenraTechno::ENERGY_PARAM].getValue() : 0.6f;
-		float sw = gm ? gm->params[GenraTechno::SWING_PARAM].getValue() : s.swing;
-		std::string info = string::f("%.0f BPM    %s %s    SWING %.0f%%    ENERGY %d/10", bpm, KEY_NAMES[gm ? gm->key : 9],
-		                             SCALES[gm ? gm->effectiveScale() : s.mode].name, sw, (int) std::round(en * 10));
-		if (flashT > 0.f)
-			text(vg, f, 10, 33, flash, 9.5f, YEL, NVG_ALIGN_LEFT, 0.8f);
+		bool run = gm && gm->running.load();
+		bool inMain = gm && (run ? gm->pubMain.load() : gm->mainMode.load());
+		int part = gm ? (run ? gm->pubPart.load() : (inMain ? (gm->loopPart.load() >= 0 ? gm->loopPart.load() : (int) P_DROP) : (int) P_INTRO))
+		              : (int) P_DROP;
+		NVGcolor pc = PART_COL[part % 6];
+		text(vg, f, X(3.f), X(5.6f), PART_NAMES[part % 6], 17.f, run ? pc : dark(pc, 0.6f), NVG_ALIGN_LEFT, 1.2f);
+		std::string l1;
+		if (!gm)
+			l1 = "BAR 3 / 16  ·  NEXT BREAK";
+		else if (inMain)
+			l1 = string::f("PATTERN  ·  LOOP AS %s  ·  BAR %d / 8", PART_NAMES[part % 6], run ? gm->pubSecBar.load() + 1 : 1);
+		else if (run)
+			l1 = string::f("BAR %d / %d  ·  NEXT %s", gm->pubSecBar.load() + 1, gm->pubSecBars.load(), PART_NAMES[gm->pubNextPart.load() % 6]);
 		else
-			text(vg, f, 10, 33, info, 8.5f, DIM, NVG_ALIGN_LEFT, 0.8f);
-		// energy meter
-		for (int i = 0; i < 10; i++) {
-			NVGcolor c = i >= 7 ? RED : (i >= 4 ? YEL : TRACK_COL[1]);
-			if (i >= (int) std::round(en * 10))
-				c = dark(c, 0.25f);
-			roundRect(vg, W - 40, 40 - i * 3.6f, 14, 2.4f, 0.6f, c);
-		}
-		// the song: sections in their colours over the whole width, where we are
-		std::vector<Section> secs;
-		if (gm) {
-			std::lock_guard<std::mutex> lk(gm->viewMx);
-			secs = gm->view.sections;
-		}
-		float x0 = 10, x1 = W - 52, y = 44, h = 13;
-		int total = std::max(1, songBars(secs));
-		float x = x0;
-		int curIdx = gm ? gm->pubSecIdx.load() : 0;
-		bool inMain = gm && gm->running.load() ? gm->pubMain.load() : (gm && gm->mainMode.load());
-		int mainIdx = 0;
-		for (int i = (int) secs.size() - 1; i >= 0; i--)
-			if (secs[i].part == P_DROP)
-				mainIdx = i;
-		if (inMain)
-			curIdx = mainIdx;
-		int hoverSec = -1;
-		if (hover.x >= 0 && inBand(hover))
-			barAt(hover.x, &hoverSec);
-		for (size_t i = 0; i < secs.size(); i++) {
-			float w = (x1 - x0) * secs[i].bars / total;
-			bool now = (int) i == curIdx && gm && (gm->running.load() || inMain);
-			NVGcolor c = PART_COL[secs[i].part % 6];
-			roundRect(vg, x + 0.5f, y, std::max(1.f, w - 1.f), h, 1.2f, now ? c : dark(c, inMain ? 0.3f : 0.5f));
-			if ((int) i == hoverSec)
-				frame(vg, x + 0.5f, y, std::max(1.f, w - 1.f), h, 1.2f, WHITE, 1.2f);
-			if (w > 26)
-				textFit(vg, f, x + w / 2, y + h / 2 + 0.5f, PART_NAMES[secs[i].part % 6], 7.f, w - 4, now ? BG : (inMain ? DIM : TXT),
-				        NVG_ALIGN_CENTER, 0.6f);
-			if (inMain && (int) i == mainIdx)
-				text(vg, f, x + w / 2, y - 6, "LOOP 8 BARS · ALL TRACKS", 6.5f, WHITE, NVG_ALIGN_CENTER, 0.5f);
-			if ((int) i == hoverSec && !(inMain && (int) i == mainIdx)) {
-				std::string lab = std::string("JUMP › ") + PART_NAMES[secs[i].part % 6];
-				float tw = 70.f;
-				roundRect(vg, x + w / 2 - tw / 2, y - 13, tw, 10, 1.5f, BTN);
-				text(vg, f, x + w / 2, y - 8, lab, 6.5f, WHITE, NVG_ALIGN_CENTER, 0.5f);
+			l1 = "STOPPED  ·  PLAY STARTS THE SONG";
+		float bpm = gm ? gm->bpm() : s.bpm;
+		float sw = gm ? gm->params[GenraTechno::SWING_PARAM].getValue() : s.swing;
+		std::string l2 = string::f("%s %s  ·  %.0f BPM  ·  SWING %.0f%%", KEY_NAMES[gm ? gm->key : 9],
+		                           SCALES[gm ? gm->effectiveScale() : s.mode].name, bpm, sw);
+		if (flashT > 0.f)
+			textFit(vg, f, X(3.f), X(10.4f), flash, 8.f, X(44.f), YEL, NVG_ALIGN_LEFT, 0.6f);
+		else
+			textFit(vg, f, X(3.f), X(10.4f), l1, 7.5f, X(44.f), DIM, NVG_ALIGN_LEFT, 0.6f);
+		textFit(vg, f, X(3.f), X(14.4f), l2, 7.5f, X(44.f), DIM, NVG_ALIGN_LEFT, 0.6f);
+		// the lanes
+		bool on[NUM_TRACKS][16] = {};
+		int cur = 5;
+		if (gm)
+			gm->lanes(on, &cur);
+		else
+			for (int t = 0; t < NUM_TRACKS; t++)
+				for (int i = 0; i < 16; i++)
+					on[t][i] = (i * 7 + t * 5) % 11 < (5 - t);
+		static const char* const LN[NUM_TRACKS] = {"DRUMS", "BASS", "STAB", "MOTIV", "ATMO"};
+		float lx = 83.5f, stp = 4.05f;
+		for (int t = 0; t < NUM_TRACKS; t++) {
+			float y = 2.1f + t * 4.55f;
+			NVGcolor col = TRACK_COL[t];
+			bool muted = gm && gm->mute[t];
+			text(vg, f, X(lx - 2.f), X(y + 1.65f), LN[t], 7.f, muted ? dark(col, 0.45f) : col, NVG_ALIGN_RIGHT, 0.8f);
+			std::string ty;
+			if (t == T_LEAD) {
+				std::string g = motivGroupName(gm ? gm->motivGroup() : 0);
+				ty = g.substr(0, g.find(' ')) + string::f(" %02d", gm ? gm->motivNo : 7);
 			}
-			x += w;
-		}
-		if (gm && gm->running.load()) {
-			float pos = (gm->pubSongBar.load() + gm->pubStepInBar.load() / 16.f) / total;
-			float px = x0 + (x1 - x0) * std::min(1.f, pos);
-			roundRect(vg, px - 0.8f, y - 3, 1.6f, h + 6, 0.5f, WHITE);
-		}
-		// bottom line
-		int part = gm ? gm->pubPart.load() : 0;
-		std::string bl;
-		if (gm && inMain) {
-			int lp = gm->loopPart.load();
-			bl = string::f("PATTERN: IN A LOOP AS %s    BAR %d / 8", PART_NAMES[lp >= 0 && lp < 6 ? lp : P_DROP],
-			               gm->running.load() ? gm->pubSecBar.load() + 1 : 1);
-		}
-		else if (gm) {
-			int songB = total;
-			float mins = songB * 4.f * 60.f / std::max(20.f, bpm);
-			bl = string::f("BAR %d / %d    %s %d / %d", gm->pubSongBar.load() + 1, songB, PART_NAMES[part],
-			               gm->pubSecBar.load() + 1, gm->pubSecBars.load());
-			if (part == P_BUILD)
-				bl += std::string(": ") + BUILD_NAMES[gm->pubBuild.load()];
-			bl += string::f("    SONG %d:%02d", (int) mins / 60, (int) mins % 60);
-		}
-		text(vg, f, 10, H - 8, bl, 8.f, DIM, NVG_ALIGN_LEFT, 0.6f);
-		if (gm && inMain)
-			text(vg, f, W - 52, H - 8, "MUTATE / EVOLVE CHANGE IT · LIVE SONG: THE SONG", 7.f, YEL, NVG_ALIGN_RIGHT, 0.5f);
-		else if (gm) {
-			int np = gm->pubNextPart.load();
-			text(vg, f, W - 52, H - 8, std::string("NEXT: ") + PART_NAMES[np % 6], 8.f, PART_COL[np % 6], NVG_ALIGN_RIGHT, 0.8f);
+			else
+				ty = typeName(t, gm ? gm->effectiveType(t) : styleType(2, t));
+			textFit(vg, f, X(lx - 14.5f), X(y + 1.65f), ty, 6.f, X(20.f), DIM, NVG_ALIGN_RIGHT, 0.4f);
+			for (int i = 0; i < 16; i++) {
+				float x = lx + i * stp;
+				roundRect(vg, X(x), X(y), X(stp - 0.7f), X(3.3f), X(0.4f), on[t][i] ? col : nvgRGB(0x22, 0x23, 0x2a));
+				if (i == cur)
+					frame(vg, X(x - 0.3f), X(y - 0.3f), X(stp - 0.1f), X(3.9f), X(0.5f), WHITE, X(0.3f));
+			}
 		}
 	}
 
@@ -1842,6 +1932,36 @@ struct GenraTechnoWidget : ModuleWidget {
 				lastLen[t] = v;
 			}
 		}
+		// MOTIV: VARY, RANGE, OCT and DENS turn the same motif (once the knob rests a moment; one UNDO step per turn)
+		{
+			float mv[4] = {gm->params[GenraTechno::MOTIV_VARY_PARAM].getValue(), gm->params[GenraTechno::MOTIV_RANGE_PARAM].getValue(),
+			               gm->params[GenraTechno::MOTIV_OCT_PARAM].getValue(), gm->params[GenraTechno::DENS_PARAM + T_LEAD].getValue()};
+			bool changed = false;
+			for (int i = 0; i < 4; i++)
+				if (mv[i] != motivLast[i])
+					changed = true;
+			if (gm->jsonCode != motivCode) { // a patch or preset loaded: its knobs, not a turn
+				motivCode = gm->jsonCode;
+				changed = false;
+			}
+			if (changed && motivSeen && !gm->lock[T_LEAD]) {
+				if (motivIdle > 0.5f)
+					pushUndo();
+				motivIdle = 0.f;
+				motivDirty = true;
+			}
+			for (int i = 0; i < 4; i++)
+				motivLast[i] = mv[i];
+			motivSeen = true;
+			motivIdle += dt;
+			if (motivDirty && motivIdle > 0.15f) {
+				motivDirty = false;
+				Pattern p = gm->pat;
+				generate(p, gm->settings(), gm->motivSeed, T_LEAD);
+				gm->post(p, !gm->running.load());
+				gm->userEdit(p);
+			}
+		}
 		// song length and tempo: a new plan
 		float len = gm->params[GenraTechno::LENGTH_PARAM].getValue(), bp = gm->params[GenraTechno::BPM_PARAM].getValue();
 		if (std::fabs(len - lastLength) > 0.25f || std::fabs(bp - lastBpm) > 4.f) {
@@ -1872,6 +1992,18 @@ struct GenraTechnoWidget : ModuleWidget {
 			songPageMenu(songPage, menu);
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createBoolPtrMenuItem("RUN as gate (runs while high)", "", &gm->runGate));
+		menu->addChild(createSubmenuItem("MOTIV density per part", "", [=](Menu* m) {
+			m->addChild(createMenuLabel("How much of the motif plays (0 %: none)"));
+			for (int pt = 0; pt < 6; pt++)
+				m->addChild(createSubmenuItem(PART_NAMES[pt], string::f("%d %%", (int) std::round(gm->motivPartDens[pt] * 100.f)),
+				                              [=](Menu* mm) {
+					                              for (int v = 0; v <= 100; v += 25)
+						                              mm->addChild(createCheckMenuItem(
+						                                  string::f("%d %%", v), "",
+						                                  [=]() { return (int) std::round(gm->motivPartDens[pt] * 100.f) == v; },
+						                                  [=]() { gm->motivPartDens[pt] = v / 100.f; }));
+				                              }));
+		}));
 		menu->addChild(createMenuItem("Export the pattern as MIDI", "", [=]() {
 			std::vector<const Pattern*> ps = {&gm->pat};
 			std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), gm->bpm(), gm->params[GenraTechno::ENERGY_PARAM].getValue(), false);

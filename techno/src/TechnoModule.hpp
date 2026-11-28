@@ -86,6 +86,10 @@ struct GenraTechno : Module {
 		S_ROW_PARAM,
 		S_END = S_ROW_PARAM + 29,
 		S_LIVE_PARAM = S_END, // LIVE on the page SONG (as LIVE SONG)
+		// 2.2.0: MOTIV in place of the LEAD (its DENS stays DENS_PARAM + T_LEAD; LOOP and LEN of the LEAD are off the panel)
+		MOTIV_VARY_PARAM,
+		MOTIV_RANGE_PARAM,
+		MOTIV_OCT_PARAM,
 		NUM_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, BUILD_INPUT, DROP_INPUT, ENERGY_INPUT, EVOLVE_INPUT,
@@ -122,6 +126,13 @@ struct GenraTechno : Module {
 	std::atomic<int> solo{-1}; // GRID's SOLO: only this track
 	bool gridFollow = true;    // GRID's FOLLOW CHORDS (Umbau 2026): locked tracks go with a new scale too
 	uint32_t songSeed = 1;
+	// MOTIV (2.2.0): the group the motifs come from (-1: the style's), the motif's number and seed (VARY, RANGE, OCT and
+	// DENS turn the same motif), how much of it plays in each part (right-click)
+	int motivSel = -1;
+	int motivNo = 1;
+	uint32_t motivSeed = 1;
+	float motivPartDens[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
+	int motivGroup() { return motivSel >= 0 ? motivSel : tg::motivGroupOf(style); }
 
 	// ---------------------------------------------------------------- UI → audio
 	std::atomic<tg::Pattern*> incoming{nullptr};
@@ -261,6 +272,9 @@ struct GenraTechno : Module {
 	int effectiveType(int t) { return typeSel[t] >= 0 ? typeSel[t] : tg::styleType(style, t); }
 	int effectiveScale() { return scaleSel >= 0 ? scaleSel : tg::styles()[style].mode; }
 	int effectiveFeel() { return feelSel >= 0 ? feelSel : tg::styles()[style].feel; }
+	/** UI (2.2.0, the track lanes in the displays): what each track plays on the 16 steps of the bar that plays now (as
+	 * the song shapes it: parts, builds, MOTIV), the step that plays (-1: stopped). */
+	void lanes(bool on[tg::NUM_TRACKS][16], int* curStep);
 	/** UI: instruments that follow track t of this GENRA TECHNO load a preset for the style (Presets follow GENRA). */
 	int rollPresets(int t);
 };

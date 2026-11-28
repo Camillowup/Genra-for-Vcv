@@ -56,6 +56,11 @@ Development builds: under **Actions**, the green run of *Build GENRA TECHNO*, ar
 - **Five tracks**: DRUMS (8 voices in GENRA's order: kick, snare, clap, rim, closed hat, open hat, tom, perc), BASS,
   STAB (poly 4), LEAD and ATMO (poly 4). Per track: a TYPE (e.g. ACID 303, DUB CHORD, HYPNO LOOP), DENS, a flavour
   knob (GROOVE, ACID, DUB, LOOP, MOVE), LEN (the track's own loop length in 16ths: polymeter), NEW, LOCK and MUTE.
+- **MOTIV** (2.2.0, test build) in place of the LEAD: motifs made from rules learned from 383 MIDI songs in eight
+  groups (field MOTIF: AUTO or a group), four bars MOTIF, ANSWER, SEQUENCE, CLOSE; VARY, DENS, RANGE and OCT turn the
+  same motif. The song shapes it (sparse intro, rising build, high drop, long notes in the break, the outro ends on the
+  root); right-click › MOTIV density per part.
+- **Track lanes** in the display: the 16 steps of the bar that plays for each track, beside the part that plays.
 - **Better patterns**: for every track the generator makes several candidates and keeps the one the rules like best
   (kick and bass apart, enough repetition, chord tones on the strong beats …).
 - **PATTERN** (was MAIN; the default, and after NEW ALL): the pattern in a loop, all tracks, 8 bars again and again (as a

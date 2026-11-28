@@ -758,6 +758,7 @@ static void genStab(Pattern& p, const GenSettings& g, Rng& r) {
 	}
 }
 
+static void genLead(Pattern& p, const GenSettings& g, Rng& r) __attribute__((unused));
 static void genLead(Pattern& p, const GenSettings& g, Rng& r) {
 	const Style& s = st(g.style);
 	Note* m = p.mel[T_LEAD - 1];
@@ -941,8 +942,9 @@ void generate(Pattern& p, const GenSettings& g, uint32_t seed, int track) {
 		bestOf(p, g, seed, 2, 10, genBass, scoreBass);
 	if (track < 0 || track == T_STAB)
 		bestOf(p, g, seed, 3, 4, genStab, scoreNone);
+	// 2.2.0: the LEAD is MOTIV (Motiv.cpp); genLead (the old types) stays for reference
 	if (track < 0 || track == T_LEAD)
-		bestOf(p, g, seed, 4, 10, genLead, scoreLead);
+		bestOf(p, g, seed, 4, 10, [](Pattern& c, const GenSettings& gs, Rng& r) { genMotiv(c, gs, r.next()); }, scoreLead);
 	if (track < 0 || track == T_ATMO)
 		bestOf(p, g, seed, 5, 1, genAtmo, scoreNone);
 	// the per-track lengths the user set win over the generated ones (0: keep)
@@ -1269,6 +1271,75 @@ void resolveStep(const Pattern& p, const Ctx& c, StepOut& out) {
 		out.mel[t - 1].note = n;
 		if (t == T_STAB || t == T_LEAD)
 			out.mel[t - 1].note.vel = (uint8_t) std::max(1, (int) (n.vel * (0.8f + 0.2f * c.energy)));
+	}
+	// ---- MOTIV (2.2.0): the lead by the part of the song
+	{
+		NoteFire& l = out.mel[T_LEAD - 1];
+		const Note* lm = p.mel[T_LEAD - 1];
+		int L = p.trackLen(T_LEAD);
+		int li = loopIdx(c.songStep, L);
+		int lbar = li / 16;               // bar of the motif (0 MOTIF … 3 CLOSE)
+		int lsib = li % 16;
+		if (l.on) {
+			switch (c.part) {
+			case P_INTRO: // sparse: only what starts on a beat
+				if (lsib % 4)
+					l.on = false;
+				break;
+			case P_BUILD: // rises: the second half an octave up
+				if (prog >= 0.5f)
+					l.octave = 1;
+				break;
+			case P_DROP: // the full motif, high
+				l.octave = 1;
+				break;
+			case P_BREAK: { // fragments and long notes: the first note of each bar, held to the bar's end
+				bool firstInBar = true;
+				for (int k = lbar * 16; k < li; k++)
+					if (lm[k].on)
+						firstInBar = false;
+				if (!firstInBar)
+					l.on = false;
+				else
+					l.note.len = (uint8_t) std::max<int>(l.note.len, 16 - lsib);
+				break;
+			}
+			case P_OUTRO: // shorter: only the motif and its answer
+				if (lbar >= 2)
+					l.on = false;
+				break;
+			default: break;
+			}
+			// how much plays in this part (right-click › MOTIV density per part); the beats go last
+			float pd = c.leadPartDens[c.part % 6];
+			if (l.on && pd < 1.f) {
+				float keep = Rng(hash(p.seed, (uint32_t) li, 41)).uni();
+				if (lsib % 4 == 0)
+					keep *= 0.5f;
+				if (keep >= pd)
+					l.on = false;
+			}
+		}
+		// the close: the last bar of an outro ends on the root, held
+		if (c.part == P_OUTRO && lastBar && sib == 0 && out.elementOn[T_LEAD] && c.leadPartDens[P_OUTRO] > 0.f) {
+			int root = -1;
+			for (int k = 0; k < L && root < 0; k++)
+				if (lm[k].on)
+					root = lm[k].pitch[0];
+			if (root >= 0) {
+				int pc = ((p.key % 12) + 12) % 12;
+				int v = root - (((root - pc) % 12) + 12) % 12;
+				if (root - v > 6)
+					v += 12;
+				l.on = true;
+				l.note = Note();
+				l.note.on = 1;
+				l.note.pitch[0] = (int8_t) v;
+				l.note.len = 16;
+				l.note.vel = 96;
+				l.octave = 0;
+			}
+		}
 	}
 	out.elementOn[T_DRUMS] = true;
 	auto hit = [&](int v, int vel, int ratch = 1) {
