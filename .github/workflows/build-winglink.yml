@@ -2,7 +2,7 @@ name: Build WING-LINK (Umbau)
 
 # Umbau 27.11.2026: ein eigener Ablauf pro Plugin im Überordner Genra-for-Vcv. Er läuft nur auf dem Zweig "umbau" und nur,
 # wenn sich der Ordner winglink/ oder der gemeinsame Code shared/ ändert. Solange winglink/ noch leer ist (vor dem Umzug), baut er
-# nichts. Mac nur von Hand (Actions › Run workflow). Kein Release aus diesem Ablauf.
+# nichts. Kein Release aus diesem Ablauf.
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - "winglink/**"
       - "shared/**"
       - ".github/workflows/build-winglink.yml"
+      - ".github/workflows/unix.yml"
   workflow_dispatch:
 
 jobs:
@@ -72,3 +73,11 @@ jobs:
         with:
           name: winglink-windows
           path: winglink/dist/*.vcvplugin
+
+  # 28.11.2026: Linux and Mac (Intel and Apple chip)
+  unix:
+    uses: ./.github/workflows/unix.yml
+    with:
+      dir: winglink
+      slug: WingLink
+      name: winglink

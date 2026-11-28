@@ -1,0 +1,85 @@
+name: Build Linux / Mac (called by the plugin builds)
+
+# 28.11.2026: Linux (x64) and Mac (Intel x64 and Apple arm64) next to Windows. Called by build-*.yml with the plugin's
+# folder, slug and artifact name. Mac x64 is cross-built on an Apple-chip runner (Rack's CROSS_COMPILE). No release here.
+
+on:
+  workflow_call:
+    inputs:
+      dir:
+        type: string
+        required: true
+      slug:
+        type: string
+        required: true
+      name:
+        type: string
+        required: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rack SDK and tools
+        run: |
+          curl -sSfL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-latest-lin-x64.zip
+          unzip -q sdk.zip -d sdk
+          sudo apt-get update -qq && sudo apt-get install -y -qq zstd
+
+      - name: Build plugin
+        run: |
+          cd ${{ inputs.dir }}
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugin.json)
+          echo "Version $VER"
+          make RACK_DIR=$GITHUB_WORKSPACE/sdk/Rack-SDK SLUG=${{ inputs.slug }} VERSION=$VER -j4 dist
+
+      - name: Check the package
+        run: |
+          cd ${{ inputs.dir }}/dist
+          ls -la ${{ inputs.slug }} ${{ inputs.slug }}/res
+          test -f ${{ inputs.slug }}/plugin.so
+          ls *-lin-x64.vcvplugin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}-linux
+          path: ${{ inputs.dir }}/dist/*.vcvplugin
+
+  mac:
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rack SDK and tools
+        run: |
+          curl -sSfL -o sdk.zip https://vcvrack.com/downloads/Rack-SDK-latest-mac-${{ matrix.arch }}.zip
+          unzip -q sdk.zip -d sdk
+          command -v zstd || brew install zstd
+
+      - name: Build plugin
+        run: |
+          cd ${{ inputs.dir }}
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' plugin.json)
+          echo "Version $VER"
+          if [ "${{ matrix.arch }}" = "x64" ]; then export CROSS_COMPILE=x86_64-apple-darwin; fi
+          make RACK_DIR=$GITHUB_WORKSPACE/sdk/Rack-SDK SLUG=${{ inputs.slug }} VERSION=$VER -j4 dist
+
+      - name: Check the package
+        run: |
+          cd ${{ inputs.dir }}/dist
+          ls -la ${{ inputs.slug }} ${{ inputs.slug }}/res
+          test -f ${{ inputs.slug }}/plugin.dylib
+          file ${{ inputs.slug }}/plugin.dylib ${{ inputs.slug }}/res/*.dylib 2>/dev/null || true
+          if [ "${{ matrix.arch }}" = "x64" ]; then lipo -archs ${{ inputs.slug }}/plugin.dylib | grep -q x86_64; else lipo -archs ${{ inputs.slug }}/plugin.dylib | grep -q arm64; fi
+          ls *-mac-${{ matrix.arch }}.vcvplugin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}-mac-${{ matrix.arch }}
+          path: ${{ inputs.dir }}/dist/*.vcvplugin

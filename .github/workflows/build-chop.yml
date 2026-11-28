@@ -2,7 +2,7 @@ name: Build GENRA CHOP (Umbau)
 
 # Umbau 27.11.2026: ein eigener Ablauf pro Plugin im Überordner Genra-for-Vcv. Er läuft nur auf dem Zweig "umbau" und nur,
 # wenn sich der Ordner chop/ oder der gemeinsame Code shared/ ändert. Solange chop/ noch leer ist (vor dem Umzug), baut er
-# nichts. Mac nur von Hand (Actions › Run workflow). Kein Release aus diesem Ablauf.
+# nichts. Kein Release aus diesem Ablauf.
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - "chop/**"
       - "shared/**"
       - ".github/workflows/build-chop.yml"
+      - ".github/workflows/unix.yml"
   workflow_dispatch:
 
 jobs:
@@ -78,3 +79,11 @@ jobs:
         with:
           name: chop-windows
           path: chop/dist/*.vcvplugin
+
+  # 28.11.2026: Linux and Mac (Intel and Apple chip)
+  unix:
+    uses: ./.github/workflows/unix.yml
+    with:
+      dir: chop
+      slug: GenraChop
+      name: chop
