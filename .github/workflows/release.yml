@@ -1,0 +1,61 @@
+name: Release (all five plugins)
+
+# 28.11.2026: on Bastian's "Release". Started by pushing a tag release-*; takes the newest successful build of each
+# plugin on the branch umbau (Windows, Linux, Mac Intel, Mac Apple chip) and makes one GitHub release per plugin
+# (tag <slug>-v<version>) with its four .vcvplugin files and the notes in .github/release-notes/.
+
+on:
+  push:
+    tags: ["release-*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: chop, dir: chop, wf: build-chop.yml }
+          - { key: techno, dir: techno, wf: build-techno.yml }
+          - { key: instruments, dir: instruments, wf: build-instruments.yml }
+          - { key: neon, dir: neon, wf: build-neon.yml }
+          - { key: winglink, dir: winglink, wf: build-winglink.yml }
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Newest successful build on umbau
+        id: run
+        run: |
+          RUN=$(gh api "repos/${{ github.repository }}/actions/workflows/${{ matrix.wf }}/runs?branch=umbau&status=success&per_page=1" -q '.workflow_runs[0].id')
+          SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN" -q .head_sha)
+          echo "run=$RUN" >> $GITHUB_OUTPUT
+          echo "sha=$SHA" >> $GITHUB_OUTPUT
+          echo "build $RUN at $SHA"
+
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.run.outputs.run }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: files
+          merge-multiple: true
+
+      - name: Make the release
+        run: |
+          SLUG=$(sed -n 's/.*"slug": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
+          NAME=$(sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
+          VER=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' ${{ matrix.dir }}/plugin.json)
+          ls -la files
+          for a in win-x64 lin-x64 mac-x64 mac-arm64; do
+            test -f "files/$SLUG-$VER-$a.vcvplugin" || { echo "missing $SLUG-$VER-$a.vcvplugin"; exit 1; }
+          done
+          cat .github/release-notes/${{ matrix.key }}.md .github/release-notes/_common.md > notes.md
+          TAG="$SLUG-v$VER"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already released"; exit 1; fi
+          gh release create "$TAG" files/$SLUG-$VER-*.vcvplugin --target "${{ steps.run.outputs.sha }}" \
+            --title "$NAME $VER" --notes-file notes.md
