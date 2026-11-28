@@ -3,6 +3,8 @@
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
 ## Zu testen in Rack
+- 2.2.1: MAKE SONG neu drücken – läuft im BUILD, DROP und BREAK jetzt dasselbe Motiv? Display MAIN: kleine Spuranzeige
+  oben rechts, Song-Leiste unten, Klick auf einen Teil springt (LIVE und SONG), < PART / PART > in der Mitte.
 - 2.2.0 (Zweig `motiv`, Testbuild): MOTIV statt LEAD – klingen die Motive besser als die alte LEAD-Spur? Feld MOTIF
   (AUTO und die 8 Gruppen, Mausrad, MIDI-MAP), NEW/LOCK, VARY, DENS, RANGE, OCT drehen dasselbe Motiv; die Teile
   (INTRO sparsam, BUILD steigt, DROP hoch, BREAK lange Töne, OUTRO kürzer und Schluss auf dem Grundton); Rechtsklick ›

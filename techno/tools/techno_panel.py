@@ -21,8 +21,8 @@ P.knob("K_LENGTH", 216, 9.2, "medium", None, "LENGTH")
 # ---- display and the choices under it
 P.display("DISP_MAIN", 5, 21.5, 150, 25.5)
 # keys in the display: a part back / on, MAIN (the drop in a loop) or the song
-P.button("BTN_PREV", 8, 39.4, 12.5, 5.5, "< PART", "#2c2e36", TXT, 1.25)
-P.button("BTN_NEXT", 21.5, 39.4, 12.5, 5.5, "PART >", "#2c2e36", TXT, 1.25)
+P.button("BTN_PREV", 50, 23.2, 12.5, 5.5, "< PART", "#2c2e36", TXT, 1.25)
+P.button("BTN_NEXT", 63.5, 23.2, 12.5, 5.5, "PART >", "#2c2e36", TXT, 1.25)
 P.button("BTN_MAIN", 96, 12.4, 15, 5.8, "MAIN", mix("#3dc9ff", 0.55), "#ffffff", 1.3)
 P.button("BTN_SONGMODE", 113, 12.4, 15, 5.8, "LIVE SONG", "#2c2e36", DIM, 1.1)
 P.field("F_STYLE", 5, 50, 52, 5.6, "STYLE  BASS · DRUM & BASS")

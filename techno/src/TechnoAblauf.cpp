@@ -405,17 +405,14 @@ struct SongPage : widget::Widget {
 			newTrack(T_BASS, 0.f);
 			newTrack(T_STAB, 0.f);
 			break;
-		case P_BUILD:
-			newTrack(T_LEAD, 0.f);
+		case P_BUILD: // (2.2.0: MOTIV stays the same motif in every part; the part shapes it as it plays)
 			newTrack(T_STAB, 0.1f);
 			break;
 		case P_DROP:
 			newTrack(T_BASS, 0.15f);
 			newTrack(T_STAB, 0.15f);
-			newTrack(T_LEAD, 0.15f);
 			break;
 		case P_BREAK:
-			newTrack(T_LEAD, 0.f);
 			newTrack(T_ATMO, 0.f);
 			break;
 		}

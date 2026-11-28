@@ -1204,9 +1204,9 @@ struct GenraTechnoWidget : ModuleWidget {
 	Rect dispBox;
 	Vec hover = Vec(-1, -1);
 	// the timeline in the display (px, relative to the display)
-	float tlX0() { return 10.f; }
-	float tlX1() { return dispBox.size.x - 52.f; }
-	bool inBand(Vec p) { return false; } // 2.2.0: no timeline in the display any more (the lanes; the timeline is on the page SONG)
+	float tlX0() { return mm2px(3.f); } // (2.2.0: the song along the bottom of the display, under the lanes)
+	float tlX1() { return mm2px(147.f); }
+	bool inBand(Vec p) { return p.y > mm2px(16.8f) && p.y < mm2px(23.f) && p.x >= tlX0() && p.x <= tlX1(); }
 	std::vector<Section> sections() {
 		std::vector<Section> s;
 		if (gm) {
@@ -1814,7 +1814,7 @@ struct GenraTechnoWidget : ModuleWidget {
 		int part = gm ? (run ? gm->pubPart.load() : (inMain ? (gm->loopPart.load() >= 0 ? gm->loopPart.load() : (int) P_DROP) : (int) P_INTRO))
 		              : (int) P_DROP;
 		NVGcolor pc = PART_COL[part % 6];
-		text(vg, f, X(3.f), X(5.6f), PART_NAMES[part % 6], 17.f, run ? pc : dark(pc, 0.6f), NVG_ALIGN_LEFT, 1.2f);
+		text(vg, f, X(3.f), X(5.0f), PART_NAMES[part % 6], 15.f, run ? pc : dark(pc, 0.6f), NVG_ALIGN_LEFT, 1.2f);
 		std::string l1;
 		if (!gm)
 			l1 = "BAR 3 / 16  ·  NEXT BREAK";
@@ -1823,17 +1823,17 @@ struct GenraTechnoWidget : ModuleWidget {
 		else if (run)
 			l1 = string::f("BAR %d / %d  ·  NEXT %s", gm->pubSecBar.load() + 1, gm->pubSecBars.load(), PART_NAMES[gm->pubNextPart.load() % 6]);
 		else
-			l1 = "STOPPED  ·  PLAY STARTS THE SONG";
+			l1 = "STOPPED  ·  CLICK A PART OR PLAY";
 		float bpm = gm ? gm->bpm() : s.bpm;
 		float sw = gm ? gm->params[GenraTechno::SWING_PARAM].getValue() : s.swing;
 		std::string l2 = string::f("%s %s  ·  %.0f BPM  ·  SWING %.0f%%", KEY_NAMES[gm ? gm->key : 9],
 		                           SCALES[gm ? gm->effectiveScale() : s.mode].name, bpm, sw);
 		if (flashT > 0.f)
-			textFit(vg, f, X(3.f), X(10.4f), flash, 8.f, X(44.f), YEL, NVG_ALIGN_LEFT, 0.6f);
+			textFit(vg, f, X(3.f), X(9.9f), flash, 7.5f, X(87.f), YEL, NVG_ALIGN_LEFT, 0.6f);
 		else
-			textFit(vg, f, X(3.f), X(10.4f), l1, 7.5f, X(44.f), DIM, NVG_ALIGN_LEFT, 0.6f);
-		textFit(vg, f, X(3.f), X(14.4f), l2, 7.5f, X(44.f), DIM, NVG_ALIGN_LEFT, 0.6f);
-		// the lanes
+			textFit(vg, f, X(3.f), X(9.9f), l1, 7.f, X(41.f), DIM, NVG_ALIGN_LEFT, 0.6f);
+		textFit(vg, f, X(3.f), X(13.1f), l2, 7.f, X(41.f), DIM, NVG_ALIGN_LEFT, 0.6f);
+		// the lanes (2.2.0, smaller): 16 steps of the bar that plays per track, the step that plays framed
 		bool on[NUM_TRACKS][16] = {};
 		int cur = 5;
 		if (gm)
@@ -1843,27 +1843,57 @@ struct GenraTechnoWidget : ModuleWidget {
 				for (int i = 0; i < 16; i++)
 					on[t][i] = (i * 7 + t * 5) % 11 < (5 - t);
 		static const char* const LN[NUM_TRACKS] = {"DRUMS", "BASS", "STAB", "MOTIV", "ATMO"};
-		float lx = 83.5f, stp = 4.05f;
+		float lx = 95.5f, stp = 3.25f;
 		for (int t = 0; t < NUM_TRACKS; t++) {
-			float y = 2.1f + t * 4.55f;
+			float y = 1.7f + t * 2.75f;
 			NVGcolor col = TRACK_COL[t];
 			bool muted = gm && gm->mute[t];
-			text(vg, f, X(lx - 2.f), X(y + 1.65f), LN[t], 7.f, muted ? dark(col, 0.45f) : col, NVG_ALIGN_RIGHT, 0.8f);
-			std::string ty;
-			if (t == T_LEAD) {
-				std::string g = motivGroupName(gm ? gm->motivGroup() : 0);
-				ty = g.substr(0, g.find(' ')) + string::f(" %02d", gm ? gm->motivNo : 7);
-			}
-			else
-				ty = typeName(t, gm ? gm->effectiveType(t) : styleType(2, t));
-			textFit(vg, f, X(lx - 14.5f), X(y + 1.65f), ty, 6.f, X(20.f), DIM, NVG_ALIGN_RIGHT, 0.4f);
+			text(vg, f, X(lx - 1.6f), X(y + 1.1f), LN[t], 5.5f, muted ? dark(col, 0.45f) : col, NVG_ALIGN_RIGHT, 0.6f);
 			for (int i = 0; i < 16; i++) {
 				float x = lx + i * stp;
-				roundRect(vg, X(x), X(y), X(stp - 0.7f), X(3.3f), X(0.4f), on[t][i] ? col : nvgRGB(0x22, 0x23, 0x2a));
+				roundRect(vg, X(x), X(y), X(stp - 0.6f), X(2.2f), X(0.3f), on[t][i] ? col : nvgRGB(0x22, 0x23, 0x2a));
 				if (i == cur)
-					frame(vg, X(x - 0.3f), X(y - 0.3f), X(stp - 0.1f), X(3.9f), X(0.5f), WHITE, X(0.3f));
+					frame(vg, X(x - 0.25f), X(y - 0.25f), X(stp - 0.1f), X(2.7f), X(0.4f), WHITE, X(0.25f));
 			}
 		}
+		// the song along the bottom (as before 2.2.0): sections in their colours, where we are; a click jumps there
+		std::vector<Section> secs;
+		if (gm) {
+			std::lock_guard<std::mutex> lk(gm->viewMx);
+			secs = gm->view.sections;
+		}
+		float x0 = tlX0(), x1 = tlX1(), y = X(17.3f), h = X(5.2f);
+		int total = std::max(1, songBars(secs));
+		float x = x0;
+		int curIdx = gm ? gm->pubSecIdx.load() : 3;
+		int mainIdx = 0;
+		for (int i = (int) secs.size() - 1; i >= 0; i--)
+			if (secs[i].part == P_DROP)
+				mainIdx = i;
+		if (inMain)
+			curIdx = mainIdx;
+		int hoverSec = -1;
+		if (hover.x >= 0 && inBand(hover))
+			barAt(hover.x, &hoverSec);
+		for (size_t i = 0; i < secs.size(); i++) {
+			float w = (x1 - x0) * secs[i].bars / total;
+			bool now = (int) i == curIdx && gm && (run || inMain);
+			NVGcolor c = PART_COL[secs[i].part % 6];
+			roundRect(vg, x + 0.5f, y, std::max(1.f, w - 1.f), h, 1.2f, now ? c : dark(c, inMain ? 0.3f : 0.5f));
+			if ((int) i == hoverSec)
+				frame(vg, x + 0.5f, y, std::max(1.f, w - 1.f), h, 1.2f, WHITE, 1.2f);
+			if (w > 26)
+				textFit(vg, f, x + w / 2, y + h / 2 + 0.5f, PART_NAMES[secs[i].part % 6], 6.5f, w - 4, now ? BG : (inMain ? DIM : TXT),
+				        NVG_ALIGN_CENTER, 0.6f);
+			x += w;
+		}
+		if (run && !inMain) {
+			float pos = (gm->pubSongBar.load() + gm->pubStepInBar.load() / 16.f) / total;
+			float px = x0 + (x1 - x0) * std::min(1.f, pos);
+			roundRect(vg, px - 0.8f, y - 2, 1.6f, h + 4, 0.5f, WHITE);
+		}
+		if (hoverSec >= 0) // where a click goes, in the first line
+			text(vg, f, X(47.f), X(9.9f), std::string("CLICK: JUMP › ") + PART_NAMES[secs[hoverSec].part % 6], 6.5f, WHITE, NVG_ALIGN_LEFT, 0.5f);
 	}
 
 	void step() override {

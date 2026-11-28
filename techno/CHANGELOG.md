@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.1 (28 Nov 2026, test build on the branch motiv, no release)
+
+- MOTIV stays **one motif through the whole song**: the variations of the page SONG (MAKE SONG, the VARIATION keys) no
+  longer make a new lead for BUILD, DROP and BREAK; the parts shape the same motif as it plays. A song made with 2.2.0
+  keeps its pads: MAKE SONG again for the new behaviour. EVOLVE still changes a few notes, as on every track.
+- Display on MAIN: the track lanes smaller (top right), < PART / PART > back in the middle, and the **song along the
+  bottom** again (the sections in their colours, where the song is); a click on a part jumps there (LIVE song and SONG
+  mode alike), the line above says where a click goes.
+
 ## 2.2.0 (28 Nov 2026, test build on the branch motiv, no release)
 
 - **MOTIV** in place of the LEAD: the fourth track makes motifs from rules learned from a MIDI collection of 383 songs
