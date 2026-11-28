@@ -109,3 +109,4 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
 - WING-LINK 2.10.0 (27.11., Skizze freigegeben): Hauptmodul 16 Spuren (`NSM`), MIRROR (WING › RACK, auch Routing; Kanäle auf
   WING-Eingängen behalten ihre Quelle: `Strip::keep`, eigene USB-Nummer `Strip::usb`), WING-LINK X verkettbar (`xMods[4]`, bis 48).
 - WING-LINK 2.11.0 (27.11., Skizzen freigegeben): ST-Paare (`ST_PARAM` je Paar, angehängt; `slotCache`: ein Paar zählt als ein WING-Kanal; SYNC setzt `io.in.USB.n.mode=ST`), MIRROR erkennt Stereo (`M_MODE` immer abgefragt), WING-LINK X mit eigenem `MIRROR_PARAM`.
+- 28.11.: Builds für Linux (x64) und Mac (Intel x64, Apple arm64) neben Windows, für alle fünf Plugins (`.github/workflows/unix.yml`, von jedem build-*.yml aufgerufen; Mac x64 per CROSS_COMPILE auf macos-latest). Alle 20 Builds grün; Linux/Mac ungetestet. Releases noch nicht.
