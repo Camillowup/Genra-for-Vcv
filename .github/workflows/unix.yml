@@ -1,7 +1,7 @@
 name: Build Linux / Mac (called by the plugin builds)
 
 # 28.11.2026: Linux (x64) and Mac (Intel x64 and Apple arm64) next to Windows. Called by build-*.yml with the plugin's
-# folder, slug and artifact name. Mac x64 is cross-built on an Apple-chip runner (Rack's CROSS_COMPILE). No release here.
+# folder, slug and artifact name. Mac x64 is cross-built on an Apple-chip runner (macos-latest) (Rack's CROSS_COMPILE). No release here.
 
 on:
   workflow_call:
@@ -48,7 +48,7 @@ jobs:
           path: ${{ inputs.dir }}/dist/*.vcvplugin
 
   mac:
-    runs-on: macos-14
+    runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
