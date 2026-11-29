@@ -756,7 +756,8 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		learnButton(button(hhl::NEWALL, "NEW ALL", C_RED, [=]() {
 			if (!m)
 				return;
-			m->freshCut(); // the sample cut fresh (CHOPS 16, MOVE 0), as if just loaded
+			if (!m->locked(T_CHOP)) // LOCK CHOP (2.10.0): the cut stays as it is
+				m->freshCut(); // the sample cut fresh (CHOPS 16, MOVE 0), as if just loaded
 			m->reqNew.fetch_or(1 << 5);
 		}), "newall", "NEW ALL");
 		// the waveform and the tracks
@@ -1048,7 +1049,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			if (m->warpPending && !m->loader->busy)
 				m->rewarp();
 			// NEW at the jack: the sample cut fresh, as with the button
-			if (m->freshReq.exchange(false))
+			if (m->freshReq.exchange(false) && !m->locked(T_CHOP))
 				m->freshCut();
 			// WARP follows the tempo: when it rests a moment on a new one, the sample is warped again
 			if (m->warpOn && m->uiChops.load()) {
@@ -1153,5 +1154,7 @@ Model* modelGenraChop = createModel<GenraChop, GenraChopWidget>("GenraChop");
 
 // MAP-X's ready-made map for GENRA CHOP (shared/src/mapx/MapX.cpp: ChopParam) counts on these ids
 static_assert(GenraChop::BTN_PARAM == 16 && GenraChop::FLD_PARAM == 43 && GenraChop::PAGE_PARAM == 54 &&
-                  GenraChop::SPAD_PARAM == 76 && GenraChop::SGO_PARAM == 93,
+                  GenraChop::SPAD_PARAM == 76 && GenraChop::SGO_PARAM == 93 && GenraChop::MUTE_PARAM == 94 &&
+                  GenraChop::TLOCK_PARAM == 99 && GenraChop::NEWCHOP_PARAM == 104 && GenraChop::LOCKALL_PARAM == 105 &&
+                  GenraChop::SLOOP_PARAM == 106,
               "GENRA CHOP's parameter ids changed: update MAP-X's ChopParam");

@@ -3,6 +3,17 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.10.0 (29 Nov 2026, test build, no release)
+- **MUTE and LOCK per track** (DRUMS, BASS, MELODY, PADS, CHOP) as parameters for MIDI-MAP and MAP-X: MUTE silences the
+  track (the chop track and its LOOP too; pads played by hand still sound), LOCK keeps the track through NEW ALL, a new
+  style and the NEW jack (NEW of the track itself still rolls it; LOCK CHOP also keeps the cut). New buttons for
+  controllers: **NEW CHOP**, **LOCK ALL** (again: all free), **SONG LOOP**. Saved with the patch.
+- **MAP-X CHOP: Novation Launchpad X** – the same pads and Custom Modes as for GENRA TECHNO, columns 1-5 the five tracks.
+  Custom 1 (channel 1): PLAY STOP UNDO LOCK-CHORDS NEW-ALL MAIN/SONG REC SAMPLE, NEW / MUTE / LOCK / CLEAR per track,
+  LOCK ALL, WARP x2 /2 LOOP. Custom 2 (channel 2): SCHLEIFE bottom left, the 16 pattern pads bottom right, the page SONG
+  on top (edit, the six parts, MAKE SONG, GO, banks A-D, PATT/SONG, SONG LOOP). MAP-X switches by itself to the main
+  module in the rack.
+
 ### GENRA CHOP 2.9.2 (Umbau 2026, noch nicht veröffentlicht)
 - MAP-X heisst jetzt **MAP-X CHOP** und arbeitet mit GENRA CHOP und GENRA TECHNO (zuerst das eigene Paket, je mit seiner
   fertigen Belegung).

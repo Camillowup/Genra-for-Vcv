@@ -1393,6 +1393,11 @@ ChopAblauf* songNew(GenraChop* host) {
 }
 void songDelete(ChopAblauf* s) { delete s; }
 
+void songToggleLoop(ChopAblauf* s) {
+	if (s)
+		s->loop = !s->loop;
+}
+
 void songProcess(ChopAblauf* s, GenraChop* host, const engine::Module::ProcessArgs& args) {
 	// the jacks of the page are GENRA CHOP's: their voltages go into the engine's own (unpatched) ports
 	auto feed = [&](int from, int to) {

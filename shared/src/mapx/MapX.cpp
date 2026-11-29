@@ -5,8 +5,9 @@
 //  - The ready-made map (field MAP): Akai MIDImix and Akai MPD218 (factory settings) on the GENRA main module, found in
 //    the rack by itself. OFF, both, or only one of them. The controls the map leaves free are listed as FREE.
 //    MPD218 bank B plays the looper SCHLEIFE (GENRA Test), when there is one in the rack (2.1.0).
-//    Novation Launchpad X (2.3.0, GENRA TECHNO only): Custom 1 on channel 1 (the tracks), Custom 2 on channel 2 (SCHLEIFE
-//    and ABLAUF), Custom 3 on channel 3 (faders, free for LEARN). Its messages carry the channel (Src.num = ch*128 + n).
+//    Novation Launchpad X (2.3.0 GENRA TECHNO, GENRA CHOP 2.10.0 with the same pads): Custom 1 on channel 1 (the tracks),
+//    Custom 2 on channel 2 (SCHLEIFE and SONG), Custom 3 on channel 3 (faders, free for LEARN). Its messages carry the
+//    channel (Src.num = ch*128 + n).
 //  - Own mappings: LEARN, move a control, click a parameter of any module (or the other way round). An own mapping always
 //    wins over the ready-made map; CLEAR on a control of the ready-made map switches it off (OFF), CLEAR again brings it
 //    back. UNDO takes back the last change of the own mappings.
@@ -38,8 +39,8 @@ using MapXLight = jiant::AccentLight<0xff, 0x4a, 0x4a>;
 #endif
 static const NVGcolor ACC = palette::HIGHLIGHT; // MAP-X is red in both packages (Umbau 2026)
 static const int NDEV = 2;    // IN 1, IN 2
-static const int MAXH = 112;  // parameter handles (targets)
-static const int MAXA = 160;  // active mappings
+static const int MAXH = 160;  // parameter handles (targets; 160 since GENRA CHOP 2.10.0: MIDImix + Launchpad need more than 112)
+static const int MAXA = 240;  // active mappings
 
 enum Kind : int8_t { K_NONE, K_NOTE, K_CC, K_PC, K_SYSEX };
 enum Mode : int8_t { M_ONCE, M_TOGGLE, M_HOLD, M_STEP, M_DIRECT };
@@ -109,6 +110,7 @@ static const int MPD_KNOB[6] = {3, 9, 12, 13, 14, 15};
 
 static void addLoopBank(std::vector<PEntry>& t, int16_t run, int16_t stop, int8_t mode);
 static void addLaunchpad(std::vector<PEntry>& t);
+static void addLaunchpadChop(std::vector<PEntry>& t);
 
 static std::vector<PEntry> presetTable() {
 	std::vector<PEntry> t;
@@ -377,8 +379,13 @@ static const std::vector<PEntry>& TECHNO() {
 // MIDI-MAP (GenraChop.cpp: MAP_BTNS, MAP_FLDS), then the page SONG.
 enum ChopParam {
 	C_BPM = 0, C_SWING = 1, C_VOL = 2, C_MUTATE = 4, C_PITCH = 5, C_CHOPS = 6, C_DENS = 7, C_TK2 = 11, C_MOVE = 15,
-	C_BTN = 16, C_FLD = C_BTN + 27, C_PAGE = C_FLD + 11, C_SBTN, C_SFLD = C_SBTN + 19, C_SMODE, C_SPAD, C_SROW = C_SPAD + 16, C_SGO
+	C_BTN = 16, C_FLD = C_BTN + 27, C_PAGE = C_FLD + 11, C_SBTN, C_SFLD = C_SBTN + 19, C_SMODE, C_SPAD, C_SROW = C_SPAD + 16, C_SGO,
+	// GENRA CHOP 2.10.0: MUTE and LOCK per track (the state), NEW CHOP, LOCK ALL, SONG LOOP
+	C_MUTE, C_TLOCK = C_MUTE + 5, C_NEWCHOP = C_TLOCK + 5, C_LOCKALL, C_SLOOP
 };
+// the SONG page's buttons (C_SBTN + i; chop/src/ChopAblauf.cpp: the last argument of button())
+enum ChopSongBtn { CS_STOP = 0, CS_PLAY, CS_BANK, CS_CLEAR = CS_BANK + 4, CS_CLRALL, CS_INSERT, CS_DELETE, CS_UNDO, CS_MIDI,
+	               CS_MAKE, CS_PART };
 enum ChopBtn { CB_STOP = 0, CB_PLAY, CB_SAMPLE, CB_BANK, CB_LOAD = 7, CB_REC, CB_LOCK, CB_ROOT, CB_UNDO, CB_SAVE, CB_CLEAR,
 	           CB_NEWALL, CB_WARP, CB_WX2, CB_WD2, CB_LOOP, CB_TNEW, CB_TCLR = CB_TNEW + 4 };
 enum ChopFld { CF_ERA = 0, CF_STYLE, CF_KEY, CF_MODE, CF_CPAT, CF_WMODE, CF_LBARS, CF_TMODE };
@@ -444,7 +451,71 @@ static std::vector<PEntry> chopTable() {
 		t.push_back({D_MPD, K_NOTE, (int16_t) (68 + i), (int16_t) (C_SPAD + i), M_ONCE, 1, nullptr, T_GENRA});
 		t.back().name = strdup(string::f("PATT %d", i + 1).c_str());
 	}
+	addLaunchpadChop(t);
 	return t;
+}
+
+/** Novation Launchpad X for GENRA CHOP: the same pads (and Custom Modes) as for GENRA TECHNO, columns 1-5 the five
+ * tracks DRUMS, BASS, MELODY, PADS, CHOP (drawing launchpad-chop.png in Project-2501, entwuerfe/launchpad). The panel's
+ * buttons are held as long as the pad (the panel reads them where they are drawn); MUTE and LOCK switch on / off. */
+static void addLaunchpadChop(std::vector<PEntry>& t) {
+	static const char* TN[5] = {"DRUMS", "BASS", "MELODY", "PADS", "CHOP"};
+	auto add = [&](int ch, int row, int col, int param, int8_t mode, const char* name, int8_t target = T_GENRA) {
+		t.push_back({D_LPX, K_NOTE, lpx(ch, row, col), (int16_t) param, mode, 1, name, target});
+	};
+	auto nm = [](const char* what, const char* tr) { return strdup(string::f("%s %s", what, tr).c_str()); };
+	// Custom 1 (channel 1). Row 1: PLAY STOP UNDO LOCK (chords) NEW ALL MAIN/SONG REC SAMPLE
+	static const int R1[8] = {C_BTN + CB_PLAY, C_BTN + CB_STOP, C_BTN + CB_UNDO, C_BTN + CB_LOCK, C_BTN + CB_NEWALL, C_PAGE,
+	                          C_BTN + CB_REC, C_BTN + CB_SAMPLE};
+	static const int8_t R1M[8] = {M_HOLD, M_HOLD, M_HOLD, M_HOLD, M_HOLD, M_TOGGLE, M_HOLD, M_HOLD};
+	static const char* R1N[8] = {"PLAY", "STOP", "UNDO", "LOCK CHORDS", "NEW ALL", "MAIN/SONG", "REC", "SAMPLE"};
+	for (int c = 0; c < 8; c++)
+		add(0, 0, c, R1[c], R1M[c], R1N[c]);
+	// row 2 NEW, row 3 MUTE, row 4 LOCK, row 5 CLEAR (CHOP: no CLEAR) per track; LOCK ALL in row 2
+	for (int k = 0; k < 5; k++) {
+		add(0, 1, k, k < 4 ? C_BTN + CB_TNEW + k : C_NEWCHOP, M_HOLD, nm("NEW", TN[k]));
+		add(0, 2, k, C_MUTE + k, M_TOGGLE, nm("MUTE", TN[k]));
+		add(0, 3, k, C_TLOCK + k, M_TOGGLE, nm("LOCK", TN[k]));
+		if (k < 4)
+			add(0, 4, k, C_BTN + CB_TCLR + k, M_HOLD, nm("CLEAR", TN[k]));
+	}
+	add(0, 1, 5, C_LOCKALL, M_HOLD, "LOCK ALL");
+	// row 6: WARP, WARP x2, WARP /2, LOOP (where GENRA TECHNO has BUILD DROP BREAK FILL)
+	static const int R6[4] = {C_BTN + CB_WARP, C_BTN + CB_WX2, C_BTN + CB_WD2, C_BTN + CB_LOOP};
+	static const char* R6N[4] = {"WARP", "WARP x2", "WARP /2", "LOOP"};
+	for (int c = 0; c < 4; c++)
+		add(0, 5, c, R6[c], M_HOLD, R6N[c]);
+
+	// Custom 2 (channel 2): SCHLEIFE bottom left as for GENRA TECHNO (CLR ALL, PLAY, STOP above it), the 16 pattern pads
+	// of the page SONG bottom right (4 x 4, pad 1 bottom left), the page SONG on top
+	static const char* RN[4] = {"T1 REC/DUB", "T2 REC/DUB", "T3 REC/DUB", "T4 REC/DUB"};
+	static const char* UN[4] = {"T1 UNDO", "T2 UNDO", "T3 UNDO", "T4 UNDO"};
+	static const char* CN[4] = {"T1 CLEAR", "T2 CLEAR", "T3 CLEAR", "T4 CLEAR"};
+	for (int i = 0; i < 4; i++) {
+		add(1, 0, i, S_REC + i, M_ONCE, RN[i], T_LOOP);
+		add(1, 1, i, S_UNDO + i, M_ONCE, UN[i], T_LOOP);
+		add(1, 2, i, S_CLEAR + i, M_ONCE, CN[i], T_LOOP);
+	}
+	add(1, 3, 0, S_CLRALL, M_ONCE, "CLR ALL", T_LOOP);
+	add(1, 3, 1, C_BTN + CB_PLAY, M_HOLD, "PLAY");
+	add(1, 3, 2, C_BTN + CB_STOP, M_HOLD, "STOP");
+	for (int i = 0; i < 16; i++)
+		add(1, i / 4, 4 + i % 4, C_SPAD + i, M_HOLD, strdup(string::f("PATT %d", i + 1).c_str()));
+	// row 6 edit, row 7 the parts + MAKE SONG + GO, row 8 banks A-D, PATT/SONG, SONG LOOP
+	static const int R6A[6] = {CS_INSERT, CS_DELETE, CS_MIDI, CS_CLEAR, CS_CLRALL, CS_UNDO};
+	static const char* R6AN[6] = {"SONG INSERT", "SONG DELETE", "SONG MIDI", "SONG CLEAR", "SONG CLR ALL", "SONG UNDO"};
+	for (int c = 0; c < 6; c++)
+		add(1, 5, c, C_SBTN + R6A[c], M_HOLD, R6AN[c]);
+	static const char* VN[6] = {"VAR INTRO", "VAR VERSE", "VAR HOOK", "VAR BRIDGE", "VAR BREAK", "VAR OUTRO"};
+	for (int c = 0; c < 6; c++)
+		add(1, 6, c, C_SBTN + CS_PART + c, M_HOLD, VN[c]);
+	add(1, 6, 6, C_SBTN + CS_MAKE, M_HOLD, "MAKE SONG");
+	add(1, 6, 7, C_SGO, M_HOLD, "GO");
+	static const char* BN[4] = {"SONG BANK A", "SONG BANK B", "SONG BANK C", "SONG BANK D"};
+	for (int c = 0; c < 4; c++)
+		add(1, 7, c, C_SBTN + CS_BANK + c, M_HOLD, BN[c]);
+	add(1, 7, 4, C_SMODE, M_TOGGLE, "PATT/SONG");
+	add(1, 7, 5, C_SLOOP, M_HOLD, "SONG LOOP");
 }
 
 static const std::vector<PEntry>& CHOPMAP() {
@@ -1722,7 +1793,7 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
 		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1)"));
 		menu->addChild(createMenuLabel("GENRA CHOP: MPD218 bank B SCHLEIFE, bank C the SONG pads"));
-		menu->addChild(createMenuLabel("GENRA TECHNO: Launchpad X Custom 1 = channel 1, Custom 2 = channel 2"));
+		menu->addChild(createMenuLabel("Launchpad X (both packages, same pads): Custom 1 = channel 1, Custom 2 = channel 2"));
 	}
 };
 

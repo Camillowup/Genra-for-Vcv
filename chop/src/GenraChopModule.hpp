@@ -486,6 +486,7 @@ struct ChopAblauf;
 ChopAblauf* songNew(GenraChop* host);
 void songDelete(ChopAblauf* s);
 void songProcess(ChopAblauf* s, GenraChop* host, const engine::Module::ProcessArgs& args);
+void songToggleLoop(ChopAblauf* s); // SONG LOOP from MIDI-MAP (2.10.0)
 json_t* songToJson(ChopAblauf* s);
 void songFromJson(ChopAblauf* s, json_t* j);
 // every GENRA CHOP alive (GENRA CHOP ABLAUF checks its host here; the epoch changes when one goes)
@@ -538,7 +539,16 @@ struct GenraChop : Module {
 		SPAD_PARAM,
 		SROW_PARAM = SPAD_PARAM + 16,
 		SGO_PARAM,
-		SONG_END
+		SONG_END,
+		// 2.10.0 (Launchpad X, same pads as GENRA TECHNO): MUTE and LOCK per track (DRUMS, BASS, MELODY, PADS, CHOP; the
+		// param is the state), NEW CHOP, LOCK ALL, SONG LOOP (buttons, read here in the audio thread)
+		MUTE_PARAM = SONG_END,
+		MUTE_PARAM_LAST = MUTE_PARAM + 4,
+		ENUMS(TLOCK_PARAM, 5),
+		NEWCHOP_PARAM,
+		LOCKALL_PARAM,
+		SLOOP_PARAM,
+		ALL_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, ROWCV_INPUT, PADCV_INPUT, NEXT_INPUT, PREV_INPUT, NUM_INPUTS };
 	enum OutputId {
@@ -663,7 +673,7 @@ struct GenraChop : Module {
 	/** LOOP on the tick of a step: start (or restart) the loop where it belongs, keep its speed on the tempo. */
 	void loopTick(float sr) {
 		loopBarsPub = loopBarsNow(sr);
-		if (!pat.loop || !chops || !chops->data.frames()) {
+		if (!pat.loop || !chops || !chops->data.frames() || muted(T_CHOP)) {
 			for (SVoice& v : lv)
 				if (v.active)
 					v.release(sr);
@@ -737,7 +747,21 @@ struct GenraChop : Module {
 	std::atomic<int> undoCount{0};
 
 	GenraChop() {
-		config(SONG_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, 0);
+		{
+			static const char* TN[5] = {"Drums", "Bass", "Melody", "Pads", "Chop"};
+			for (int t = 0; t < 5; t++) {
+				configSwitch(MUTE_PARAM + t, 0.f, 1.f, 0.f, string::f("Mute %s", TN[t]), {"Off", "On"});
+				paramQuantities[MUTE_PARAM + t]->randomizeEnabled = false;
+				configSwitch(TLOCK_PARAM + t, 0.f, 1.f, 0.f, string::f("Lock %s (NEW ALL and a new style leave it)", TN[t]), {"Off", "On"});
+				paramQuantities[TLOCK_PARAM + t]->randomizeEnabled = false;
+			}
+			configButton(NEWCHOP_PARAM, "NEW CHOP (the chop track anew)");
+			configButton(LOCKALL_PARAM, "LOCK ALL (all five tracks; again: all free)");
+			configButton(SLOOP_PARAM, "SONG LOOP (the song loops)");
+			for (int i : {NEWCHOP_PARAM, LOCKALL_PARAM, SLOOP_PARAM})
+				paramQuantities[i]->randomizeEnabled = false;
+		}
 		configSwitch(PAGE_PARAM, 0.f, 1.f, 0.f, "Page", {"MAIN", "SONG"});
 		paramQuantities[PAGE_PARAM]->randomizeEnabled = false;
 		for (int i = 0; i < 19; i++) {
@@ -1022,10 +1046,32 @@ struct GenraChop : Module {
 	}
 
 	std::atomic<int> solo{-1}; // GRID's SOLO (Umbau 2026): only this track sounds (-1: all)
+	/** MUTE / LOCK per track (2.10.0): the params are the state (saved with the patch). */
+	bool muted(int t) { return t >= 0 && t < 5 && params[MUTE_PARAM + t].getValue() > 0.5f; }
+	bool locked(int t) { return t >= 0 && t < 5 && params[TLOCK_PARAM + t].getValue() > 0.5f; }
+	/** After NEW ALL / a new style: the locked tracks get back what they had (the chords may be new). */
+	void keepLocked(const Pattern& before) {
+		for (int s = 0; s < LEN; s++) {
+			if (locked(T_DRUMS))
+				for (int v = 0; v < DRUMS; v++)
+					pat.drum[v][s] = before.drum[v][s];
+			if (locked(T_BASS))
+				pat.bass[s] = before.bass[s];
+			if (locked(T_MEL))
+				pat.mel[s] = before.mel[s];
+			if (locked(T_PAD))
+				pat.pad[s] = before.pad[s];
+			if (locked(T_CHOP))
+				pat.chop[s] = before.chop[s];
+		}
+	}
+	dsp::BooleanTrigger newChopBtn, lockAllBtn, songLoopBtn;
 	void fire(const Pending& p, float sr) {
 		int so = solo.load(std::memory_order_relaxed);
 		if (so >= 0 && trackOf(p.kind) != so)
 			return; // another track is soloed
+		if (muted(trackOf(p.kind)))
+			return; // MUTE (2.10.0)
 		int s = p.step;
 		switch (p.kind) {
 			case 0: {
@@ -1173,7 +1219,9 @@ struct GenraChop : Module {
 			pushUndo();
 			if (set.keyAuto && chops)
 				set.key = chops->info.key;
+			Pattern before = pat;
 			generate(pat, -1, set, info(), pads, random::u32(), lockChords, bpmNow());
+			keepLocked(before);
 			dirty = true;
 			newAllCount++;
 		}
@@ -1182,8 +1230,21 @@ struct GenraChop : Module {
 			rq |= 1 << 5;
 			freshReq = true; // the panel cuts the sample fresh (as the NEW ALL button)
 		}
+		if (newChopBtn.process(params[NEWCHOP_PARAM].getValue() > 0.5f))
+			rq |= 1 << T_CHOP;
+		if (lockAllBtn.process(params[LOCKALL_PARAM].getValue() > 0.5f)) {
+			bool to = true; // all locked: all free; else all locked
+			for (int t = 0; t < 5; t++)
+				to = to && locked(t);
+			for (int t = 0; t < 5; t++)
+				params[TLOCK_PARAM + t].setValue(to ? 0.f : 1.f);
+		}
+		if (songLoopBtn.process(params[SLOOP_PARAM].getValue() > 0.5f) && song)
+			songToggleLoop(song);
 		if (rq & (1 << 5)) {
+			Pattern before = pat;
 			newTrack(-1);
+			keepLocked(before);
 			newAllCount++;
 		}
 		else if (rq & (1 << 6))

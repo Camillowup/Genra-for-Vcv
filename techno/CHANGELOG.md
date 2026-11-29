@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2 (29 Nov 2026, test build, no release)
+
+- MAP-X: the Launchpad X has a ready-made map for GENRA CHOP too (the same pads); MAP-X switches by itself to the main
+  module in the rack. More mappings at once (160 targets).
+
 ## 2.1.1 (27 Nov 2026, test build, no release)
 
 - Page SONG: PATTERNS and VARIATION swapped. The pattern pads are large now (lower row, number and name), VARIATION
