@@ -1,6 +1,6 @@
 // GENRA CHOP without Rack: the generator for every style, and the analysis of a made-up sample (four chords
 // played as stabs) - the chords and the key have to come out right. Build: g++ -std=c++11 -O2 -Isrc test/hh_test.cpp
-// src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp -o hh_test
+// src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp src/hh/Motiv.cpp -o hh_test
 #include "hh/Chop.hpp"
 #include "hh/Song.hpp"
 #include "hh/Break.hpp"
