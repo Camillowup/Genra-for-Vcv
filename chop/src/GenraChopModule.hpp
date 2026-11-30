@@ -548,6 +548,10 @@ struct GenraChop : Module {
 		NEWCHOP_PARAM,
 		LOCKALL_PARAM,
 		SLOOP_PARAM,
+		// 2.11.0: MOTIV in place of the melody's mode (its DENS stays DENS_PARAM + T_MEL, its MIDI chop TK2_PARAM + T_MEL)
+		MOTIV_VARY_PARAM,
+		MOTIV_RANGE_PARAM,
+		MOTIV_OCT_PARAM,
 		ALL_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, ROWCV_INPUT, PADCV_INPUT, NEXT_INPUT, PREV_INPUT, NUM_INPUTS };
@@ -759,6 +763,9 @@ struct GenraChop : Module {
 			configButton(NEWCHOP_PARAM, "NEW CHOP (the chop track anew)");
 			configButton(LOCKALL_PARAM, "LOCK ALL (all five tracks; again: all free)");
 			configButton(SLOOP_PARAM, "SONG LOOP (the song loops)");
+			configParam(MOTIV_VARY_PARAM, 0.f, 1.f, 0.5f, "MOTIV vary (answer and sequence leave the motif)", "%", 0.f, 100.f);
+			configParam(MOTIV_RANGE_PARAM, 0.f, 1.f, 0.5f, "MOTIV range", "%", 0.f, 100.f);
+			configParam(MOTIV_OCT_PARAM, -2.f, 2.f, 0.f, "MOTIV octave")->snapEnabled = true;
 			for (int i : {NEWCHOP_PARAM, LOCKALL_PARAM, SLOOP_PARAM})
 				paramQuantities[i]->randomizeEnabled = false;
 		}
@@ -798,7 +805,7 @@ struct GenraChop : Module {
 		configParam(CHOPS_PARAM, (float) MIN_CHOPS, (float) PADS, (float) DEFAULT_CHOPS, "Chops (how many the sample is cut into)")
 		    ->snapEnabled = true;
 		configParam(MOVE_PARAM, -250.f, 250.f, 0.f, "Move the start of the chop last played (hit a pad first)", " ms");
-		const char* TN[4] = {"Drums", "Bass", "Melody", "Pads"};
+		const char* TN[4] = {"Drums", "Bass", "MOTIV", "Pads"}; // 2.11.0: the melody is MOTIV
 		for (int t = 0; t < 4; t++) {
 			configParam(DENS_PARAM + t, 0.f, 1.f, 0.5f, string::f("%s density", TN[t]), "%", 0.f, 100.f);
 			if (t == 1)
@@ -843,6 +850,7 @@ struct GenraChop : Module {
 		}
 		set.style = 5;
 		applyStyleDefaults();
+		syncMotiv();
 		generate(pat, -1, set, SampleInfo(), pads, random::u32(), false, 92.f);
 		ChopRegistry::get().add(this);
 		{
@@ -932,6 +940,9 @@ struct GenraChop : Module {
 
 	void newTrack(int track) {
 		pushUndo();
+		if ((track == T_MEL) || (track < 0 && !locked(T_MEL)))
+			newMotif();
+		syncMotiv();
 		generate(pat, track, set, info(), pads, random::u32(), lockChords, bpmNow());
 		dirty = true;
 	}
@@ -1066,6 +1077,22 @@ struct GenraChop : Module {
 		}
 	}
 	dsp::BooleanTrigger newChopBtn, lockAllBtn, songLoopBtn;
+	// ---- MOTIV (2.11.0): the motif's number in the field (+1 with each new seed); its seed and group are in `set`
+	int motivNo = 1;
+	std::atomic<bool> reqMotivTurn{false}; // UI: VARY / RANGE / OCT rested after a turn: the same motif again
+	/** The knobs into the settings (before every generate). */
+	void syncMotiv() {
+		set.motivVary = params[MOTIV_VARY_PARAM].getValue();
+		set.motivRange = params[MOTIV_RANGE_PARAM].getValue();
+		set.motivOct = (int) std::round(params[MOTIV_OCT_PARAM].getValue());
+		if (!set.motivSeed)
+			set.motivSeed = random::u32() | 1u;
+	}
+	/** A new motif (NEW of the melody, NEW ALL and a new style unless MOTIV is locked). */
+	void newMotif() {
+		set.motivSeed = random::u32() | 1u;
+		motivNo = motivNo % 99 + 1;
+	}
 	void fire(const Pending& p, float sr) {
 		int so = solo.load(std::memory_order_relaxed);
 		if (so >= 0 && trackOf(p.kind) != so)
@@ -1209,6 +1236,7 @@ struct GenraChop : Module {
 				for (PadSet& ps : pads)
 					ps = PadSet();
 				pushUndo();
+				syncMotiv();
 				generate(pat, T_CHOP, set, c->info, pads, random::u32(), false, bpmNow());
 			}
 			dirty = true;
@@ -1220,6 +1248,9 @@ struct GenraChop : Module {
 			if (set.keyAuto && chops)
 				set.key = chops->info.key;
 			Pattern before = pat;
+			if (!locked(T_MEL))
+				newMotif();
+			syncMotiv();
 			generate(pat, -1, set, info(), pads, random::u32(), lockChords, bpmNow());
 			keepLocked(before);
 			dirty = true;
@@ -1253,6 +1284,13 @@ struct GenraChop : Module {
 			for (int t = 0; t < NUM_TRACKS; t++)
 				if (rq & (1 << t))
 					newTrack(t);
+		if (reqMotivTurn.exchange(false) && !locked(T_MEL) && !(rq & ((1 << 5) | (1 << T_MEL)))) {
+			// VARY / RANGE / OCT turned: the same motif (seed) made again with the knobs
+			pushUndo();
+			syncMotiv();
+			generate(pat, T_MEL, set, info(), pads, random::u32(), lockChords, bpmNow());
+			dirty = true;
+		}
 		if (reqUndo.exchange(false) && undoN > 0) {
 			undoTop = (undoTop + (int) undo.size() - 1) % (int) undo.size();
 			undoN--;
@@ -1739,6 +1777,15 @@ struct GenraChop : Module {
 		json_object_set_new(r, "keyMinor", json_boolean(set.key.minor));
 		json_object_set_new(r, "bassMode", json_integer(set.bassMode));
 		json_object_set_new(r, "melMode", json_integer(set.melMode));
+		json_object_set_new(r, "motivSel", json_integer(set.motivGroup));
+		json_object_set_new(r, "motivNo", json_integer(motivNo));
+		json_object_set_new(r, "motivSeed", json_integer(set.motivSeed));
+		{
+			json_t* md = json_array();
+			for (int i = 0; i < 6; i++)
+				json_array_append_new(md, json_real(set.motivPartDens[i]));
+			json_object_set_new(r, "motivPartDens", md);
+		}
 		json_object_set_new(r, "padMode", json_integer(set.padMode));
 		json_object_set_new(r, "groove", json_integer(set.drumMode));
 		json_object_set_new(r, "chopPat", json_integer(set.chopPat));
@@ -1798,6 +1845,16 @@ struct GenraChop : Module {
 		// 2.7.0: the drums' field is the GROOVE (KIT / BREAK / BOTH went with the break: STYLE)
 		set.drumMode = clamp(geti(r, "groove", G_STYLE), 0, NUM_GROOVES - 1);
 		set.chopPat = clamp(geti(r, "chopPat", CP_AUTO), 0, NUM_CHOP_PATS - 1);
+		set.motivGroup = clamp(geti(r, "motivSel", -1), -1, motivGroupCount() - 1);
+		motivNo = clamp(geti(r, "motivNo", 1), 1, 99);
+		set.motivSeed = 0;
+		if (json_t* j = json_object_get(r, "motivSeed"))
+			set.motivSeed = (uint32_t) json_integer_value(j);
+		for (int i = 0; i < 6; i++)
+			set.motivPartDens[i] = 1.f;
+		if (json_t* md = json_object_get(r, "motivPartDens"))
+			for (int i = 0; i < 6 && i < (int) json_array_size(md); i++)
+				set.motivPartDens[i] = clamp((float) json_number_value(json_array_get(md, i)), 0.f, 1.f);
 		chopMode = clamp(geti(r, "chopMode", 0), 0, NUM_CHOP_MODES - 1);
 		bank = clamp(geti(r, "bank", 0), 0, PADS / 16 - 1);
 		warpOn = getb(r, "warpOn", false);
@@ -1851,6 +1908,9 @@ struct GenraChop : Module {
 		lockChords = false;
 		set.drumMode = G_STYLE;
 		set.chopPat = CP_AUTO;
+		set.motivGroup = -1;
+		for (int i = 0; i < 6; i++)
+			set.motivPartDens[i] = 1.f;
 		applyStyleDefaults();
 		reqStyle = true;
 	}

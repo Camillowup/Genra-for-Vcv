@@ -3,6 +3,20 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.11.0 (30 Nov 2026, test build, no release)
+- **MOTIV** in place of the melody's mode (as GENRA TECHNO's MOTIV): the melody is a motif of four bars (motif,
+  answer, sequence, close on the root) made from the rules learned from Bastian's MIDI collection (8 groups; AUTO:
+  HIP-HOP & BIG BEAT). The track is called MOTIV; field **MOTIF** (group and the motif's number), **VARY** (large: how
+  far answer and sequence leave the motif), **DENS** (live, as before), small **RANGE**, **OCT** and **CHOP** (MIDI
+  chop). VARY / RANGE / OCT turn the same motif; NEW rolls a new one.
+- **One motif through the song:** the song parts (variations, MAKE SONG) never roll the melody again, they shape it:
+  INTRO only the notes on the beats, VERSE leaves room, HOOK full and up an octave when low, BREAK one held note a bar,
+  OUTRO motif and answer only. Right-click › **MOTIV density per part** (0-100 % per part).
+- **M and L on the panel:** MUTE and LOCK of every track as small keys in the track headers (CHOP: next to its title),
+  red / yellow when on; a muted track fades a little. MAP-X and MIDI-MAP switch the same.
+- Fields shrink their text when it would not fit.
+- Instruments: the Follow menu says **Follow GENRA CHOP / TECHNO** in every package.
+
 ### GENRA CHOP 2.10.0 (29 Nov 2026, test build, no release)
 - **MUTE and LOCK per track** (DRUMS, BASS, MELODY, PADS, CHOP) as parameters for MIDI-MAP and MAP-X: MUTE silences the
   track (the chop track and its LOOP too; pads played by hand still sound), LOCK keeps the track through NEW ALL, a new

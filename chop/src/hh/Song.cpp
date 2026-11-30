@@ -95,6 +95,7 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 	out = src;
 	Rng rng;
 	rng.seed(seed * 2246822519u + (uint32_t) (part + 1) * 3266489917u);
+	renewMask &= ~(1 << T_MEL); // 2.11.0 MOTIV: one motif through the song; the parts shape it (below), never roll it
 	for (int t = 0; t < NUM_TRACKS; t++)
 		if (renewMask & (1 << t))
 			generate(out, t, set, si, pads, rng.next(), true, bpm);
@@ -115,7 +116,7 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 			}
 			velDrum(out, CH, 0.75f);
 			for (int s = 0; s < LEN; s++) {
-				if (out.mel[s].pitch >= 0 && out.mel[s].prio > 0.45f)
+				if (out.mel[s].pitch >= 0 && s % 4) // MOTIV sparse: only what starts on a beat
 					out.mel[s] = Note();
 				if (out.pad[s].pitch[0] >= 0)
 					out.pad[s].vel = std::min(1.f, out.pad[s].vel * 1.15f);
@@ -173,8 +174,11 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 			for (int s = 0; s < LEN; s++) {
 				if (out.drum[SNARE][s].vel > 0.5f && out.drum[CLAP][s].vel <= 0.f)
 					setHit(out, CLAP, s, 0.7f);
-				if (out.mel[s].pitch >= 0)
+				if (out.mel[s].pitch >= 0) { // MOTIV full, and up an octave when it sits low
 					out.mel[s].prio = std::max(0.f, out.mel[s].prio - 0.2f);
+					if (out.mel[s].pitch < 67)
+						out.mel[s].pitch = (int8_t) (out.mel[s].pitch + 12);
+				}
 				if (out.pad[s].pitch[0] >= 0)
 					out.pad[s].vel = std::min(1.f, out.pad[s].vel * 1.1f);
 			}
@@ -239,24 +243,47 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 			}
 			else
 				clearNotes(out.bass, 0, LEN);
-			for (int s = 0; s < LEN; s++) {
-				if (out.mel[s].pitch >= 0 && out.mel[s].prio > 0.3f)
-					out.mel[s] = Note();
+			// MOTIV in fragments: the first note of each bar, held to the bar's end
+			for (int b = 0; b < BARS; b++) {
+				bool firstInBar = true;
+				for (int s = b * STEPS; s < (b + 1) * STEPS; s++) {
+					if (out.mel[s].pitch < 0)
+						continue;
+					if (!firstInBar) {
+						out.mel[s] = Note();
+						continue;
+					}
+					out.mel[s].len = std::max(out.mel[s].len, (float) ((b + 1) * STEPS - s) - 0.1f);
+					out.mel[s].prio = 0.f;
+					firstInBar = false;
+				}
+			}
+			for (int s = 0; s < LEN; s++)
 				if (out.pad[s].pitch[0] >= 0)
 					out.pad[s].vel = std::min(1.f, out.pad[s].vel * 1.25f);
-			}
 			out.edited[T_DRUMS] = out.edited[T_BASS] = out.edited[T_MEL] = true;
 			break;
 		}
 		case P_OUTRO: {
-			// the melody thin; the thinning bar by bar comes over the row (shapeBar)
-			for (int s = 0; s < LEN; s++)
-				if (out.mel[s].pitch >= 0 && out.mel[s].prio > 0.4f)
-					out.mel[s] = Note();
+			// MOTIV shorter: only the motif and its answer; the thinning bar by bar comes over the row (shapeBar)
+			for (int s = 2 * STEPS; s < LEN; s++)
+				out.mel[s] = Note();
 			out.edited[T_DRUMS] = out.edited[T_BASS] = out.edited[T_MEL] = true;
 			break;
 		}
 	}
+	// how much of the motif plays in this part (right-click › MOTIV density per part); the beats go last
+	float pd = part >= 0 && part < 6 ? set.motivPartDens[part] : 1.f;
+	if (pd < 1.f)
+		for (int s = 0; s < LEN; s++) {
+			if (out.mel[s].pitch < 0)
+				continue;
+			float keep = hash01((uint32_t) s, 41u, (uint32_t) part);
+			if (s % 4 == 0)
+				keep *= 0.5f;
+			if (keep >= pd)
+				out.mel[s] = Note();
+		}
 }
 
 // ---------------------------------------------------------------- one bar of a song row

@@ -3,6 +3,10 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
+2.11.0 (30.11.2026): MOTIV statt Melodie-Modus (Feld MOTIF, VARY/DENS/RANGE/OCT/CHOP, ein Motiv pro Song, Teile
+formen es, Rechtsklick › MOTIV density per part), M/L pro Spur am Panel – in Rack testen (Motive anhören, VARY/RANGE/
+OCT drehen, MAKE SONG, M/L per Klick und Launchpad). Hip-Hop-Gruppe hat erst 24 Songs: mehr Hip-Hop-MIDIs würden helfen.
+
 2.8.0 (19.11.2026): Rack-MIDI-MAP für alle Tasten und Felder, eigenes MIDI-Learn auch in BREAK und GRID – in Rack testen.
 
 2.2.0 (12.11.2026): Umbenennung, MOVE, CLEAR, LOAD SAMPLE, MIDI learn, GENRA CHOP ABLAUF – in Rack testen.

@@ -349,6 +349,82 @@ int main() {
 			CHECK(bp.ev[s].pad < 0 && bp.dice[s][D_STUTTER] >= 1.f, "break pattern: CLEAR left something");
 	}
 
+	// ---- MOTIV (2.11.0): the melody is a motif; the same seed gives the same, the parts shape it, never roll it
+	{
+		Settings set;
+		SampleInfo none;
+		PadSet pads[PADS];
+		int total = 0, out = 0, minN = 99, maxN = 0;
+		for (int st = 0; st < NUM_STYLES; st++)
+			for (int k = 0; k < 12; k++) {
+				set.style = st;
+				set.key.root = k;
+				set.key.minor = (k % 2) == 0;
+				set.motivSeed = 1000u + st * 13u + k;
+				Pattern p;
+				generate(p, -1, set, none, pads, 77u + st, false, 92.f);
+				int sc = scaleOf(set), n = 0;
+				for (int s = 0; s < LEN; s++)
+					if (p.mel[s].pitch >= 0) {
+						n++;
+						if (!inScale(p.mel[s].pitch, sc, k))
+							out++;
+					}
+				total += n;
+				minN = std::min(minN, n);
+				maxN = std::max(maxN, n);
+				Pattern q;
+				generate(q, -1, set, none, pads, 999u + st, false, 92.f); // other drums, same chords? same motif seed
+				bool same = true;
+				for (int s = 0; s < LEN; s++)
+					same = same && ((p.mel[s].pitch < 0) == (q.mel[s].pitch < 0));
+				CHECK(same, "MOTIV: the same seed keeps the rhythm (style %d key %d)", st, k);
+			}
+		printf("MOTIV: %d motifs, notes %d..%d (avg %.1f), %d outside the scale\n", NUM_STYLES * 12, minN, maxN,
+		       total / (float) (NUM_STYLES * 12), out);
+		CHECK(out == 0, "MOTIV: notes outside the scale");
+		CHECK(minN >= 6 && maxN <= 48, "MOTIV: notes per 4 bars %d..%d", minN, maxN);
+		// another seed: another motif
+		set.style = 5;
+		set.key.root = 5;
+		set.key.minor = true;
+		Pattern a, b;
+		set.motivSeed = 11;
+		generate(a, -1, set, none, pads, 5u, false, 92.f);
+		set.motivSeed = 12;
+		generate(b, -1, set, none, pads, 5u, false, 92.f);
+		int diff = 0;
+		for (int s = 0; s < LEN; s++)
+			diff += a.mel[s].pitch != b.mel[s].pitch;
+		CHECK(diff > 4, "MOTIV: another seed, another motif (%d steps differ)", diff);
+		// the parts: VERSE keeps the notes, BREAK one held note a bar, OUTRO bars 3 and 4 empty
+		set.motivSeed = 11;
+		Pattern v, br, ou;
+		makePart(v, a, P_VERSE, 0x1f, set, none, pads, 3u, 92.f);
+		makePart(br, a, P_BREAK, 0x1f, set, none, pads, 3u, 92.f);
+		makePart(ou, a, P_OUTRO, 0x1f, set, none, pads, 3u, 92.f);
+		bool keep = true;
+		for (int s = 0; s < LEN; s++)
+			keep = keep && v.mel[s].pitch == a.mel[s].pitch;
+		CHECK(keep, "MOTIV: a VERSE (all tracks renewed) keeps the motif");
+		for (int bar = 0; bar < BARS; bar++) {
+			int n = 0;
+			for (int s = bar * STEPS; s < (bar + 1) * STEPS; s++)
+				n += br.mel[s].pitch >= 0;
+			CHECK(n <= 1, "MOTIV: BREAK bar %d has %d notes", bar, n);
+		}
+		int late = 0;
+		for (int s = 2 * STEPS; s < LEN; s++)
+			late += ou.mel[s].pitch >= 0;
+		CHECK(late == 0, "MOTIV: OUTRO plays only motif and answer");
+		set.motivPartDens[P_HOOK] = 0.f;
+		Pattern h;
+		makePart(h, a, P_HOOK, 0, set, none, pads, 3u, 92.f);
+		int hn = 0;
+		for (int s = 0; s < LEN; s++)
+			hn += h.mel[s].pitch >= 0;
+		CHECK(hn == 0, "MOTIV: density 0 %% in the HOOK leaves it out (%d notes)", hn);
+	}
 	printf(fails ? "%d FAILED\n" : "all good\n", fails);
 	return fails ? 1 : 0;
 }

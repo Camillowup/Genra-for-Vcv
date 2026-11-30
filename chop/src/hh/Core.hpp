@@ -181,7 +181,24 @@ struct Settings {
 	int padMode = 0;   // 0 SUSTAIN, 1 STAB, 2 SWELL
 	int drumMode = 0;  // the drums' GROOVE (2.7.0; was KIT / BREAK / BOTH): see Groove
 	int chopPat = 0;   // the chop pattern's kind (2.7.0): see ChopPat
+	// MOTIV (2.11.0, as in GENRA TECHNO): the melody is a motif made from the rules learned from Bastian's MIDI
+	// collection (Motiv.cpp). The seed is the motif: VARY, RANGE, OCT turn the same one, NEW rolls a new seed.
+	int motivGroup = -1;     // motivrules group, -1: AUTO (HIP-HOP & BIG BEAT)
+	uint32_t motivSeed = 0;  // 0: one from the generator's random
+	float motivVary = 0.5f;  // 0: answer and sequence repeat the motif, 1: they go their own way
+	float motivRange = 0.5f; // 0 narrow … 1 wide
+	int motivOct = 0;        // -2 … +2 octaves
+	float motivPartDens[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}; // how much of it plays in each song part (right-click)
 };
+// ---------------------------------------------------------------- MOTIV (2.11.0, Motiv.cpp)
+// Four bars: MOTIF, ANSWER (a little lower), SEQUENCE (a few steps up), CLOSE (on the root). The song parts shape it
+// (Song.cpp: makePart) instead of rolling it again: one motif through the song.
+int motivGroupCount();
+const char* motivGroupName(int g);      // "HIP-HOP & BIG BEAT"
+const char* motivGroupShort(int g);     // "HIP-HOP", for the field
+int motivGroupAuto(int style);          // the group AUTO takes for a style
+/** The melody of p as a motif (seeded: the same seed and settings give the same motif). */
+void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, uint32_t seed);
 extern const char* const BASS_MODES[4];
 extern const char* const MEL_MODES[4];
 extern const char* const PAD_MODES[3];

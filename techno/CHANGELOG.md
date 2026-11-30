@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.3 (30 Nov 2026, test build, no release)
+
+- Shared code: the Follow menu of the instruments says **Follow GENRA CHOP / TECHNO** in every package; list fields
+  shrink their text when it would not fit.
+
 ## 2.1.2 (29 Nov 2026, test build, no release)
 
 - MAP-X: the Launchpad X has a ready-made map for GENRA CHOP too (the same pads); MAP-X switches by itself to the main

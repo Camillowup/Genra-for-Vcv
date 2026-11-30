@@ -612,6 +612,8 @@ static void genBass(Pattern& p, const Style& st, const Settings& set, const Samp
 }
 
 // ---------------------------------------------------------------- melody
+static void genMel(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng)
+    __attribute__((unused));
 static void genMel(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng) {
 	for (int s = 0; s < LEN; s++)
 		p.mel[s] = Note();
@@ -1302,7 +1304,7 @@ void generate(Pattern& p, int track, const Settings& set, const SampleInfo& si, 
 	if ((all || harmony || track == T_BASS || track == T_CHOP || track == T_DRUMS) && may(T_BASS))
 		genBass(p, st, set, si, pads, rng);
 	if ((all || harmony || track == T_MEL) && may(T_MEL))
-		genMel(p, st, set, si, pads, rng);
+		genMotiv(p, st, set, si, pads, set.motivSeed ? set.motivSeed : rng.next()); // 2.11.0: MOTIV (genMel: the old modes)
 	if ((all || harmony || track == T_PAD || track == T_CHOP) && may(T_PAD))
 		genPad(p, st, set, si, pads, rng);
 	if (track >= 0 && track < NUM_TRACKS) {

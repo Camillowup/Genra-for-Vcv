@@ -28,3 +28,10 @@ struct HHKnobSmall : app::SvgKnob {
 		setSvg(Svg::load(asset::plugin(pluginInstance, "res/HHKnobSmall.svg")));
 	}
 };
+struct HHKnobTiny : app::SvgKnob { // 2.11.0: MOTIV's RANGE, OCT, CHOP
+	HHKnobTiny() {
+		minAngle = -0.83f * M_PI;
+		maxAngle = 0.83f * M_PI;
+		setSvg(Svg::load(asset::plugin(pluginInstance, "res/HHKnobTiny.svg")));
+	}
+};

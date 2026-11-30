@@ -288,7 +288,8 @@ struct HHField : app::ParamWidget {
 		std::string v = value ? value() : "";
 		nvgSave(args.vg);
 		nvgIntersectScissor(args.vg, 0, 0, box.size.x - 9.f, box.size.y);
-		label(args.vg, uiBold(), 5.f, box.size.y / 2 + 0.5f, v, 9.5f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		// smaller when it would not fit (GENRA CHOP 2.11.0: Transient / PAT next to the chop track's M and L)
+		labelFit(args.vg, uiBold(), 5.f, box.size.y / 2 + 0.5f, v, 9.5f, box.size.x - 15.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		nvgRestore(args.vg);
 		// the arrow
 		float x = box.size.x - 6.f, y = box.size.y / 2;

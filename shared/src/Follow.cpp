@@ -293,7 +293,7 @@ void Follower::appendMenu(Menu* menu, Module* self) {
 	Follower* f = this;
 	int t = track.load();
 	menu->addChild(new MenuSeparator);
-	menu->addChild(createSubmenuItem(palette::LOOK == palette::RETRO ? "Follow GENRA CHOP" : "Follow GENRA TECHNO / CHOP", t < 0 ? "Off" : TRACK_NAMES[t], [=](Menu* sub) {
+	menu->addChild(createSubmenuItem("Follow GENRA CHOP / TECHNO" /* the same in every package (29 Nov 2026) */, t < 0 ? "Off" : TRACK_NAMES[t], [=](Menu* sub) {
 		sub->addChild(createCheckMenuItem("Off (cables only)", "", [=]() { return f->track.load() < 0; },
 		                                  [=]() { f->track = -1; }));
 		for (int k = 0; k < NUM_TRACKS; k++) {

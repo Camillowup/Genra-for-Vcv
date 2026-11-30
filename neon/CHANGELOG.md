@@ -1,5 +1,8 @@
 # GENRA NEON PUNK – Versionsgeschichte
 
+### 2.3.1 (30 Nov 2026, Zweig `umbau`, kein Release)
+- Follow-Menü heisst in allen Paketen gleich: **Follow GENRA CHOP / TECHNO**.
+
 ### 2.3.0 (27. Nov. 2026, Umbau 2026 Schritt 6, Zweig `umbau`, kein Release)
 - Zieht in den Überordner **Genra-for-Vcv** (`neon/`); der gemeinsame Code kommt direkt aus `shared/src`, die Regler aus
   `res/knob` (kein `make genra-src` mehr).

@@ -48,7 +48,7 @@ static const MapCtl MAP_FLDS[] = {
     {hhl::LBARS, "LOOP BARS"},
     {hhl::TMODE0, "DRUMS MODE"},
     {hhl::TMODE1, "BASS MODE"},
-    {hhl::TMODE2, "MELODY MODE"},
+    {hhl::TMODE2, "MOTIV GROUP"},
     {hhl::TMODE3, "PADS MODE"},
 };
 
@@ -412,6 +412,54 @@ struct HHBars : widget::Widget {
 	}
 };
 
+/** 2.11.0: M (MUTE) and L (LOCK) of a track: a small key in the header that lights when on (red / yellow). The
+ * param is the state (MAP-X and MIDI-MAP switch the same); a click toggles it. */
+struct HHChip : app::ParamWidget {
+	char letter = 'M';
+	std::function<bool()> learning;
+	void onEnter(const EnterEvent& e) override { ParamWidget::onEnter(e); }
+	void onDoubleClick(const DoubleClickEvent& e) override { e.consume(this); }
+	void draw(const DrawArgs& args) override {
+		engine::ParamQuantity* pq = getParamQuantity();
+		bool on = pq && pq->getValue() > 0.5f;
+		NVGcolor c = on ? (letter == 'M' ? C_RED : C_YELLOW) : nvgRGB(0x55, 0x53, 0x4f);
+		nvgBeginPath(args.vg);
+		nvgRoundedRect(args.vg, 0, 0, box.size.x, box.size.y, 1.8f);
+		nvgFillColor(args.vg, c);
+		nvgFill(args.vg);
+		std::string t(1, letter);
+		label(args.vg, uiBold(), box.size.x / 2, box.size.y / 2 + 0.5f, t, 8.5f,
+		      on && letter == 'L' ? C_YELLOWINK : C_CREAM);
+		if (learning && learning())
+			learnRing(args.vg, box.size.x, box.size.y);
+		ParamWidget::draw(args);
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && (e.mods & RACK_MOD_MASK) == 0) {
+			ParamWidget::onButton(e); // touch the param (MIDI-MAP learns it)
+			if (engine::ParamQuantity* pq = getParamQuantity())
+				pq->setValue(pq->getValue() > 0.5f ? 0.f : 1.f);
+			e.consume(this);
+			return;
+		}
+		ParamWidget::onButton(e); // right-click: Rack's param menu (MIDI-MAP)
+	}
+};
+
+/** 2.11.0: a muted track fades a little (a veil in the case colour over its card). */
+struct HHFade : widget::TransparentWidget {
+	GenraChop* module = nullptr;
+	int track = 0;
+	void draw(const DrawArgs& args) override {
+		if (!module || !module->muted(track))
+			return;
+		nvgBeginPath(args.vg);
+		nvgRoundedRect(args.vg, 0, 0, box.size.x, box.size.y, 3.f);
+		nvgFillColor(args.vg, nvgRGBA(0xd8, 0xd1, 0xbf, 0x80));
+		nvgFill(args.vg);
+	}
+};
+
 /** WARP's tempo: the sample's (found, x2 / /2) > the beat's; while working "WARPING". */
 /** LOOP's length: a field whose text shrinks to fit (it is narrow). */
 struct LoopBarsField : HHField {
@@ -468,6 +516,11 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 	std::string songMsg;
 	float songMsgTime = 0.f;
 	int pageShown = -1;
+	// MOTIV (2.11.0): VARY, RANGE, OCT turn the same motif, once the knob rests a moment (one UNDO step per turn)
+	float motivLast[3] = {-9.f, -9.f, -9.f};
+	float motivIdle = 9.f;
+	bool motivDirty = false, motivSeen = false;
+	uint32_t motivCode = 0;
 	bool songPageOn() const {
 		return module && module->params[GenraChop::PAGE_PARAM].getValue() >= 0.5f;
 	}
@@ -884,6 +937,45 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		const float* CL[4] = {hhl::TCLR0, hhl::TCLR1, hhl::TCLR2, hhl::TCLR3};
 		for (int t = 0; t < 4; t++) {
 			HHField* f = at<HHField>(TM[t]);
+			if (t == T_MEL) { // 2.11.0: MOTIV - the field picks the group the motifs come from; NEW rolls a motif
+				f->count = []() { return motivGroupCount() + 1; };
+				f->item = [](int i) {
+					return i == 0 ? std::string("AUTO (") + motivGroupName(motivGroupAuto(0)) + ")" : std::string(motivGroupName(i - 1));
+				};
+				f->current = [=]() { return m ? m->set.motivGroup + 1 : 0; };
+				f->value = [=]() {
+					if (!m)
+						return std::string("HIP-HOP · 01");
+					int g = m->set.motivGroup >= 0 ? m->set.motivGroup : motivGroupAuto(m->set.style);
+					return string::f("%s · %02d", motivGroupShort(g), m->motivNo);
+				};
+				f->choose = [=](int i) {
+					if (!m || m->set.motivGroup == i - 1)
+						return;
+					m->set.motivGroup = i - 1;
+					if (m->locked(T_MEL))
+						say("MOTIV IS LOCKED: THE GROUP COMES WITH ITS NEW");
+					else
+						m->reqNew.fetch_or(1 << T_MEL);
+				};
+				learnField(f, "mode2", "MOTIV group");
+				knob<HHKnob>(hhl::VARY, m, M::MOTIV_VARY_PARAM, "MOTIV VARY");
+				knob<HHKnob>(DN[t], m, M::DENS_PARAM + t, "MOTIV DENS");
+				knob<HHKnobTiny>(hhl::RANGE, m, M::MOTIV_RANGE_PARAM, "MOTIV RANGE");
+				knob<HHKnobTiny>(hhl::OCT, m, M::MOTIV_OCT_PARAM, "MOTIV OCT");
+				knob<HHKnobTiny>(K2[t], m, M::TK2_PARAM + t, "MOTIV CHOP");
+				learnButton(button(NW[t], "NEW", C_RED, [=]() {
+					if (m)
+						m->reqNew.fetch_or(1 << T_MEL);
+				}), "new2", "MOTIV NEW");
+				HHButton* clrM = button(CL[t], "CLEAR", C_GRAPH, [=]() {
+					if (m)
+						m->reqClearTrack.fetch_or(1 << T_MEL);
+				});
+				clrM->fontSize = 8.f;
+				learnButton(clrM, "clear2", "MOTIV CLEAR");
+				continue;
+			}
 			f->count = [t]() { return t == 0 ? (int) NUM_GROOVES : t == 1 ? 4 : t == 2 ? 4 : 3; };
 			// the drums: their GROOVE (2.7.0; the list says what each does, the field shows it short)
 			f->item = [t](int i) {
@@ -918,6 +1010,35 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		}
 		HHBars* bars = at<HHBars>(hhl::BARS);
 		bars->module = m;
+		// ---- 2.11.0: M and L per track (the state is the param; MAP-X and MIDI-MAP switch the same) and the veil
+		{
+			const float* MM[5] = {hhl::ML_M0, hhl::ML_M1, hhl::ML_M2, hhl::ML_M3, hhl::ML_M4};
+			const float* LL[5] = {hhl::ML_L0, hhl::ML_L1, hhl::ML_L2, hhl::ML_L3, hhl::ML_L4};
+			const char* TN5[5] = {"DRUMS", "BASS", "MOTIV", "PADS", "CHOP"};
+			for (int t = 0; t < 5; t++) {
+				HHFade* fd = new HHFade();
+				fd->module = m;
+				fd->track = t;
+				fd->box = t < 4 ? math::Rect(mm2px(Vec(99.f + t * 22.8f, 46.8f)), mm2px(Vec(21.6f, 38.0f)))
+				                : math::Rect(mm2px(Vec(55.5f, 49.2f)), mm2px(Vec(41.5f, 42.6f)));
+				addChild(fd);
+				for (int k = 0; k < 2; k++) {
+					const float* r = k ? LL[t] : MM[t];
+					int id = (k ? M::TLOCK_PARAM : M::MUTE_PARAM) + t;
+					HHChip* c = createParam<HHChip>(Vec(r[0], r[1]), m, id);
+					c->box.size = Vec(r[2], r[3]);
+					c->letter = k ? 'L' : 'M';
+					addParam(c);
+					ml::Target tg;
+					tg.id = string::f("p%d", id);
+					tg.label = string::f("%s %s", TN5[t], k ? "LOCK" : "MUTE");
+					tg.param = id;
+					learn.targets.push_back(tg);
+					std::string tid = tg.id;
+					c->learning = [=]() { return learn.learning == tid; };
+				}
+			}
+		}
 		// ---- the pages MAIN | SONG (Umbau 2026): what the page SONG covers is shown on MAIN only
 		{
 			auto mmR = [](float x, float y, float w, float h) { return math::Rect(mm2px(Vec(x, y)), mm2px(Vec(w, h))); };
@@ -1035,6 +1156,30 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		if (GenraChop* m = dynamic_cast<GenraChop*>(module)) {
 			m->collectTrash();
 			learn.step();
+			{ // MOTIV: a turn of VARY / RANGE / OCT makes the same motif again (not a patch or preset that loads)
+				float mv[3] = {m->params[GenraChop::MOTIV_VARY_PARAM].getValue(), m->params[GenraChop::MOTIV_RANGE_PARAM].getValue(),
+				               m->params[GenraChop::MOTIV_OCT_PARAM].getValue()};
+				bool changed = false;
+				for (int i = 0; i < 3; i++)
+					changed = changed || mv[i] != motivLast[i];
+				if (m->mapCode != motivCode) {
+					motivCode = m->mapCode;
+					changed = false;
+					motivDirty = false;
+				}
+				if (changed && motivSeen) {
+					motivIdle = 0.f;
+					motivDirty = true;
+				}
+				for (int i = 0; i < 3; i++)
+					motivLast[i] = mv[i];
+				motivSeen = true;
+				motivIdle += (float) APP->window->getLastFrameDuration();
+				if (motivDirty && motivIdle > 0.15f) {
+					motivDirty = false;
+					m->reqMotivTurn = true;
+				}
+			}
 			// UNDO of a hand edit of the cut: cut back (worker thread)
 			if (m->restoreReq.load() && !m->loader->busy) {
 				std::vector<size_t> st;
@@ -1147,6 +1292,22 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		                                      [=]() { return m->clockDiv == 6 ? 1 : m->clockDiv == 12 ? 2 : 0; },
 		                                      [=](int i) { m->clockDiv = i == 1 ? 6 : i == 2 ? 12 : 1; }));
 		menu->addChild(createMenuItem("Undo steps", string::f("%d", m->undoCount.load()), []() {}));
+		// 2.11.0: MOTIV - how much of the motif plays in each song part (the parts shape it, never roll it)
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuLabel("MOTIV"));
+		menu->addChild(createSubmenuItem("MOTIV density per part", "", [=](Menu* sub) {
+			for (int pt = 0; pt < NUM_PARTS; pt++)
+				sub->addChild(createSubmenuItem(PART_NAMES[pt], string::f("%d %%", (int) std::round(m->set.motivPartDens[pt] * 100.f)),
+				                                [=](Menu* sm) {
+					                                for (int v = 0; v <= 100; v += 25)
+						                                sm->addChild(createCheckMenuItem(
+						                                    string::f("%d %%%s", v, v == 0 ? " (none)" : ""), "",
+						                                    [=]() { return (int) std::round(m->set.motivPartDens[pt] * 100.f) == v; },
+						                                    [=]() { m->set.motivPartDens[pt] = v / 100.f; }));
+				                                }));
+			sub->addChild(new MenuSeparator);
+			sub->addChild(createMenuLabel("For the next variations (song parts, MAKE SONG)"));
+		}));
 	}
 };
 
