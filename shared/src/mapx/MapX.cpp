@@ -515,11 +515,65 @@ static void addLaunchpadChop(std::vector<PEntry>& t) {
 	for (int c = 0; c < 4; c++)
 		add(1, 7, c, C_SBTN + CS_BANK + c, M_HOLD, BN[c]);
 	add(1, 7, 4, C_SMODE, M_TOGGLE, "PATT/SONG");
-	add(1, 7, 5, C_SLOOP, M_HOLD, "SONG LOOP");
+	add(1, 7, 6, C_SLOOP, M_HOLD, "SONG LOOP"); // pad 98, where GENRA TECHNO has LOOP (97 free)
 }
 
 static const std::vector<PEntry>& CHOPMAP() {
 	static std::vector<PEntry> t = chopTable();
+	return t;
+}
+
+// ---------------------------------------------------------------- the Launchpad's lights (GENRA CHOP 2.12.0, TECHNO 2.1.4)
+// The main module shows its states as lights (no light on its panel: they are for MAP-X). MAP-X sends them to the
+// Launchpad X: a note on the custom page's channel lights that pad in the palette colour (the velocity). Off states get
+// a dim colour of their own. Novation's palette: 1 dark grey, 5 red, 7 dark red, 13 yellow, 14 dim yellow, 21 green,
+// 23 dark green, 45 blue, 47 dark blue.
+struct Led {
+	int8_t ch, row, col; // custom page (0: Custom 1, 1: Custom 2), row 0..7 from the bottom, column 0..7
+	int16_t light;       // the main module's light
+	uint8_t on, half, off; // colour when the light is > 0.75, > 0.25, else
+};
+enum LedColour : uint8_t { LC_GREY = 1, LC_RED = 5, LC_DRED = 7, LC_YEL = 13, LC_DYEL = 14, LC_GRN = 21, LC_DGRN = 23,
+	                       LC_BLUE = 45, LC_DBLUE = 47 };
+// GENRA CHOP's lights (chop/src/GenraChopModule.hpp: LightId)
+enum ChopLight { CL_RUN, CL_LOCKCH, CL_REC, CL_PAGE, CL_SMODE, CL_SLOOP, CL_SBANK, CL_SPAD = CL_SBANK + 4, CL_MUTE = CL_SPAD + 16,
+	             CL_TLOCK = CL_MUTE + 5, CL_LOCKALL = CL_TLOCK + 5 };
+// GENRA TECHNO's lights (techno/src/TechnoModule.hpp: LightId)
+enum TechnoLight { TL_RUN, TL_LIVE, TL_MUTE, TL_LOCK = TL_MUTE + 5, TL_LOCKALL = TL_LOCK + 5 };
+static const std::vector<Led>& chopLeds() {
+	static std::vector<Led> t;
+	if (t.empty()) {
+		t.push_back({0, 0, 0, CL_RUN, LC_GRN, LC_GRN, LC_DGRN});
+		t.push_back({0, 0, 3, CL_LOCKCH, LC_YEL, LC_YEL, LC_GREY});
+		t.push_back({0, 0, 5, CL_PAGE, LC_BLUE, LC_BLUE, LC_DBLUE});
+		t.push_back({0, 0, 6, CL_REC, LC_RED, LC_RED, LC_DRED});
+		t.push_back({0, 1, 5, CL_LOCKALL, LC_YEL, LC_YEL, LC_GREY});
+		for (int k = 0; k < 5; k++) {
+			t.push_back({0, 2, (int8_t) k, (int16_t) (CL_MUTE + k), LC_RED, LC_RED, LC_GREY});
+			t.push_back({0, 3, (int8_t) k, (int16_t) (CL_TLOCK + k), LC_YEL, LC_YEL, LC_GREY});
+		}
+		t.push_back({1, 3, 1, CL_RUN, LC_GRN, LC_GRN, LC_DGRN});
+		for (int i = 0; i < 16; i++)
+			t.push_back({1, (int8_t) (i / 4), (int8_t) (4 + i % 4), (int16_t) (CL_SPAD + i), LC_YEL, LC_DYEL, LC_GREY});
+		for (int b = 0; b < 4; b++)
+			t.push_back({1, 7, (int8_t) b, (int16_t) (CL_SBANK + b), LC_BLUE, LC_BLUE, LC_DBLUE});
+		t.push_back({1, 7, 4, CL_SMODE, LC_BLUE, LC_BLUE, LC_DBLUE});
+		t.push_back({1, 7, 6, CL_SLOOP, LC_BLUE, LC_BLUE, LC_DBLUE});
+	}
+	return t;
+}
+static const std::vector<Led>& technoLeds() {
+	static std::vector<Led> t;
+	if (t.empty()) {
+		t.push_back({0, 0, 0, TL_RUN, LC_GRN, LC_GRN, LC_DGRN});
+		t.push_back({0, 0, 5, TL_LIVE, LC_BLUE, LC_BLUE, LC_DBLUE});
+		t.push_back({0, 1, 5, TL_LOCKALL, LC_YEL, LC_YEL, LC_GREY});
+		for (int k = 0; k < 5; k++) {
+			t.push_back({0, 2, (int8_t) k, (int16_t) (TL_MUTE + k), LC_RED, LC_RED, LC_GREY});
+			t.push_back({0, 3, (int8_t) k, (int16_t) (TL_LOCK + k), LC_YEL, LC_YEL, LC_GREY});
+		}
+		t.push_back({1, 3, 1, TL_RUN, LC_GRN, LC_GRN, LC_DGRN});
+	}
 	return t;
 }
 
@@ -619,6 +673,12 @@ struct MapX : Module {
 
 	midi::InputQueue midiIn[NDEV];
 	ParamHandle handles[MAXH];
+	// the Launchpad's lights (2.12.0, UI thread): the output to the Launchpad, what was sent per page and note
+	midi::Output lpxOut;
+	uint8_t ledSent[2][128] = {};
+	double ledFull = 0.0; // when all were sent last (they are sent again every second: the page may have changed)
+	std::string lpxOutName;
+	bool ledsOn = true; // saved; right-click: the Launchpad's lights on / off
 	std::atomic<bool> isLpx[NDEV]; // the input is a Launchpad X: its messages carry the channel (set on the UI thread)
 
 	// the table of the audio thread (two buffers; the UI thread fills the other one and swaps)
@@ -1013,6 +1073,78 @@ struct MapX : Module {
 		return -1;
 	}
 
+	/** The Launchpad's output: the one that belongs to its input (Windows "MIDIIN2 (LPX MIDI)" > "MIDIOUT2 (LPX MIDI)",
+	 *  Mac "... In" > "... Out"), else the first output with LPX in its name. */
+	bool lpxOutFor(int d) {
+		int inId = midiIn[d].getDeviceId();
+		if (inId < 0)
+			return false;
+		std::string inName = midiIn[d].getDeviceName(inId);
+		if (lpxOut.getDriverId() != midiIn[d].getDriverId())
+			lpxOut.setDriverId(midiIn[d].getDriverId());
+		if (lpxOut.getDeviceId() >= 0 && lpxOutName == inName)
+			return true;
+		auto norm = [](std::string n) {
+			n = string::uppercase(n);
+			for (const char* w : {"MIDIIN", "MIDIOUT", " IN", " OUT", "INPUT", "OUTPUT"}) {
+				size_t p;
+				while ((p = n.find(w)) != std::string::npos)
+					n.erase(p, strlen(w));
+			}
+			return n;
+		};
+		int best = -1;
+		for (int id : lpxOut.getDeviceIds()) {
+			std::string on = lpxOut.getDeviceName(id);
+			if (norm(on) == norm(inName)) {
+				best = id;
+				break;
+			}
+			if (best < 0 && devTypeOfName(on) == D_LPX)
+				best = id;
+		}
+		if (best < 0)
+			return false;
+		lpxOut.setDeviceId(best);
+		lpxOut.setChannel(-1); // each message keeps its own channel (the custom page)
+		lpxOutName = inName;
+		std::memset(ledSent, 0, sizeof(ledSent));
+		ledFull = 0.0;
+		return true;
+	}
+	/** UI thread: the main module's states to the Launchpad's pads (only what changed; all again every second). */
+	void ledStep() {
+		if (!ledsOn || !genraFound || !presetHas(D_LPX) || (!chop && !techno))
+			return;
+		int d = devOfType(D_LPX);
+		if (d < 0 || devType[d] != D_LPX || !lpxOutFor(d))
+			return;
+		Module* g = genraId >= 0 ? APP->engine->getModule(genraId) : nullptr;
+		if (!g)
+			return;
+		const std::vector<Led>& L = chop ? chopLeds() : technoLeds();
+		double now = system::getTime();
+		bool full = now - ledFull > 1.0;
+		if (full)
+			ledFull = now;
+		for (const Led& e : L) {
+			if (e.light < 0 || e.light >= (int) g->lights.size())
+				continue;
+			float v = g->lights[e.light].getBrightness();
+			uint8_t col = v > 0.75f ? e.on : v > 0.25f ? e.half : e.off;
+			int note = 36 + 8 * e.row + e.col;
+			if (!full && ledSent[(int) e.ch][note] == col)
+				continue;
+			ledSent[(int) e.ch][note] = col;
+			midi::Message msg;
+			msg.setSize(3);
+			msg.bytes[0] = (uint8_t) (0x90 | e.ch);
+			msg.bytes[1] = (uint8_t) note;
+			msg.bytes[2] = col;
+			lpxOut.sendMessage(msg);
+		}
+	}
+
 	/** Builds the rows (display) and the table of the audio thread, binds the handles. */
 	void rebuild() {
 		dirty = false;
@@ -1281,6 +1413,7 @@ struct MapX : Module {
 		json_t* root = json_object();
 		json_object_set_new(root, "preset", json_integer(preset));
 		json_object_set_new(root, "engine", json_integer(engineSel));
+		json_object_set_new(root, "leds", json_boolean(ledsOn));
 		json_object_set_new(root, "autoPicked", json_boolean(true));
 		for (int d = 0; d < NDEV; d++)
 			json_object_set_new(root, string::f("midi%d", d).c_str(), midiIn[d].toJson());
@@ -1304,6 +1437,7 @@ struct MapX : Module {
 	void dataFromJson(json_t* root) override {
 		if (json_t* j = json_object_get(root, "preset"))
 			preset = clamp((int) json_integer_value(j), 0, NUM_PRESETS - 1);
+		ledsOn = !json_is_false(json_object_get(root, "leds"));
 		if (json_t* j = json_object_get(root, "engine"))
 			engineSel = clamp((int) json_integer_value(j), 0, NUM_ENGINES - 1);
 		autoPicked = true;
@@ -1697,6 +1831,7 @@ struct MapXWidget : ModuleWidget {
 		if (!m->autoPicked)
 			m->autoPick();
 		m->presetStep();
+		m->ledStep(); // 2.12.0: the Launchpad's lights
 
 		// the buttons (here, on the UI thread: they change the own mappings)
 		bool btn[3];
@@ -1794,6 +1929,7 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1)"));
 		menu->addChild(createMenuLabel("GENRA CHOP: MPD218 bank B SCHLEIFE, bank C the SONG pads"));
 		menu->addChild(createMenuLabel("Launchpad X (both packages, same pads): Custom 1 = channel 1, Custom 2 = channel 2"));
+		menu->addChild(createBoolPtrMenuItem("Launchpad X: light the pads with the states (MUTE, LOCK, PLAY …)", "", &m->ledsOn));
 	}
 };
 

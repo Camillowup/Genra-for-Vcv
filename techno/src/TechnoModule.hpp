@@ -110,7 +110,8 @@ struct GenraTechno : Module {
 		NUM_OUTPUTS
 	};
 	struct TechnoAblauf* song = nullptr; // the page SONG's engine (TechnoAblauf.cpp)
-	enum LightId { NUM_LIGHTS };
+	// 2.1.4: states for the controller's lights (MAP-X sends them to the Launchpad X; no light on the panel)
+	enum LightId { RUN_LIGHT, LIVE_LIGHT, ENUMS(MUTE_LIGHT, 5), ENUMS(LOCK_LIGHT, 5), LOCKALL_LIGHT, NUM_LIGHTS };
 
 	// ---------------------------------------------------------------- what is saved
 	tg::Pattern pat;

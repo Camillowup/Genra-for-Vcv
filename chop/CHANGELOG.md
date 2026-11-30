@@ -3,6 +3,13 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.12.0 (30 Nov 2026, test build, no release)
+- **The Launchpad X lights up:** MAP-X sends GENRA CHOP's states to the pads (Custom 1 and 2): PLAY green while
+  running, MUTE red, LOCK / LOCK ALL / LOCK CHORDS yellow, REC red, MAIN/SONG, PATT/SONG, SONG LOOP and the bank blue,
+  the pattern pads yellow (bright: plays, dim: holds a pattern). Off states get a dim colour of their own. Right-click on
+  MAP-X: on / off. (GENRA CHOP shows the states as lights for MAP-X; nothing changes on its panel.)
+- MAP-X: SONG LOOP on pad 98 (where GENRA TECHNO has LOOP); pad 97 is free for GENRA CHOP.
+
 ### GENRA CHOP 2.11.0 (30 Nov 2026, test build, no release)
 - **MOTIV** in place of the melody's mode (as GENRA TECHNO's MOTIV): the melody is a motif of four bars (motif,
   answer, sequence, close on the root) made from the rules learned from Bastian's MIDI collection (8 groups; AUTO:

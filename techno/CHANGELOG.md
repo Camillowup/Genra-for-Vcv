@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.4 (30 Nov 2026, test build, no release)
+
+- **The Launchpad X lights up:** MAP-X sends GENRA TECHNO's states to the pads: PLAY green while running,
+  PATTERN/LIVE blue in LIVE, MUTE red, LOCK and LOCK ALL yellow. Right-click on MAP-X: on / off.
+
 ## 2.1.3 (30 Nov 2026, test build, no release)
 
 - Shared code: the Follow menu of the instruments says **Follow GENRA CHOP / TECHNO** in every package; list fields

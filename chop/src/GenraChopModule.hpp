@@ -487,6 +487,9 @@ ChopAblauf* songNew(GenraChop* host);
 void songDelete(ChopAblauf* s);
 void songProcess(ChopAblauf* s, GenraChop* host, const engine::Module::ProcessArgs& args);
 void songToggleLoop(ChopAblauf* s); // SONG LOOP from MIDI-MAP (2.10.0)
+/** The page SONG's state for the controller's lights (2.12.0): bank 0..3, SONG mode, loop, the pad playing (in the
+ *  bank, -1: none) and which of the bank's 16 pads hold a pattern (bit per pad). Audio thread (try_lock). */
+void songLeds(ChopAblauf* s, int* bank, bool* songMode, bool* loop, int* playing, uint32_t* used);
 json_t* songToJson(ChopAblauf* s);
 void songFromJson(ChopAblauf* s, json_t* j);
 // every GENRA CHOP alive (GENRA CHOP ABLAUF checks its host here; the epoch changes when one goes)
@@ -570,6 +573,21 @@ struct GenraChop : Module {
 		END_OUTPUT, // the SONG page (Umbau 2026)
 		ROW_OUTPUT,
 		NUM_OUTPUTS
+	};
+	// 2.12.0: states for the controller's lights (MAP-X sends them to the Launchpad X; no light on the panel)
+	enum LightId {
+		RUN_LIGHT,     // running
+		LOCKCH_LIGHT,  // LOCK (the chords)
+		REC_LIGHT,
+		PAGE_LIGHT,    // the page SONG shows
+		SMODE_LIGHT,   // the page SONG in SONG mode (else PATT)
+		SLOOP_LIGHT,   // the song loops
+		ENUMS(SBANK_LIGHT, 4),  // the bank of the page SONG
+		ENUMS(SPAD_LIGHT, 16),  // the pattern pads of that bank: 1 plays, 0.5 holds a pattern, 0 empty
+		ENUMS(MUTE_LIGHT, 5),
+		ENUMS(TLOCK_LIGHT, 5),
+		LOCKALL_LIGHT, // all five locked
+		NUM_LIGHTS
 	};
 	ChopAblauf* song = nullptr; // the SONG page's engine
 
@@ -751,7 +769,7 @@ struct GenraChop : Module {
 	std::atomic<int> undoCount{0};
 
 	GenraChop() {
-		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, 0);
+		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
 		{
 			static const char* TN[5] = {"Drums", "Bass", "Melody", "Pads", "Chop"};
 			for (int t = 0; t < 5; t++) {
@@ -1060,6 +1078,31 @@ struct GenraChop : Module {
 	/** MUTE / LOCK per track (2.10.0): the params are the state (saved with the patch). */
 	bool muted(int t) { return t >= 0 && t < 5 && params[MUTE_PARAM + t].getValue() > 0.5f; }
 	bool locked(int t) { return t >= 0 && t < 5 && params[TLOCK_PARAM + t].getValue() > 0.5f; }
+	/** 2.12.0: the states for the controller's lights (MAP-X reads them and lights the Launchpad X). */
+	void updateLeds() {
+		lights[RUN_LIGHT].setBrightness(running.load() ? 1.f : 0.f);
+		lights[LOCKCH_LIGHT].setBrightness(lockChords ? 1.f : 0.f);
+		lights[REC_LIGHT].setBrightness(rec.load() ? 1.f : 0.f);
+		lights[PAGE_LIGHT].setBrightness(params[PAGE_PARAM].getValue() > 0.5f ? 1.f : 0.f);
+		bool all = true;
+		for (int t = 0; t < 5; t++) {
+			lights[MUTE_LIGHT + t].setBrightness(muted(t) ? 1.f : 0.f);
+			lights[TLOCK_LIGHT + t].setBrightness(locked(t) ? 1.f : 0.f);
+			all = all && locked(t);
+		}
+		lights[LOCKALL_LIGHT].setBrightness(all ? 1.f : 0.f);
+		int bank = 0, playing = -1;
+		bool sm = false, lp = false;
+		uint32_t used = 0;
+		if (song)
+			songLeds(song, &bank, &sm, &lp, &playing, &used);
+		lights[SMODE_LIGHT].setBrightness(sm ? 1.f : 0.f);
+		lights[SLOOP_LIGHT].setBrightness(lp ? 1.f : 0.f);
+		for (int b = 0; b < 4; b++)
+			lights[SBANK_LIGHT + b].setBrightness(b == bank ? 1.f : 0.f);
+		for (int i = 0; i < 16; i++)
+			lights[SPAD_LIGHT + i].setBrightness(i == playing ? 1.f : ((used >> i) & 1) ? 0.5f : 0.f);
+	}
 	/** After NEW ALL / a new style: the locked tracks get back what they had (the chords may be new). */
 	void keepLocked(const Pattern& before) {
 		for (int s = 0; s < LEN; s++) {
@@ -1197,6 +1240,8 @@ struct GenraChop : Module {
 		if (song)
 			songProcess(song, this, args); // the SONG page first: a pattern it hands over is taken below
 		tick++;
+		if ((tick & 255) == 0)
+			updateLeds();
 		// ---- a new sample / break from the worker thread
 		ChopSet* c = incoming.exchange(nullptr);
 		if (c) {

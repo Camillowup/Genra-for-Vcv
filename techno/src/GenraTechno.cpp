@@ -749,6 +749,17 @@ void GenraTechno::fireStep(float sr) {
 
 void GenraTechno::process(const ProcessArgs& args) {
 	float sr = args.sampleRate;
+	if ((args.frame & 255) == 0) { // 2.1.4: the states MAP-X lights the Launchpad X with
+		lights[RUN_LIGHT].setBrightness(running.load() ? 1.f : 0.f);
+		lights[LIVE_LIGHT].setBrightness(mainMode.load() ? 0.f : 1.f);
+		bool all = true;
+		for (int t = 0; t < 5; t++) {
+			lights[MUTE_LIGHT + t].setBrightness(mute[t] ? 1.f : 0.f);
+			lights[LOCK_LIGHT + t].setBrightness(lock[t] ? 1.f : 0.f);
+			all = all && lock[t];
+		}
+		lights[LOCKALL_LIGHT].setBrightness(all ? 1.f : 0.f);
+	}
 	if (song)
 		songProcess(song, this, args); // the page SONG (its requests are taken below)
 	// ---- PATTERN / LIVE SONG on one button (MAP-X, MIDI-MAP): as the two buttons on the panel

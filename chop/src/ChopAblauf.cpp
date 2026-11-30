@@ -1393,6 +1393,27 @@ ChopAblauf* songNew(GenraChop* host) {
 }
 void songDelete(ChopAblauf* s) { delete s; }
 
+void songLeds(ChopAblauf* s, int* bank, bool* songMode, bool* loop, int* playing, uint32_t* used) {
+	if (!s)
+		return;
+	int b = clamp(s->bank, 0, SLOTS / 16 - 1);
+	*bank = b;
+	*songMode = s->songMode.load();
+	*loop = s->loop;
+	int ps = s->playSlot.load();
+	*playing = (ps >= b * 16 && ps < b * 16 + 16) ? ps - b * 16 : -1;
+	std::unique_lock<std::mutex> lk(s->dataM, std::try_to_lock); // the panel may be editing: then the last bits stay
+	static thread_local uint32_t last = 0;
+	if (lk.owns_lock()) {
+		uint32_t u = 0;
+		for (int i = 0; i < 16; i++)
+			if (s->slots[b * 16 + i].used)
+				u |= 1u << i;
+		last = u;
+	}
+	*used = last;
+}
+
 void songToggleLoop(ChopAblauf* s) {
 	if (s)
 		s->loop = !s->loop;
