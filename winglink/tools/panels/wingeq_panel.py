@@ -80,9 +80,7 @@ for i in range(7):
     p.text(x0 + 1.8, 64.2, name, 1.65, col if i < 6 else wl.TXT, 800, "start", 0.35)
     if i < 6:
         n = i + 1
-        if i in (0, 5):
-            p.sbutton(f"SHV{n}", x0 + CW - 4.0, 63.7)
-            p.text(x0 + CW - 7.6, 64.2, "SHV", 1.2, wl.DIM, 800, "end", 0.2)
+        # (2.12, 1 Dec 2026: no SHV key any more; LOW and HIGH are shelves, a peak only by right-click)
         p.mknob(f"GAIN{n}", cx, 73.1)
         p.text(cx, 80.9, "GAIN", 1.45, wl.TXT, 800, "middle", 0.3)
         p.area(f"VGAIN{n}", cx - 9.0, 81.4, 18.0, 2.4)

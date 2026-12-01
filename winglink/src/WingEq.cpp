@@ -117,6 +117,15 @@ static void coeffs(Shape s, double f, double g, double q, double* b, double* a) 
 
 struct CurveWidget : Widget {
 	WingEq* module = nullptr;
+	// 2.12 (1 Dec 2026): the bands' points can be dragged: left / right FREQ, up / down GAIN, the wheel Q, double-click
+	// 0 dB, Shift fine; undo with Ctrl+Z (Rack's history). A band with a cable at GAIN / FREQ: not that way.
+	float gx0 = 0.f, gx1 = 1.f, gmid = 0.f, gdbs = 1.f; // the picture's geometry (from the last drawing)
+	float ptX[NBAND] = {}, ptY[NBAND] = {};
+	bool ptShown = false;
+	int drag = -1, lastHit = -1;
+	Vec dragPos;
+	float dragG0 = 0.f, dragF0 = 0.f, dragQ0 = 0.f;
+	float dragY0 = 0.f;
 	static const int NP = 160;
 	float fx(float f, float x0, float x1) { return x0 + std::log10(f / 20.f) / 3.f * (x1 - x0); }
 	// the curves as they were worked out last (for the knobs in seen)
@@ -126,6 +135,113 @@ struct CurveWidget : Widget {
 	float bandC[NBAND][NP + 1] = {}; // each band (dB)
 	float totC[NP + 1] = {};         // the sum (dB)
 	float pfC[NBAND] = {}, ptC[NBAND] = {};  // the bands' frequencies and the sum there
+	/** The band whose point is near p (−1: none). */
+	int bandAt(Vec p) {
+		if (!module || !ptShown)
+			return -1;
+		int best = -1;
+		float bd = mm2px(3.f);
+		for (int b = 0; b < NBAND; b++) {
+			float d = std::hypot(p.x - ptX[b], p.y - ptY[b]);
+			if (d < bd)
+				bd = d, best = b;
+		}
+		return best;
+	}
+	bool cable(int b, int k) { return module && module->inputs[b * 3 + k].isConnected(); } // k: 0 GAIN, 1 FREQ, 2 Q
+	void pushUndo(int f, float before, const char* name) {
+		float after = module->params[f].getValue();
+		if (after == before)
+			return;
+		history::ParamChange* h = new history::ParamChange;
+		h->name = name;
+		h->moduleId = module->id;
+		h->paramId = f;
+		h->oldValue = before;
+		h->newValue = after;
+		APP->history->push(h);
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS) {
+			int b = bandAt(e.pos);
+			lastHit = b;
+			if (b >= 0 && !(cable(b, 0) && cable(b, 1))) {
+				drag = b;
+				dragPos = Vec(ptX[b], ptY[b]);
+				dragY0 = ptY[b];
+				dragG0 = module->params[eqG(b)].getValue();
+				dragF0 = module->params[eqF(b)].getValue();
+				e.consume(this);
+				return;
+			}
+		}
+		Widget::onButton(e);
+	}
+	void onDragMove(const DragMoveEvent& e) override {
+		if (drag < 0 || !module || e.button != GLFW_MOUSE_BUTTON_LEFT)
+			return;
+		Vec d = e.mouseDelta.div(getAbsoluteZoom());
+		if ((APP->window->getMods() & RACK_MOD_MASK) == GLFW_MOD_SHIFT)
+			d = d.mult(0.2f);
+		dragPos = dragPos.plus(d);
+		if (!cable(drag, 1)) {
+			float t = clamp((dragPos.x - gx0) / std::max(1.f, gx1 - gx0), 0.f, 1.f);
+			float hz = 20.f * std::pow(1000.f, t);
+			module->params[eqF(drag)].setValue(clamp(eqParam(eqF(drag), hz), 0.f, 1.f));
+		}
+		if (!cable(drag, 0)) {
+			float g = dragG0 - (dragPos.y - dragY0) / std::max(0.01f, gdbs);
+			module->params[eqG(drag)].setValue(clamp(g, -15.f, 15.f));
+		}
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (drag >= 0 && module) {
+			history::ComplexAction* c = new history::ComplexAction;
+			c->name = "move EQ point";
+			for (int k = 0; k < 2; k++) {
+				int f = k == 0 ? eqG(drag) : eqF(drag);
+				float before = k == 0 ? dragG0 : dragF0, after = module->params[f].getValue();
+				if (after == before)
+					continue;
+				history::ParamChange* h = new history::ParamChange;
+				h->moduleId = module->id;
+				h->paramId = f;
+				h->oldValue = before;
+				h->newValue = after;
+				c->push(h);
+			}
+			if (!c->isEmpty())
+				APP->history->push(c);
+			else
+				delete c;
+		}
+		drag = -1;
+	}
+	void onDoubleClick(const DoubleClickEvent& e) override {
+		int b = lastHit;
+		if (module && b >= 0 && !cable(b, 0)) {
+			float before = module->params[eqG(b)].getValue();
+			module->params[eqG(b)].setValue(0.f);
+			pushUndo(eqG(b), before, "EQ band to 0 dB");
+			e.consume(this);
+			return;
+		}
+		Widget::onDoubleClick(e);
+	}
+	void onHoverScroll(const HoverScrollEvent& e) override {
+		int b = bandAt(e.pos);
+		if (b >= 0 && !cable(b, 2) && e.scrollDelta.y != 0.f) {
+			int f = eqQ(b);
+			float before = module->params[f].getValue();
+			bool fine = (APP->window->getMods() & RACK_MOD_MASK) == GLFW_MOD_SHIFT;
+			float step = (fine ? 0.005f : 0.025f) * (e.scrollDelta.y > 0.f ? 1.f : -1.f);
+			module->params[f].setValue(clamp(before + step, 0.f, 1.f));
+			pushUndo(f, before, "EQ band Q");
+			e.consume(this);
+			return;
+		}
+		Widget::onHoverScroll(e);
+	}
 	void compute() {
 		double bb[NBAND + 2][3], aa[NBAND + 2][3];
 		bool use[NBAND + 2] = {};
@@ -183,6 +299,7 @@ struct CurveWidget : Widget {
 		NVGcontext* vg = args.vg;
 		float x0 = mm2px(6.f), x1 = box.size.x - mm2px(2.5f), top = mm2px(2.f), bot = box.size.y - mm2px(4.f);
 		float mid = (top + bot) / 2, dbs = (bot - top) / 2 / 16.f;
+		gx0 = x0, gx1 = x1, gmid = mid, gdbs = dbs;
 		// grid
 		nvgStrokeWidth(vg, 0.7f);
 		for (float f : {20.f, 50.f, 100.f, 200.f, 500.f, 1000.f, 2000.f, 5000.f, 10000.f, 20000.f}) {
@@ -253,10 +370,19 @@ struct CurveWidget : Widget {
 		nvgStroke(vg);
 		nvgRestore(vg);
 		// the bands' points
+		ptShown = on;
 		if (on) {
 			const char* lb[NBAND] = {"L", "1", "2", "3", "4", "H"};
 			for (int b = 0; b < NBAND; b++) {
 				float x = fx(clamp(pf[b], 20.f, 20000.f), x0, x1), y = mid - ptC[b] * dbs;
+				ptX[b] = x, ptY[b] = y;
+				if (b == drag) {
+					nvgBeginPath(vg);
+					nvgCircle(vg, x, y, mm2px(2.4f));
+					nvgStrokeColor(vg, WHITE);
+					nvgStrokeWidth(vg, 1.f);
+					nvgStroke(vg);
+				}
 				nvgBeginPath(vg);
 				nvgCircle(vg, x, y, mm2px(1.5f));
 				nvgFillColor(vg, BAND_COLOURS[b]);
@@ -271,6 +397,15 @@ struct CurveWidget : Widget {
 			     NVG_ALIGN_CENTER, 0.4f);
 		else if (module && !on)
 			text(vg, boldFont(), box.size.x / 2, mid - mm2px(9.f), "EQ OFF", 8.f, FAINT, NVG_ALIGN_CENTER, 0.8f);
+		// while a point is dragged: what it is now
+		if (module && drag >= 0) {
+			float g = module->params[eqG(drag)].getValue();
+			float f = eqValue(eqF(drag), module->params[eqF(drag)].getValue());
+			float q = eqValue(eqQ(drag), module->params[eqQ(drag)].getValue());
+			std::string t = string::f("%s  ·  %s  ·  %+.1f dB  ·  Q %.2f", string::uppercase(BAND_NAMES[drag]).c_str(),
+			                          freqText(f).c_str(), g, q);
+			text(vg, boldFont(), x0 + mm2px(2.f), top + mm2px(3.f), t, 7.f, BAND_COLOURS[drag], NVG_ALIGN_LEFT, 0.4f);
+		}
 		Widget::drawLayer(args, layer);
 	}
 };
@@ -460,8 +595,7 @@ struct WingEqWidget : ModuleWidget {
 			addInput(createInputCentered<PJ301MPort>(mm(cf[b]), module, b * 3 + 1));
 			addInput(createInputCentered<PJ301MPort>(mm(cq[b]), module, b * 3 + 2));
 		}
-		addParam(createLightParamCentered<SmallLatch<0xff, 0x6b, 0x5b>>(mm(L::SHV1), module, EQ_LSHV, WingEq::LSHV_LIGHT));
-		addParam(createLightParamCentered<SmallLatch<0xb4, 0x8c, 0xff>>(mm(L::SHV6), module, EQ_HSHV, WingEq::HSHV_LIGHT));
+		// (2.12: no SHV keys any more: LOW and HIGH are shelves, a peak only by right-click; the params stay)
 		addParam(createLightParamCentered<SmallLatch<0xb8, 0xf2, 0x3a>>(mm(L::LC_ON), module, EQ_LC, WingEq::LC_LIGHT));
 		addParam(createLightParamCentered<SmallLatch<0xb8, 0xf2, 0x3a>>(mm(L::HC_ON), module, EQ_HC, WingEq::HC_LIGHT));
 		addParam(createParamCentered<GSmallKnob>(mm(L::LCF), module, EQ_LCF));
@@ -485,6 +619,13 @@ struct WingEqWidget : ModuleWidget {
 		if (!m)
 			return;
 		appendLinkMenu(menu, m);
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuLabel("LOW and HIGH are shelves (SHV)"));
+		menu->addChild(createCheckMenuItem("LOW as a peak (PEQ)", "", [=]() { return m->params[EQ_LSHV].getValue() < 0.5f; },
+		                                   [=]() { m->params[EQ_LSHV].setValue(m->params[EQ_LSHV].getValue() < 0.5f ? 1.f : 0.f); }));
+		menu->addChild(createCheckMenuItem("HIGH as a peak (PEQ)", "", [=]() { return m->params[EQ_HSHV].getValue() < 0.5f; },
+		                                   [=]() { m->params[EQ_HSHV].setValue(m->params[EQ_HSHV].getValue() < 0.5f ? 1.f : 0.f); }));
+		menu->addChild(createMenuLabel("The curve: drag a point (FREQ / GAIN), wheel: Q, double-click: 0 dB, Shift: fine"));
 		menu->addChild(createMenuLabel("The channel: click the display, or ◀ ▶"));
 		menu->addChild(createMenuLabel("WING-EQ shows the WING's STD EQ (other EQ models: switch to STD on the WING)"));
 	}

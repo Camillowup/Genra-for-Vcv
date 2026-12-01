@@ -246,6 +246,12 @@ struct WingLink : Module {
 	std::atomic<bool> mirrorNow{false};  // MIRROR pressed: take the WING's routing (and everything else)
 	int mirrorA = 0, mirrorB = NT;       // (control thread) the strips MIRROR takes (all, or one WING-LINK X's)
 	dsp::BooleanTrigger xMirrorTs[NXM];
+	dsp::BooleanTrigger xSyncTs[NXM]; // 2.12: SYNC on a WING-LINK X
+	int syncA = 0, syncB = NT;        // (control thread) the strips SYNC sends: all, or one WING-LINK X's
+	float xSyncFlash[NXM] = {};
+	// 2.12: strips that came (a WING-LINK X put in): their values come from the WING, nothing of theirs goes out first
+	bool stripSeen[NT] = {};
+	bool stripSeenInit = false;
 	// 2.11: stereo pairs (ST): strips 2p and 2p+1 are one WING channel. slotCache[s]: the WING channels before strip s
 	// (a pair's right strip is none); updated in the control tick
 	int slotCache[NT + 1] = {};
@@ -2054,8 +2060,22 @@ struct WingLink : Module {
 			wingStart = by8 ? std::min(41, ((wingStart - 1) / 8 + 1) * 8 + 1) : wingStart + 1;
 			resetSync();
 		}
-		if (syncT.process(params[SYNC_PARAM].getValue() > 0.f))
+		if (syncT.process(params[SYNC_PARAM].getValue() > 0.f)) {
+			syncA = 0, syncB = NT;
 			syncNow = true;
+		}
+		// 2.12: a WING-LINK X's own SYNC: only its 8 strips
+		for (int k = 0; k < NXM; k++) {
+			WingLinkX* x = xm(k);
+			if (x && xSyncTs[k].process(x->params[WingLinkX::SYNC_PARAM].getValue() > 0.f)) {
+				syncA = NSM + NS * k, syncB = NSM + NS * (k + 1);
+				syncNow = true;
+				xSyncFlash[k] = 0.3f;
+			}
+			xSyncFlash[k] = std::max(0.f, xSyncFlash[k] - dt);
+			if (x)
+				x->lights[WingLinkX::SYNC_LIGHT].setBrightness(xSyncFlash[k] > 0.f ? 1.f : 0.f);
+		}
 		if (mirrorT.process(params[MIRROR_PARAM].getValue() > 0.f))
 			mirrorNow = true;
 		// MIRROR (WING › RACK): read everything again, and the channels' sources; then the routing (checkRouting)
@@ -2098,6 +2118,23 @@ struct WingLink : Module {
 					ml->params[pid(jl, f)].setValue(vr);  // (the right one moved)
 				else
 					mr->params[pid(jr, f)].setValue(vl);
+			}
+		}
+		// 2.12 (bug: a WING-LINK X put in pulled the WING's faders up to its own 0 dB): a strip that came takes its
+		// values from the WING. Everything is read again (resetSync takes the panels as they are, sends nothing).
+		{
+			bool came = false;
+			for (int s = 0; s < NT; s++) {
+				int j;
+				bool here = owner(s, &j) != nullptr;
+				if (here && !stripSeen[s] && stripSeenInit)
+					came = true;
+				stripSeen[s] = here;
+			}
+			stripSeenInit = true;
+			if (came) {
+				resetSync();
+				logLine("--   a WING-LINK X came: its strips take the WING's values (read again)");
 			}
 		}
 		// the strips
@@ -2190,11 +2227,14 @@ struct WingLink : Module {
 
 		// SYNC: the AUDIO jacks are routed from here (START CH now); names, colours, icons of the strips shown go out
 		if (syncNow.exchange(false)) {
-			syncFlash = 0.3f;
+			int sA = clamp(syncA, 0, NT), sB = clamp(syncB, sA, NT);
+			syncA = 0, syncB = NT; // (a SYNC from elsewhere, e.g. a menu: all strips)
+			if (sA == 0 && sB == NT)
+				syncFlash = 0.3f;
 			fresh = false;
 			routeWrong = false;
 			audioStart = wingStart.load();
-			for (int s = 0; s < NT; s++) {
+			for (int s = sA; s < sB; s++) {
 				int j;
 				if (!owner(s, &j))
 					continue;
@@ -2220,7 +2260,7 @@ struct WingLink : Module {
 			}
 			{
 				std::lock_guard<std::mutex> lock(metaMutex);
-				for (int s = 0; s < NT; s++) {
+				for (int s = sA; s < sB; s++) {
 					if (!active(s))
 						continue;
 					// (whether the channel is linked to its source is asked with everything else below: resetSync;
@@ -2943,6 +2983,7 @@ WingLinkX::WingLinkX() {
 		configSwitch(ST_PARAM + p, 0.f, 1.f, 0.f, string::f("Strips %d + %d of this X: stereo (linked, one WING channel)", 2 * p + 1, 2 * p + 2),
 		             {"Off (two mono strips)", "On (stereo pair)"});
 	configButton(MIRROR_PARAM, "MIRROR: take its 8 strips from the WING (names, faders, routing, stereo)");
+	configButton(SYNC_PARAM, "SYNC: its 8 strips' names, colours, icons and USB routing to the WING, then read its faders back");
 	noRandomize(this);
 }
 json_t* WingLinkX::dataToJson() {
@@ -4177,6 +4218,10 @@ struct WingLinkXWidget : ModuleWidget {
 		addStrips(this, module, [module]() { return NSM + NS * (module ? clamp(module->chainPos.load(), 0, NXM - 1) : 0); }, NS,
 		          [module]() { return module ? module->hostSafe() : nullptr; }, WingLinkX::COL_PARAM,
 		          WingLinkX::ICON_PARAM, WingLinkX::ST_PARAM);
+		// 2.12: its own SYNC (its 8 strips, RACK › WING), where WING-LINK has it
+		addParam(createLightParamCentered<VCVLightBezel<ColorLight<0xff, 0x6b, 0x5b>>>(mm(wllayout::wlx::SYNC), module,
+		                                                                               WingLinkX::SYNC_PARAM,
+		                                                                               WingLinkX::SYNC_LIGHT));
 		// 2.11: its own MIRROR (its 8 strips)
 		addParam(createLightParamCentered<VCVLightBezel<ColorLight<0x3d, 0xc9, 0xff>>>(mm(wllayout::wlx::MIRROR), module,
 		                                                                               WingLinkX::MIRROR_PARAM,

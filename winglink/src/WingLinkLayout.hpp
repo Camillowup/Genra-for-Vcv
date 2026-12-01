@@ -257,7 +257,8 @@ static const float VU16[4] = {305.250f, 41.000f, 1.200f, 38.000f};
 namespace wlx {
 static const float DOWN[2] = {84.500f, 15.400f};
 static const float UP[2] = {102.000f, 15.400f};
-static const float MIRROR[2] = {111.700f, 15.400f};
+static const float SYNC[2] = {111.700f, 15.400f};
+static const float MIRROR[2] = {125.500f, 15.400f};
 static const float FADER1[2] = {16.800f, 60.000f};
 static const float PAN1[2] = {26.550f, 42.000f};
 static const float FX1_1[2] = {26.550f, 52.000f};

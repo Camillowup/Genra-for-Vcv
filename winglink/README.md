@@ -79,8 +79,9 @@ these after 90 days; releases stay.
 - **MIRROR** (WING › Rack): reads everything from the WING again – names, colours, icons, faders, mutes – and takes over
   the routing: a channel on USB gets its sound from Rack through exactly that USB input; a stereo channel becomes a
   stereo pair. Channels on the WING's own inputs (e.g. CH 13–16 on LCL 1–4) **keep them**: their AUDIO jack stays
-  free and SYNC leaves them alone (right-click › USB channels undoes that). Each WING-LINK X has a MIRROR of its own
-  for its 8 tracks; MIRROR on WING-LINK takes the whole chain.
+  free and SYNC leaves them alone (right-click › USB channels undoes that). Each WING-LINK X has a SYNC and a MIRROR
+  of its own for its 8 tracks (in the same places as on WING-LINK); SYNC and MIRROR on WING-LINK take the whole chain.
+- A WING-LINK X put in takes the WING's values for its tracks (nothing of it is sent first).
 - **Stereo pairs (ST)**: the switch **ST** between two tracks (1|2, 3|4 …) makes them one stereo channel on the WING
   with one fader (source two USB inputs, e.g. USB 9/10). In Rack the jacks become **AUDIO L** and **AUDIO R**; both
   tracks keep their controls and move together. One display spans both tracks (STEREO, L + R LINKED). The tracks after
@@ -126,11 +127,13 @@ these after 90 days; releases stay.
 
 ![WING-EQ](docs/panels/wingeq.png)
 
-- The **standard EQ (STD)** of a WING channel: LOW, BAND 1–4, HIGH with GAIN, FREQ and Q, LOW and HIGH as shelf or
-  peak (**SHV**), plus the channel's **LO CUT** and **HI CUT**. All both ways.
-- At the top the **curve**, computed from the knobs; each band a coloured dot.
-- **Channel**: ◀ ▶ pages through CH 1–40 and AUX 1–8. Click the display: follow a track of WING-LINK, follow the channel
-  picked with **SELECT** on the WING, or pick a channel.
+- The **standard EQ (STD)** of a WING channel: LOW, BAND 1–4, HIGH with GAIN, FREQ and Q, LOW and HIGH as shelves
+  (a peak by right-click), plus the channel's **LO CUT** and **HI CUT**. All both ways.
+- At the top the **curve**, computed from the knobs; each band a coloured dot. **Drag a dot**: left / right FREQ,
+  up / down GAIN; mouse wheel on it: Q; double-click: 0 dB; Shift: fine; Ctrl+Z undoes. While dragging, the display
+  shows the band's values. (A cable at the band's GAIN or FREQ: that direction stays with the cable.)
+- **Channel**: a new WING-EQ follows the channel picked with **SELECT** on the WING. Click the display: follow a track
+  of WING-LINK, follow SELECT, or pick a channel; ◀ ▶ pages through CH 1–40 and AUX 1–8.
 - **ON** switches the EQ, **FLAT** sets all gains to 0 dB.
 - **CV**: GAIN ±5 V = ±15 dB, FREQ / Q / LO CUT / HI CUT 0–10 V, EQ ON as a gate.
 - If the channel uses another EQ model on the WING (SOUL, E88 …), the display warns: WING-EQ only controls the STD EQ.

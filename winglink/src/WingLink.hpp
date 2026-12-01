@@ -211,8 +211,8 @@ struct WingLinkX : Satellite {
 	// Umbau 2026 (MIDI-MAP): STEP, and per strip the colour and icon (the scribble strip's click), appended
 	// 2.11: per pair of strips ST (stereo, linked), MIRROR (WING › RACK, its 8 strips), appended
 	enum ParamId { DOWN_PARAM = NS * NF, UP_PARAM, XSTEP_PARAM, ENUMS(COL_PARAM, NS), ENUMS(ICON_PARAM, NS), ENUMS(ST_PARAM, NS / 2),
-		           MIRROR_PARAM, NUM_PARAMS };
-	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, MIRROR_LIGHT = SOLO_LIGHT + NS, NUM_LIGHTS };
+		           MIRROR_PARAM, SYNC_PARAM, NUM_PARAMS }; // 2.12: SYNC (RACK › WING, its 8 strips), appended
+	enum LightId { MUTE_LIGHT, SOLO_LIGHT = MUTE_LIGHT + NS, MIRROR_LIGHT = SOLO_LIGHT + NS, SYNC_LIGHT, NUM_LIGHTS };
 	std::atomic<int> xStart{-1};  // its first WING input (1..48); −1: follows WING-LINK (its START CH + 16 + 8 per X before it)
 	std::atomic<int> chainPos{0}; // (UI) its place in the chain: 0 docked to WING-LINK, 1 docked to that X …
 	std::atomic<int> xStep{8};    // START CH − / + move by 1 or 8
@@ -248,7 +248,7 @@ struct WingEq : Satellite {
 	enum InputId { CV_LC = NBAND * 3, CV_HC, CV_ON, NUM_INPUTS };  // band b: b * 3 + 0 GAIN, 1 FREQ, 2 Q
 	enum LightId { ON_LIGHT, LSHV_LIGHT, HSHV_LIGHT, LC_LIGHT, HC_LIGHT, NUM_LIGHTS };
 	enum Mode { M_STRIP, M_FIXED, M_SELECT };
-	std::atomic<int> mode{M_STRIP};
+	std::atomic<int> mode{M_SELECT}; // (2.12: new ones follow SELECT on the WING; saved patches keep theirs)
 	std::atomic<int> strip{0};       // (M_STRIP) the strip of WING-LINK (0..15) whose channel it shows
 	std::atomic<int> fixedKey{101};  // (M_FIXED) the channel: type * 100 + number (101: CH 1)
 	std::atomic<int> shownKey{-1};   // (the engine) the channel shown; −1: none (not a channel)
@@ -308,7 +308,7 @@ struct WingDyn : Satellite {
 	enum InputId { CV_G_THR, CV_G_RANGE, CV_G_ON, CV_G_ATT, CV_G_REL,
 		           CV_C_THR, CV_C_RATIO, CV_C_GAIN, CV_C_MIX, CV_C_KNEE, CV_C_ATT, CV_C_REL, CV_C_ON, NUM_INPUTS };
 	enum LightId { GON_LIGHT, CON_LIGHT, DET_LIGHT, ENV_LIGHT, AUTO_LIGHT, NUM_LIGHTS };
-	std::atomic<int> mode{WingEq::M_STRIP};
+	std::atomic<int> mode{WingEq::M_SELECT}; // (2.12: as WING-EQ)
 	std::atomic<int> strip{0};
 	std::atomic<int> fixedKey{101};
 	std::atomic<int> shownKey{-1};

@@ -1,5 +1,18 @@
 # WING-LINK – Änderungen
 
+## 2.12.0 (1. Dez. 2026, Zweig `umbau`, kein Release)
+
+- **WING-LINK X hat einen eigenen SYNC** (Rack › WING, nur seine 8 Spuren: Namen, Farben, Icons, USB-Routing,
+  Stereo-Paare), mit Lämpchen; MIRROR rückt nach rechts – beides sitzt wie am Hauptmodul. Per MIDI-MAP lernbar.
+- **Fehler behoben:** Ein eingefügter WING-LINK X zog die Fader an der WING auf seine 0 dB. Jetzt übernehmen neu
+  erscheinende Spuren die Werte der WING (alles wird neu gelesen, nichts von ihnen geht zuerst hinaus).
+- **WING-EQ:** Die Punkte im Display lassen sich ziehen – links/rechts FREQ, hoch/runter GAIN, Mausrad Q, Doppelklick
+  0 dB, Shift fein, Strg+Z macht es rückgängig; beim Ziehen steht der Wert im Display (z. B. BAND 2 · 1.2 kHz ·
+  +4.5 dB). Steckt ein Kabel an GAIN / FREQ des Bands, geht diese Richtung nicht.
+- **WING-EQ:** Die SHV-Taster sind weg, LOW und HIGH sind Shelf; Peak nur per Rechtsklick (LOW / HIGH as a peak).
+- **WING-EQ und WING-DYN** folgen neu eingefügt dem an der WING angewählten Kanal (SELECT); gespeicherte Patches
+  behalten ihre Einstellung.
+
 ## 2.11.0 (27. Nov. 2026, Zweig `umbau`, kein Release)
 
 - **Stereo-Paare**: Schalter **ST** zwischen zwei Spuren (1|2, 3|4 …, auf WING-LINK und WING-LINK X). An: die zwei
