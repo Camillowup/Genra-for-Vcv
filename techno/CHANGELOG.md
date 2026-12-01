@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.1 (1 Dec 2026, test build, no release)
+
+- **MOTIV:** notes beyond the motif's range move by octaves into it instead of being clamped to its edge (a clamped
+  note could leave the scale; as GENRA CHOP 2.11.0).
+- **BLANK TECHNO:** **light blue** blinks with STAB (STAB's colour in GRID and the other modules), orange stays lit.
+
 ## 2.3.0 (1 Dec 2026, test build, no release)
 
 - **MOTIV (2.2.x, branch motiv) and the Launchpad lights (2.1.2–2.1.4) together** in one build (branch umbau).

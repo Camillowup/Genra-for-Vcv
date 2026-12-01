@@ -1445,6 +1445,37 @@ void songRequest(ChopAblauf* s, int what) {
 }
 bool songIsMode(ChopAblauf* s) { return s && s->songMode.load(); }
 
+void songStrip(ChopAblauf* s, SongStrip& out) {
+	out = SongStrip();
+	if (!s)
+		return;
+	{
+		std::lock_guard<std::mutex> lk(s->dataM);
+		for (const Row& r : s->rows) {
+			out.part.push_back(s->partOf(r.slot));
+			out.bars.push_back(std::max(1, r.bars));
+		}
+	}
+	out.playing = s->playing.load() && s->songMode.load();
+	out.cur = out.playing ? s->curRow.load() : -1;
+	out.bar = s->barInRow.load();
+}
+
+void songJumpRow(ChopAblauf* s, int row) {
+	if (!s)
+		return;
+	int n;
+	{
+		std::lock_guard<std::mutex> lk(s->dataM);
+		n = (int) s->rows.size();
+	}
+	if (n <= 0)
+		return;
+	s->selRow = clamp(row, 0, n - 1);
+	s->songMode = true;
+	s->reqPlay = 1;
+}
+
 namespace {
 
 /** A param of GENRA CHOP that acts when MIDI-MAP presses it (no control of its own on the panel). */

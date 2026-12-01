@@ -146,6 +146,13 @@ void genMotiv(Pattern& p, const GenSettings& g, uint32_t seed) {
 	if (base > 66)
 		base -= 12;
 	int lo = base - 2, hi = base + span;
+	auto fold = [&](int v) { // into the range by octaves (clamping would leave the scale; as GENRA CHOP 2.11.0)
+		while (v > hi)
+			v -= 12;
+		while (v < lo)
+			v += 12;
+		return v;
+	};
 	auto pickDeg = [&](const float* w) {
 		float ww[12];
 		for (int d = 0; d < 12; d++)
@@ -212,7 +219,7 @@ void genMotiv(Pattern& p, const GenSettings& g, uint32_t seed) {
 		}
 		if (i % 8 == 0 && p.chordN[1] > 0 && r.chance(0.6f))
 			v = nearestChordTone(p, 1, v);
-		pitch[1][i] = std::max(lo, std::min(hi, v));
+		pitch[1][i] = fold(v);
 		deg = ((pitch[1][i] - p.key) % 12 + 12) % 12;
 	}
 	// SEQUENCE: the motif a few scale steps up (VARY: some notes new)
@@ -235,9 +242,7 @@ void genMotiv(Pattern& p, const GenSettings& g, uint32_t seed) {
 		}
 		if (i % 8 == 0 && p.chordN[2] > 0 && r.chance(0.5f))
 			v = nearestChordTone(p, 2, v);
-		while (v > hi)
-			v -= 12;
-		pitch[2][i] = std::max(lo, v);
+		pitch[2][i] = fold(v);
 		deg = ((pitch[2][i] - p.key) % 12 + 12) % 12;
 	}
 	// CLOSE: the answer's start, then the root

@@ -65,8 +65,10 @@ origin and license texts in `licenses/`.
 chops still ringing), PLAY starts at bar 1 (when nothing is patched into the RUN input). **BPM**, **SWING** (50 %
 straight to 75 %) and **CHOP** (volume of the chops). The break has a module of its own, **BREAK** (see below).
 
-**Display:** era and style, tempo, key (a `*` means: set by hand), swing, bar; below that the sample (name, number of
-chops, whether the key comes from the sample) or the progress of the analysis.
+**Display:** on the left the part, the style, tempo, key (a `*` means: set by hand), swing, bar and the sample (name,
+number of chops) or the progress of the analysis. On the right the **track lanes**: the 16 steps of the bar that plays
+for D (drums), B (bass), M (MOTIV), P (pads) and C (chop) – so you see at a glance whether a track plays anything (if
+not: NEW). Along the bottom the **song** of the page SONG; click a part to jump there.
 
 **ERA / STYLE / KEY:** click = list, mouse wheel = scroll. 29 styles by decade:
 - **80s:** Electro Rap, Old School Boom Bap, Golden Age, Miami Bass, New Jack Swing

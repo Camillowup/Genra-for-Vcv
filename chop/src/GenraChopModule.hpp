@@ -490,6 +490,16 @@ void songToggleLoop(ChopAblauf* s); // SONG LOOP from MIDI-MAP (2.10.0)
 /** The page SONG's state for the controller's lights (2.12.0): bank 0..3, SONG mode, loop, the pad playing (in the
  *  bank, -1: none) and which of the bank's 16 pads hold a pattern (bit per pad). Audio thread (try_lock). */
 void songLeds(ChopAblauf* s, int* bank, bool* songMode, bool* loop, int* playing, uint32_t* used);
+/** 2.14.0, the display's song strip (UI thread): the song list's rows (part, -1: an original pattern; bars), the row
+ *  playing (-1: none), the bar in it, whether the song plays (SONG mode). */
+struct SongStrip {
+	std::vector<int> part, bars;
+	int cur = -1, bar = 0;
+	bool playing = false;
+};
+void songStrip(ChopAblauf* s, SongStrip& out);
+/** 2.14.0: a click on the strip: the song from this row (at once when stopped, else from the next bar). */
+void songJumpRow(ChopAblauf* s, int row);
 json_t* songToJson(ChopAblauf* s);
 void songFromJson(ChopAblauf* s, json_t* j);
 // every GENRA CHOP alive (GENRA CHOP ABLAUF checks its host here; the epoch changes when one goes)
@@ -745,6 +755,9 @@ struct GenraChop : Module {
 	std::atomic<int> lastPad{-1};
 	std::atomic<uint32_t> lastPadTick{0};
 	std::atomic<uint32_t> chopHits{0}; // every chop played (the BLANK panel blinks with it, 2.13.0)
+	// 2.14.0: the display's track lanes: per track the 16 steps of the bar that plays (bit per step), the step
+	std::atomic<uint16_t> laneBits[NUM_TRACKS];
+	std::atomic<int> laneStep{-1};
 	uint32_t tick = 0;
 	midi::InputQueue midiIn;
 	// MIDI learn: the controllers (read by the panel, see MidiLearn.hpp); notes learned as controls skip the pads
@@ -770,6 +783,8 @@ struct GenraChop : Module {
 	std::atomic<int> undoCount{0};
 
 	GenraChop() {
+		for (auto& b : laneBits)
+			b = 0;
 		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
 		{
 			static const char* TN[5] = {"Drums", "Bass", "Melody", "Pads", "Chop"};
@@ -1049,6 +1064,32 @@ struct GenraChop : Module {
 			schedule(kind, idx, sT, offOf(sT), 0);
 		if (on(nT) && offOf(nT) < 0.f)
 			schedule(kind, idx, nT, offOf(nT), (int) stepPeriod);
+	}
+	/** 2.14.0: for the display, per track what this bar (of loop step s) plays, in the track's own length. */
+	void publishLanes(int s, bool playing) {
+		int b0 = s - (s % STEPS);
+		for (int t = 0; t < NUM_TRACKS; t++) {
+			uint16_t bits = 0;
+			bool off = muted(t) || (t == T_CHOP && pat.loop);
+			for (int i = 0; i < STEPS && !off; i++) {
+				int g = b0 + i;
+				bool on = false;
+				switch (t) {
+					case T_DRUMS:
+						for (int v = 0; v < DRUMS && !on; v++)
+							on = ren.drum[v][g % lenOf(0, v)].vel > 0.f;
+						break;
+					case T_BASS: on = ren.bass[g % lenOf(1, 0)].pitch >= 0; break;
+					case T_MEL: on = ren.mel[g % lenOf(2, 0)].pitch >= 0; break;
+					case T_PAD: on = ren.pad[g % lenOf(3, 0)].pitch[0] >= 0; break;
+					default: on = ren.chop[g % lenOf(4, 0)].pad >= 0; break;
+				}
+				if (on)
+					bits |= (uint16_t) (1u << i);
+			}
+			laneBits[t].store(bits, std::memory_order_relaxed);
+		}
+		laneStep.store(playing ? s % STEPS : -1, std::memory_order_relaxed);
 	}
 	void queueStep(int s) {
 		for (int v = 0; v < DRUMS; v++)
@@ -1555,8 +1596,11 @@ struct GenraChop : Module {
 				}
 			}
 			queueStep(s);
+			publishLanes(s, true);
 			loopTick(sr);
 		}
+		else if (!run && (tick & 2047) == 0)
+			publishLanes(0, false); // stopped: the first bar (PLAY starts there)
 		{
 			int sp = step.load();
 			float pp = (sp >= 0 && run) ? sp + std::min(0.999f, sinceTick / std::max(1.f, stepPeriod)) : -1.f;

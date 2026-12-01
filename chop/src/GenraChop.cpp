@@ -159,6 +159,42 @@ struct HHPad : widget::OpaqueWidget {
 struct HHLcd : widget::Widget {
 	GenraChop* module = nullptr;
 	std::string learnText; // MIDI learn waiting (set by the panel)
+	// 2.14.0 (sketch 1 Dec 2026, variant A): the text on the left, the track lanes on the right, the song along the bottom
+	const float TEXT_W = 146.f, LANE_X = 152.f, LANE_W = 108.f, LANE_Y = 2.f, LANE_H = 27.f;
+	const float SONG_X = 3.f, SONG_Y = 32.5f, SONG_H = 6.f;
+
+	/** The row of the song strip under x (-1: none). */
+	int rowAt(float x, const SongStrip& st) const {
+		int total = 0;
+		for (int b : st.bars)
+			total += b;
+		if (total <= 0)
+			return -1;
+		float w = box.size.x - 2 * SONG_X;
+		float f = clamp((x - SONG_X) / w, 0.f, 0.9999f);
+		int bar = (int) (f * total), acc = 0;
+		for (size_t i = 0; i < st.bars.size(); i++) {
+			acc += st.bars[i];
+			if (bar < acc)
+				return (int) i;
+		}
+		return -1;
+	}
+	void onButton(const ButtonEvent& e) override {
+		if (module && e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && e.pos.y >= SONG_Y - 1.5f &&
+		    e.pos.y <= SONG_Y + SONG_H + 1.5f) {
+			SongStrip st;
+			songStrip(module->song, st);
+			int r = rowAt(e.pos.x, st);
+			if (r >= 0) {
+				songJumpRow(module->song, r);
+				e.consume(this);
+				return;
+			}
+		}
+		Widget::onButton(e);
+	}
+
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
 		nvgBeginPath(vg);
@@ -166,25 +202,25 @@ struct HHLcd : widget::Widget {
 		nvgFillColor(vg, C_LCD);
 		nvgFill(vg);
 		auto f = lcdFont();
-		std::string l1 = "90s > EAST COAST BOOM BAP", l2 = "92 BPM  F#m  SWING 58%", l3 = "NO SAMPLE - PRESS LOAD";
+		NVGcolor ink2 = nvgRGB(0x3a, 0x4a, 0x2a), dim = nvgRGB(0x8c, 0x9e, 0x70);
+		std::string l1 = "HOOK  EAST COAST BOOM BAP", l2 = "92 BPM  F#m  SW 58%", l3 = "NO SAMPLE - PRESS LOAD";
 		if (module) {
 			const Style& st = module->style();
-			l1 = string::uppercase(string::f("%s > %s", ERA_NAMES[st.era], st.name));
+			l1 = string::uppercase(st.name);
 			int sp = module->songPart.load();
 			if (sp >= 0 && sp < NUM_PARTS)
-				l1 = std::string(PART_NAMES[sp]) + "  " + l1; // the part GENRA CHOP ABLAUF plays
+				l1 = std::string(PART_NAMES[sp]) + "  " + l1; // the part the page SONG plays
 			char kn[16];
 			keyName(module->set.key, kn, sizeof(kn));
+			l2 = string::f("%3.0f BPM  %s%s  SW %2.0f%%", module->bpmNow(), kn, module->set.keyAuto ? "" : "*",
+			               module->params[GenraChop::SWING_PARAM].getValue());
 			int s = module->step.load();
-			l2 = string::f("%3.0f BPM  %s%s  SWING %2.0f%%  %s", module->bpmNow(), kn, module->set.keyAuto ? "" : "*",
-			               module->params[GenraChop::SWING_PARAM].getValue(),
-			               s >= 0 ? string::f("BAR %d.%d", s / STEPS + 1, (s % STEPS) / 4 + 1).c_str() : "STOP");
+			std::string bar = s >= 0 ? string::f("BAR %d.%d", s / STEPS + 1, (s % STEPS) / 4 + 1) : "STOP";
 			const ChopSet* c = module->uiChops.load();
 			if (module->loader->busy)
 				l3 = "ANALYSING SAMPLE...";
 			else if (c)
-				l3 = string::f("SMPL %s  %d CHOPS  KEY:%s", string::uppercase(c->data.name).substr(0, 18).c_str(),
-				               c->info.count, module->set.keyAuto ? "AUTO" : "MAN");
+				l3 = bar + "  " + string::uppercase(c->data.name) + string::f("  %d CH", c->info.count);
 			else {
 				std::lock_guard<std::mutex> lk(module->loader->m);
 				if (!module->loader->err.empty())
@@ -192,16 +228,120 @@ struct HHLcd : widget::Widget {
 				else if (!module->loader->status.empty())
 					l3 = string::uppercase(module->loader->status);
 				else
-					l3 = "NO SAMPLE - PRESS LOAD";
+					l3 = bar + "  NO SAMPLE";
 			}
 			if (module->rec)
 				l3 = "REC  " + l3;
-			if (!learnText.empty())
-				l3 = learnText;
 		}
-		label(vg, f, 6.f, 9.5f, l1, 13.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-		label(vg, f, 6.f, 22.f, l2, 11.5f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-		label(vg, f, 6.f, 33.5f, l3, 10.f, nvgRGB(0x3a, 0x4a, 0x2a), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		// a MIDI learn waiting: the whole display says so
+		if (module && !learnText.empty()) {
+			labelFit(vg, f, 6.f, box.size.y / 2, learnText, 10.f, box.size.x - 12.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+			return;
+		}
+		labelFit(vg, f, 5.f, 7.5f, l1, 10.5f, TEXT_W - 5.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		labelFit(vg, f, 5.f, 17.5f, l2, 9.f, TEXT_W - 5.f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		labelFit(vg, f, 5.f, 26.5f, l3, 7.5f, TEXT_W - 5.f, ink2, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+
+		// ---- the lanes: per track the 16 steps of the bar that plays, the step that plays as a dark column
+		static const char* const LN[NUM_TRACKS] = {"D", "B", "M", "P", "C"};
+		uint16_t bits[NUM_TRACKS];
+		int cur = 5;
+		if (module) {
+			for (int t = 0; t < NUM_TRACKS; t++)
+				bits[t] = module->laneBits[t].load(std::memory_order_relaxed);
+			cur = module->laneStep.load(std::memory_order_relaxed);
+		}
+		else {
+			static const uint16_t demo[NUM_TRACKS] = {0x2491, 0x0509, 0x0c24, 0x0101, 0x29a5};
+			for (int t = 0; t < NUM_TRACKS; t++)
+				bits[t] = demo[t];
+		}
+		float lw = 6.f, sw = (LANE_W - lw) / STEPS, rh = LANE_H / NUM_TRACKS;
+		if (cur >= 0 && cur < STEPS) {
+			nvgBeginPath(vg);
+			nvgRect(vg, LANE_X + lw + cur * sw, LANE_Y, sw, LANE_H);
+			nvgFillColor(vg, ink2);
+			nvgFill(vg);
+		}
+		for (int t = 0; t < NUM_TRACKS; t++) {
+			float y = LANE_Y + t * rh;
+			bool muted = module && module->muted(t);
+			label(vg, f, LANE_X + 1.f, y + rh / 2 + 0.3f, LN[t], 5.6f, muted ? dim : C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+			for (int i = 0; i < STEPS; i++) {
+				float x = LANE_X + lw + i * sw;
+				bool on = bits[t] & (1u << i);
+				bool now = i == cur;
+				nvgBeginPath(vg);
+				if (on)
+					nvgRect(vg, x + 0.5f, y + 0.6f, sw - 1.f, rh - 1.2f);
+				else
+					nvgRect(vg, x + sw / 2 - 0.4f, y + rh / 2 - 0.4f, 0.8f, 0.8f);
+				nvgFillColor(vg, on ? (now ? C_LCD : C_LCDINK) : (now ? C_LCD : dim));
+				nvgFill(vg);
+			}
+		}
+
+		// ---- the song along the bottom: the rows of the page SONG, where it plays; a click jumps there
+		SongStrip st;
+		if (module)
+			songStrip(module->song, st);
+		else {
+			static const int dp[9] = {0, 1, 2, 1, 2, 3, 4, 2, 5}, db[9] = {4, 8, 8, 8, 8, 4, 4, 8, 4};
+			for (int i = 0; i < 9; i++)
+				st.part.push_back(dp[i]), st.bars.push_back(db[i]);
+			st.cur = 2;
+			st.playing = true;
+		}
+		int total = 0;
+		for (int b : st.bars)
+			total += b;
+		float W = box.size.x - 2 * SONG_X;
+		if (total <= 0) {
+			labelFit(vg, f, box.size.x / 2, SONG_Y + SONG_H / 2, "NO SONG  -  MAKE SONG ON THE PAGE SONG", 6.f, W, dim);
+			return;
+		}
+		float x = SONG_X;
+		for (size_t i = 0; i < st.bars.size(); i++) {
+			float w = W * st.bars[i] / total;
+			bool now = st.playing && (int) i == st.cur;
+			int p = st.part[i];
+			// the parts in three shades (the LCD has one ink): HOOK dark, VERSE middle, the others light
+			NVGcolor fill = now ? C_LCDINK : p == P_HOOK ? nvgLerpRGBA(C_LCD, C_LCDINK, 0.55f)
+			                                : p == P_VERSE ? nvgLerpRGBA(C_LCD, C_LCDINK, 0.35f) : dim;
+			nvgBeginPath(vg);
+			nvgRect(vg, x + 0.4f, SONG_Y, std::max(0.6f, w - 0.8f), SONG_H);
+			nvgFillColor(vg, fill);
+			nvgFill(vg);
+			if (now) {
+				nvgBeginPath(vg);
+				nvgRect(vg, x - 0.2f, SONG_Y - 0.7f, w + 0.4f, SONG_H + 1.4f);
+				nvgStrokeColor(vg, C_LCDINK);
+				nvgStrokeWidth(vg, 0.6f);
+				nvgStroke(vg);
+			}
+			if (w > 9.f) {
+				std::string nm = p >= 0 && p < NUM_PARTS ? PART_NAMES[p] : "PATT";
+				if (w < 20.f)
+					nm = nm.substr(0, 1);
+				labelFit(vg, f, x + w / 2, SONG_Y + SONG_H / 2 + 0.3f, nm, 5.f, w - 2.f, now || p == P_HOOK ? C_LCD : C_LCDINK);
+			}
+			x += w;
+		}
+		// where it plays: a small mark over the strip
+		if (st.playing && st.cur >= 0 && st.cur < (int) st.bars.size()) {
+			int before = 0;
+			for (int i = 0; i < st.cur; i++)
+				before += st.bars[i];
+			float pos = (before + std::min(st.bar, st.bars[st.cur] - 1) + 0.5f) / total;
+			float px = SONG_X + W * pos;
+			nvgBeginPath(vg);
+			nvgMoveTo(vg, px - 1.6f, SONG_Y - 2.4f);
+			nvgLineTo(vg, px + 1.6f, SONG_Y - 2.4f);
+			nvgLineTo(vg, px, SONG_Y - 0.6f);
+			nvgClosePath(vg);
+			nvgFillColor(vg, C_LCDINK);
+			nvgFill(vg);
+		}
 	}
 };
 

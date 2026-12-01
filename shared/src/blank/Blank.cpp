@@ -2,8 +2,8 @@
 // BLANK: a blank panel of the GENRA family (1 Dec 2026), in the look of its package (GENRA_LOOK: GENRA CHOP's RETRO or
 // GENRA TECHNO's dark case). Drag its left or right edge: 2, 3 or 4 HP. Its own name down the middle (double-click to
 // type it), a colour in the block at the bottom (click or mouse wheel: the next one). A track colour blinks the block
-// with that track of the package's main module (drums, bass, melody/MOTIV, pads; orange: STAB in GENRA TECHNO, the chop
-// in GENRA CHOP); the other colours stay lit. Width, name, colour and blink are saved with the patch.
+// with that track of the package's main module (drums, bass, melody/MOTIV, pads; light blue: STAB in GENRA TECHNO,
+// orange: the chop in GENRA CHOP); the other colours stay lit. Width, name, colour and blink are saved with the patch.
 //
 // Each package compiles this through its src/shared_Blank.cpp. GENRA CHOP defines GENRA_BLANK_CHOP_HITS there and
 // gives genraChopHits() (its chop track is not in the link hub's outputs).
@@ -35,16 +35,18 @@ static NVGcolor colour(int c) {
 		case C_MELODY: return MELODY;
 		case C_PADS: return PADS;
 		case C_ORANGE: return pick(nvgRGB(0xff, 0x8c, 0x2a), nvgRGB(0xe0, 0x9a, 0x3a));
-		case C_LIGHTBLUE: return pick(nvgRGB(0x6c, 0xc8, 0xff), nvgRGB(0x7f, 0xa8, 0xbf));
+		case C_LIGHTBLUE: return STAB; // (2.3.1: GENRA TECHNO's STAB colour)
 		case C_YELLOW: return pick(nvgRGB(0xf2, 0xd4, 0x3a), nvgRGB(0xd6, 0xb4, 0x4a));
 		case C_GREY: return pick(nvgRGB(0x8a, 0x8d, 0x99), nvgRGB(0x8f, 0x8a, 0x7c));
 		case C_WHITE: return pick(nvgRGB(0xe6, 0xe7, 0xec), nvgRGB(0xf2, 0xef, 0xe6));
 		default: return HIGHLIGHT;
 	}
 }
-/** The colour blinks with a track of the main module. */
+/** The colour blinks with a track of the main module: drums, bass, melody, pads; in GENRA CHOP orange (the chop), in
+ *  GENRA TECHNO light blue (STAB, its colour there; 1 Dec 2026). */
 static bool isTrack(int c) {
-	return c == C_DRUMS || c == C_BASS || c == C_MELODY || c == C_PADS || c == C_ORANGE;
+	bool retro = palette::LOOK == palette::RETRO;
+	return c == C_DRUMS || c == C_BASS || c == C_MELODY || c == C_PADS || (retro ? c == C_ORANGE : c == C_LIGHTBLUE);
 }
 static const char* trackName(int c) {
 	switch (c) {
@@ -52,7 +54,8 @@ static const char* trackName(int c) {
 		case C_BASS: return "bass";
 		case C_MELODY: return "melody (MOTIV)";
 		case C_PADS: return "pads";
-		case C_ORANGE: return palette::LOOK == palette::RETRO ? "chop" : "stab";
+		case C_ORANGE: return "chop";
+		case C_LIGHTBLUE: return "stab";
 		default: return "";
 	}
 }
@@ -123,7 +126,7 @@ struct Blank : Module {
 						for (int i = 0; i < 4 && !g; i++)
 							g = high(gp::PAD_GATE_OUTPUT, i, f);
 						break;
-					case C_ORANGE: // GENRA TECHNO's STAB (a source without it: nothing)
+					case C_LIGHTBLUE: // GENRA TECHNO's STAB (a source without it: nothing)
 						for (int i = 0; i < 4 && !g; i++)
 							g = high(gp::STAB_GATE_OUTPUT, i, f);
 						break;

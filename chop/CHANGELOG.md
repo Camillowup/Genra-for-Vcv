@@ -3,6 +3,13 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.14.0 (1 Dec 2026, test build, no release)
+- **Track lanes and the song in the display** (as GENRA TECHNO 2.2.1; sketch variant A): the text on the left (part,
+  style, tempo, key, swing, bar, sample), on the right the 16 steps of the bar that plays per track (D drums, B bass,
+  M MOTIV, P pads, C chop; muted tracks empty, the step that plays as a dark column), along the bottom the song of the
+  page SONG (its rows in their parts, HOOK dark, VERSE middle; the row that plays framed, a mark where it is). A click
+  on a part of the song jumps there (at once when stopped, else from the next bar; switches to SONG mode).
+
 ### GENRA CHOP 2.13.0 (1 Dec 2026, test build, no release)
 - **New module BLANK CHOP:** a blank panel in the retro look. Drag its left or right edge: 2, 3 or 4 HP. Double-click
   the middle (or right-click › Name) and type its name; it runs down the panel and shrinks when long. Click or turn the

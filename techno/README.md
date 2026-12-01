@@ -209,7 +209,7 @@ keys play the page SONG). It finds GENRA TECHNO and GENRA CHOP (its own package 
 A blank panel in GENRA TECHNO's look. **Drag its left or right edge** for 2, 3 or 4 HP. **Double-click** the middle to
 type its name (right-click › Name works too); long names get smaller. **Click or turn the mouse wheel on the block** at
 the bottom for the next colour: red, drums, bass, melody, pads, orange, light blue, yellow, grey, white. A track colour
-**blinks** the block with that track of GENRA TECHNO (orange: STAB); the other colours stay lit. Right-click: Hide name,
+**blinks** the block with that track of GENRA TECHNO (light blue: STAB, its colour in GRID); the other colours stay lit. Right-click: Hide name,
 Blink with its track, Width. Copy name and colour to another BLANK with right-click › Preset › Copy / Paste.
 
 ## Building
