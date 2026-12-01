@@ -2,6 +2,13 @@
 
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
+## Nächster Bau (gesammelt 01.12.2026, erst auf „bauen“)
+- **MOTIV-Korrektur:** in `techno/src/tg/Motiv.cpp` klemmt `std::max(lo, std::min(hi, v))` Töne an den Rand des
+  Tonumfangs (kann Töne ausserhalb der Tonleiter ergeben); wie in GENRA CHOP 2.11.0 stattdessen um Oktaven verschieben
+  (`fold`). Dabei prüfen, ob `MotivRules.hpp` (techno und chop/src/hh) als eine Kopie nach `shared/` kann.
+- **BLANK TECHNO: STAB blinkt mit Hellblau** (wie STAB in GRID und den TECHNO-Modulen), nicht mit Orange. Orange
+  leuchtet in TECHNO dann ruhig. In GENRA CHOP bleibt Orange = Chop-Spur.
+
 ## Zu testen in Rack
 - 2.3.0 (01.12.2026): MOTIV-Zweig und Launchpad-Lichter in einem Build (Zweig `umbau`) – läuft beides wie vorher?
   Neues Modul BLANK TECHNO: Rand ziehen (2/3/4 HP), Doppelklick und Namen tippen (Enter), Klick/Mausrad aufs
