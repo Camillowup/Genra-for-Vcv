@@ -29,5 +29,8 @@ nach Akkordfolge, Schnitt vor dem Anschlag und Fade am Ende, DRUMS-Groove statt 
 raus, LOOP am Pattern-Ende, ABLAUF LED/LINK – in Rack testen (BREAK mit eigenen Breaks, Hits/Loop/Chop, Replace kit,
 ROLL; PAT-Arten pro Stil; Groove-Modi; LOOP-Umschalten bei laufendem Beat).
 Offen (Details in `README.md`):
+- **Idee (01.12.2026): Behringer BCR32 in MAP-X** – fertige Belegung für GENRA CHOP und GENRA TECHNO, sobald Bastian
+  ihn hat (32 Drückregler mit LED-Ringen, 20 Tasten): Ringe zeigen die Werte (Rückmeldung über MAP-X wie die
+  Launchpad-Lichter), z. B. pro Spur DENS/VARY/OCT…, Drücken = NEW/LOCK. Skizze der Belegung zuerst.
 - FX-Effekte und -Presets nach Gehör feinstimmen (Pegel sind gemessen angeglichen).
 - Der PITCH-Regler verschiebt die Chops, aber noch nicht die erkannten Akkorde für Bass und Pads.

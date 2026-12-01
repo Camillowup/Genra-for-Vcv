@@ -60,6 +60,10 @@ Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
 ## Für später (entschieden, noch nicht gebaut)
 
+- **Idee (01.12.2026): Behringer BCR32 in MAP-X** – fertige Belegung für GENRA CHOP und GENRA TECHNO, sobald Bastian
+  ihn hat (32 Drückregler mit LED-Ringen, 20 Tasten): Ringe zeigen die Werte (Rückmeldung über MAP-X wie die
+  Launchpad-Lichter), z. B. pro Spur DENS/VARY/OCT…, Drücken = NEW/LOCK. Skizze der Belegung zuerst.
+
 - KUGEL: versteckte Parameter BALL X / BALL Y, damit man den Ball mit einem XY-Pad oder Joystick am Controller führen
   kann (beim Loslassen fliegt er mit Schwung weiter).
 
