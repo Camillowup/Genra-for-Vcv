@@ -126,6 +126,11 @@ struct GenSettings {
 	int type[NUM_TRACKS] = {-1, -1, -1, -1, -1};                  // per-track type override (-1: style's)
 	int mode = -1;                                               // scale (SCALES), -1: the style's
 	int feel = -1;                                               // FEEL_FULL / FEEL_HALF, -1: the style's
+	// MOTIV (2.2.0): the LEAD from motifs learned from MIDI songs (Motiv.cpp)
+	int motivGroup = -1;    // motivrules group, -1: the style's (motivGroupOf)
+	float motivVary = 0.5f; // 0: answer and sequence repeat the motif, 1: they go their own way
+	float motivRange = 0.5f; // 0 narrow … 1 wide
+	int motivOct = 0;       // -2 … +2 octaves
 };
 /** The feel the drums are made in (the setting, else the style's). */
 int feelOf(const GenSettings& g);
@@ -142,6 +147,17 @@ int styleType(int style, int track);
 void makeChords(Pattern& p, int style, int key, uint32_t seed, int mode = -1);
 std::string chordName(const Pattern& p, int bar);
 bool inScale(const Pattern& p, int midi);
+
+// ------------------------------------------------------------------ MOTIV (2.2.0, Motiv.cpp)
+// The LEAD is a motif of four bars made from the rules learned from Bastian's MIDI collection (MotivRules.hpp): MOTIF,
+// ANSWER, SEQUENCE, CLOSE (on the root). resolveStep shapes it by the part of the song (sparse in the intro, higher in
+// the drop, only fragments and long notes in the break, shorter in the outro).
+int motivGroupCount();
+const char* motivGroupName(int g);
+/** The group a style's family uses (AUTO). */
+int motivGroupOf(int style);
+/** The LEAD of p as a new motif (seeded: the same seed and settings give the same motif). */
+void genMotiv(Pattern& p, const GenSettings& g, uint32_t seed);
 
 // ------------------------------------------------------------------ the song
 enum Part { P_INTRO, P_GROOVE, P_BUILD, P_DROP, P_BREAK, P_OUTRO, NUM_PARTS };
@@ -176,6 +192,7 @@ struct Ctx {
 	float energy = 0.6f;
 	int64_t songStep = 0;    // 16ths since the start (loops the tracks)
 	uint32_t rnd = 1;        // for the chance of each hit
+	float leadPartDens[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}; // MOTIV: how much of the motif plays in each part (0: none)
 };
 struct DrumFire {
 	uint8_t vel = 0;

@@ -9,26 +9,27 @@ W = 48 * 5.08
 C = {}
 C["S_PAGE_TOP"] = (4, 20.5, 152.5, 36.5)
 C["S_PAGE_LOW"] = (4, 57.5, W - 8, 43.5)
-C["DISP_TIME"] = (5, 21.5, 150, 7.6)
-C["S_SONG"] = (5, 30.6, 74, 25.0)
-C["DISP_SONG"] = (7, 36.2, 70, 18.4)
+# 2.2.0 (sketch 28.11.2026: everything larger, the track lanes under SONG MODE)
+C["DISP_TIME"] = (5, 21.5, 150, 11.0)
+C["S_SONG"] = (5, 33.5, 74, 23.0)
+C["DISP_SONG"] = (7, 38.4, 70, 17.0)
 # (27.11. v2, approved: PATTERNS and VARIATION swapped: the pads large below, VARIATION narrow above)
 vx, vw = 81, 74
-C["S_VAR"] = (vx, 30.6, vw, 25.0)
+C["S_VAR"] = (vx, 33.5, vw, 23.0)
 bw2 = (vw - 4 - 5 * 1.0) / 6
 for i in range(6):
-    C[f"BTN_VAR{i}"] = (vx + 2 + i * (bw2 + 1.0), 36.6, bw2, 5.8)
-C["F_FORM"] = (vx + 2, 43.6, vw - 52, 5.2)
-C["BTN_TAKE"] = (vx + vw - 49, 43.6, 23, 5.2)
-C["BTN_MAKE"] = (vx + vw - 25, 43.6, 23, 5.2)
+    C[f"BTN_VAR{i}"] = (vx + 2 + i * (bw2 + 1.0), 38.4, bw2, 5.0)
+C["F_FORM"] = (vx + 2, 44.2, vw - 52, 4.6)
+C["BTN_TAKE"] = (vx + vw - 49, 44.2, 23, 4.6)
+C["BTN_MAKE"] = (vx + vw - 25, 44.2, 23, 4.6)
 bw3 = (vw - 4 - 3 * 1.0) / 4
 for i, n in enumerate(("BTN_DJ", "BTN_COPY", "BTN_CLEAR", "BTN_CLEARALL")):
-    C[n] = (vx + 2 + i * (bw3 + 1.0), 49.8, bw3, 5.0)
+    C[n] = (vx + 2 + i * (bw3 + 1.0), 49.8, bw3, 4.6)
 px, pw = 81, 98
 C["S_PATT"] = (px, 59, pw, 41)
 for i in range(4):
     C[f"BTN_BANK{i}"] = (px + pw - 2 - 4 * 9.2 + 0.6 + i * 9.2, 59.9, 8.6, 4.6)
-C["A_PADS"] = (px + 2, 66.2, pw - 4, 30.6)
+C["A_PADS"] = (px + 2, 65.6, pw - 4, 32.6)
 C["S_EDIT"] = (5, 59, 74, 41)
 for i, n in enumerate(("K_ROW", "K_PAD", "K_BARS", "K_PART")):
     C[n] = (15 + i * 18.5, 73.0)
@@ -41,8 +42,9 @@ tx, tw = 181, W - 186
 C["S_MODE"] = (tx, 59, tw, 41)
 mw = (tw - 6) / 3
 for i, n in enumerate(("BTN_LIVE", "BTN_PATT", "BTN_SONG")):
-    C[n] = (tx + 2 + i * (mw + 1.0), 66, mw, 7.0)
-C["BTN_LOOP"] = (tx + 2, 76, tw - 4, 6.0)
+    C[n] = (tx + 2 + i * (mw + 1.0), 65.5, mw, 6.4)
+C["BTN_LOOP"] = (tx + 2, 73.4, tw - 4, 5.4)
+C["A_LANES"] = (tx + 2, 80.4, tw - 4, 18.6)
 # PLAY and STOP: the main module's own keys in the head (on the page SONG they play the song)
 C["BTN_STOP"] = (96, 3.6, 15, 7.2)
 C["BTN_PLAY"] = (113, 3.6, 15, 7.2)

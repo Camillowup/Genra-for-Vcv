@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.2.1 (28 Nov 2026, test build on the branch motiv, no release)
+
+- MOTIV stays **one motif through the whole song**: the variations of the page SONG (MAKE SONG, the VARIATION keys) no
+  longer make a new lead for BUILD, DROP and BREAK; the parts shape the same motif as it plays. A song made with 2.2.0
+  keeps its pads: MAKE SONG again for the new behaviour. EVOLVE still changes a few notes, as on every track.
+- Display on MAIN: the track lanes smaller (top right), < PART / PART > back in the middle, and the **song along the
+  bottom** again (the sections in their colours, where the song is); a click on a part jumps there (LIVE song and SONG
+  mode alike), the line above says where a click goes.
+
+## 2.2.0 (28 Nov 2026, test build on the branch motiv, no release)
+
+- **MOTIV** in place of the LEAD: the fourth track makes motifs from rules learned from a MIDI collection of 383 songs
+  in eight groups (HOUSE, RAVE & TRANCE, MELODIC & SYNTH, DARK & SYNTHPOP, HIP-HOP & BIG BEAT, REGGAE, LATIN, AMBIENT;
+  statistics only, no song is copied). Four bars: MOTIF, ANSWER, SEQUENCE, CLOSE (on the root). The field **MOTIF**
+  picks the group (AUTO: the style's) and shows the motif's number; **VARY** (how far answer and sequence leave the
+  motif), **DENS**, **RANGE** and **OCT** turn the same motif; NEW makes a new one, LOCK keeps it. The song shapes it:
+  sparse in the intro, rising in the build, high in the drop, only fragments and long notes in the break, shorter in
+  the outro, the outro ends on the root. Right-click › MOTIV density per part (0 %: that part without the motif).
+  The LEAD outputs, GRID, the page SONG and the MIDI export carry MOTIV. LOOP and LEN of the LEAD are off the panel.
+- **Track lanes in the display** (as in the old GENRA): the 16 steps of the bar that plays for each track, the step
+  that plays framed; beside them the part that plays (large), bar, key, tempo and swing. The timeline left the display
+  (it is on the page SONG).
+- **Page SONG larger**: a taller timeline with the bars of every part, the song list in larger type (three rows, where
+  the song is in the top line), larger pads and texts, and the track lanes under SONG MODE.
+- **Timeline click jumps**: while the song plays, a click on a part in the timeline jumps there at the next bar (the
+  part frames yellow until then); stopped, a click picks the row as before. NEXT still steps on.
+
 ## 2.1.4 (30 Nov 2026, test build, no release)
 
 - **The Launchpad X lights up:** MAP-X sends GENRA TECHNO's states to the pads: PLAY green while running,

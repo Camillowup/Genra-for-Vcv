@@ -319,15 +319,13 @@ struct SongPage : widget::Widget {
 			roundRect(vg, b.pos.x, b.pos.y, b.size.x, b.size.y, mm2px(1.2f), PLATE);
 			if (sc.bar)
 				roundRect(vg, b.pos.x, b.pos.y, b.size.x, mm2px(0.6f), 1.f, RED);
-			text(vg, f, b.pos.x + mm2px(3.f), b.pos.y + mm2px(4.0f), sc.t, 6.5f, RED, NVG_ALIGN_LEFT, 2.f);
+			text(vg, f, b.pos.x + mm2px(3.f), b.pos.y + mm2px(4.0f), sc.t, 7.5f, RED, NVG_ALIGN_LEFT, 2.f);
 		}
 		Rect v = R(L::S_VAR);
 		text(vg, f, v.pos.x + v.size.x - mm2px(2.5f), v.pos.y + mm2px(4.0f), "AGAIN = NEXT", 6.f, DIM, NVG_ALIGN_RIGHT, 0.8f);
 		Rect pt = R(L::S_PATT);
 		text(vg, f, pt.pos.x + mm2px(26.f), pt.pos.y + mm2px(4.0f), "TAP = LOAD", 6.f, DIM, NVG_ALIGN_LEFT, 0.8f);
-		Rect m = R(L::S_MODE);
-		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(29.f), "PLAY / STOP ABOVE", 6.f, DIM, NVG_ALIGN_LEFT, 0.6f);
-		text(vg, f, m.pos.x + mm2px(3.f), m.pos.y + mm2px(32.5f), "PLAY THE SONG", 6.f, DIM, NVG_ALIGN_LEFT, 0.6f);
+		// (2.2.0: under SONG MODE the track lanes, drawn by drawLanes)
 	}
 
 	/** PAD, BARS and PART show the selected row again (after the rows changed). */
@@ -407,17 +405,14 @@ struct SongPage : widget::Widget {
 			newTrack(T_BASS, 0.f);
 			newTrack(T_STAB, 0.f);
 			break;
-		case P_BUILD:
-			newTrack(T_LEAD, 0.f);
+		case P_BUILD: // (2.2.0: MOTIV stays the same motif in every part; the part shapes it as it plays)
 			newTrack(T_STAB, 0.1f);
 			break;
 		case P_DROP:
 			newTrack(T_BASS, 0.15f);
 			newTrack(T_STAB, 0.15f);
-			newTrack(T_LEAD, 0.15f);
 			break;
 		case P_BREAK:
-			newTrack(T_LEAD, 0.f);
 			newTrack(T_ATMO, 0.f);
 			break;
 		}
@@ -659,7 +654,7 @@ struct SongPage : widget::Widget {
 		for (int i = 0; i < 6; i++) {
 			TButton* v = place<TButton>(this, VB[i]);
 			v->label = PART_NAMES[i];
-			v->fontSize = 7.f;
+			v->fontSize = 7.5f;
 			v->col = dark(PART_COL[i], 0.55f);
 			v->textCol = WHITE;
 			v->act = [=]() {
@@ -918,7 +913,7 @@ struct SongPage : widget::Widget {
 		slc->on = [=](Vec p, int) {
 			if (!mod)
 				return;
-			int r = scroll + (int) ((p.y - 18.f) / 13.f);
+			int r = p.y < 10.f ? -1 : scroll + (int) ((p.y - 10.f) / 13.2f); // (2.2.0: rows as drawSong)
 			if (r >= 0 && r < (int) mod->rows.size()) {
 				mod->selRow = r;
 				hp(TechnoAblauf::ROW_PARAM).setValue(r);
@@ -938,9 +933,21 @@ struct SongPage : widget::Widget {
 			if (r >= 0) {
 				mod->selRow = r;
 				hp(TechnoAblauf::ROW_PARAM).setValue(r);
+				// 2.2.0: while the song plays, a click jumps to that part at the next bar (NEXT still steps on)
+				GenraTechno* g = gm();
+				if (g && g->running.load() && g->pubSongMode.load() && mod->mode == 1) {
+					int start = 0;
+					for (int i = 0; i < r && i < (int) mod->rows.size(); i++)
+						start += std::max(1, (int) mod->rows[i].bars);
+					g->jumpBar = start;
+					jumpTo = r;
+				}
 			}
 		};
 		addChild(tlc);
+		// the track lanes under SONG MODE (2.2.0)
+		Drawn* lns = place<Drawn>(this, L::A_LANES);
+		lns->paintLit = [=](const DrawArgs& a) { drawLanes(a.vg, lns->box.size); };
 		// the pads
 		Drawn* pd = place<Drawn>(this, L::A_PADS);
 		pd->paintLit = [=](const DrawArgs& a) { drawPads(a.vg, pd->box.size); };
@@ -1035,8 +1042,14 @@ struct SongPage : widget::Widget {
 			NVGcolor c = PART_COL[s.part % 6];
 			bool now = i == playing;
 			roundRect(vg, x + 0.6f, y, std::max(1.f, bw - 1.2f), h, 1.5f, now ? c : dark(c, 0.55f));
-			if (bw > 16.f)
-				textFit(vg, f, x + bw / 2, y + h / 2 + 0.5f, PART_NAMES[s.part % 6], 6.2f, bw - 4, now ? BG : TXT, NVG_ALIGN_CENTER, 0.4f);
+			bool cued = i == jumpTo && g && g->running.load() && blink();
+			if (cued) // the part a click jumps to (blinks until the next bar)
+				frame(vg, x + 0.6f, y, std::max(1.f, bw - 1.2f), h, 1.5f, YEL, 1.6f);
+			if (bw > 16.f) {
+				textFit(vg, f, x + bw / 2, y + h * 0.36f, PART_NAMES[s.part % 6], 8.5f, bw - 4, now ? BG : TXT, NVG_ALIGN_CENTER, 0.6f);
+				std::string b = bw > 34.f ? string::f("%d BARS", (int) s.bars) : string::f("%d", (int) s.bars);
+				textFit(vg, f, x + bw / 2, y + h * 0.74f, b, 6.5f, bw - 4, now ? BG : DIM, NVG_ALIGN_CENTER, 0.4f);
+			}
 			if (i == mod->selRow) // the row ROW (or ROW CV) picks
 				frame(vg, x + 0.6f, y - 1.5f, std::max(1.f, bw - 1.2f), h + 3.f, 2.f, WHITE, 1.2f);
 			if (now) {
@@ -1050,14 +1063,22 @@ struct SongPage : widget::Widget {
 		using namespace tui;
 		auto f = bold();
 		GenraTechno* g = gm();
-		text(vg, f, 6, 9, "#", 7.f, DIM);
-		text(vg, f, 24, 9, "PAD", 7.f, DIM);
-		text(vg, f, sz.x * 0.62f, 9, "BARS", 7.f, DIM);
-		text(vg, f, sz.x * 0.76f, 9, "PART", 7.f, DIM);
+		// 2.2.0: larger (three rows of 10 px text; where the song is in the top line instead of the column names)
+		const float RH = 13.2f, TOP = 10.f;
 		if (!mod)
 			return;
 		int n = (int) mod->rows.size();
-		int vis = std::max(1, (int) ((sz.y - 34.f) / 13.f));
+		{
+			int total = songBars(mod->rows);
+			float bpm = g ? g->bpm() : 130.f;
+			float mins = total * 4.f * 60.f / std::max(20.f, bpm);
+			std::string bl = string::f("%d ROWS · %d BARS · %d:%02d", n, total, (int) mins / 60, (int) mins % 60);
+			if (g && g->running.load() && g->pubSongMode.load())
+				bl = string::f("ROW %d / %d · BAR %d / %d", g->pubRow.load() + 1, n, g->pubSongBar.load() + 1, total);
+			text(vg, f, sz.x - 5, 5, bl, 6.5f, DIM, NVG_ALIGN_RIGHT);
+			text(vg, f, 5, 5, mod->mode == 1 ? "SONG" : "PATT", 6.5f, mod->mode == 1 ? RED : DIM);
+		}
+		int vis = std::max(1, (int) ((sz.y - TOP) / RH));
 		if (mod->selRow < scroll)
 			scroll = mod->selRow;
 		if (mod->selRow >= scroll + vis)
@@ -1069,37 +1090,59 @@ struct SongPage : widget::Widget {
 		for (int i = 0; i < vis && scroll + i < n; i++) {
 			int r = scroll + i;
 			const Section& s = mod->rows[r];
-			float y = 18.f + i * 13.f;
+			float y = TOP + i * RH;
 			if (r == playing)
-				roundRect(vg, 2, y - 1, sz.x - 4, 12, 1.5f, dark(RED, 0.45f));
+				roundRect(vg, 2, y - 1, sz.x - 4, RH - 1, 1.5f, dark(RED, 0.45f));
 			else if (r == mod->selRow)
-				roundRect(vg, 2, y - 1, sz.x - 4, 12, 1.5f, nvgRGB(0x26, 0x28, 0x30));
+				roundRect(vg, 2, y - 1, sz.x - 4, RH - 1, 1.5f, nvgRGB(0x26, 0x28, 0x30));
 			if (r == mod->selRow)
-				roundRect(vg, 2, y - 1, 2, 12, 0.5f, WHITE);
+				roundRect(vg, 2, y - 1, 2.5f, RH - 1, 0.5f, WHITE);
 			NVGcolor pc = PART_COL[s.part % 6];
-			text(vg, f, 6, y + 5, string::f("%02d", r + 1), 8.f, r == playing ? RED : DIM);
-			roundRect(vg, 20, y + 1, 2.5f, 8, 0.6f, pc);
+			float cy = y + (RH - 1) / 2 - 1;
+			text(vg, f, 6, cy, string::f("%02d", r + 1), 8.5f, r == playing ? RED : DIM);
+			roundRect(vg, 20, y + 1.5f, 3.f, RH - 4, 0.6f, pc);
 			const Pad& p = mod->pads[s.pad % 64];
 			std::string nm = string::f("%c%d ", 'A' + s.pad / 16, s.pad % 16 + 1) + (p.used ? p.name : "(empty)");
-			textFit(vg, f, 26, y + 5, nm, 8.f, sz.x * 0.55f, TXT);
-			text(vg, f, sz.x * 0.65f, y + 5, string::f("%d", s.bars), 8.f, TXT, NVG_ALIGN_CENTER);
+			textFit(vg, f, 27, cy, nm, 10.f, sz.x * 0.54f, TXT);
+			text(vg, f, sz.x * 0.65f, cy, string::f("%d", s.bars), 10.f, TXT, NVG_ALIGN_CENTER);
 			std::string pt = PART_NAMES[s.part % 6];
 			if (s.part == P_BUILD)
 				pt += std::string(" ") + BUILD_NAMES[s.build % NUM_BUILDS];
 			if (mod->loop && r == mod->selRow)
 				pt += " LOOP";
-			textFit(vg, f, sz.x * 0.76f, y + 5, pt, 7.f, sz.x * 0.23f, pc);
+			textFit(vg, f, sz.x * 0.76f, cy, pt, 8.5f, sz.x * 0.23f, pc);
 		}
-		// bottom line
-		int total = songBars(mod->rows);
-		float bpm = g ? g->bpm() : 130.f;
-		float mins = total * 4.f * 60.f / std::max(20.f, bpm);
-		std::string bl = string::f("%d ROWS · %d BARS · %d:%02d @ %.0f", n, total, (int) mins / 60, (int) mins % 60, bpm);
-		if (g && g->running.load() && g->pubSongMode.load())
-			bl = string::f("BAR %d / %d · ROW %d / %d", g->pubSongBar.load() + 1, total, g->pubRow.load() + 1, n);
-		text(vg, f, sz.x - 6, sz.y - 7, bl, 7.f, DIM, NVG_ALIGN_RIGHT);
-		text(vg, f, 6, sz.y - 7, mod->mode == 1 ? "SONG" : "PATT", 7.f, mod->mode == 1 ? RED : DIM);
 	}
+
+	/** 2.2.0: the part that plays and the track lanes (as on MAIN, smaller, no names: the colours say the track). */
+	void drawLanes(NVGcontext* vg, Vec sz) {
+		using namespace tui;
+		auto f = bold();
+		roundRect(vg, 0, 0, sz.x, sz.y, mm2px(1.0f), DISP);
+		GenraTechno* g = gm();
+		bool run = g && g->running.load();
+		int part = g ? g->pubPart.load() : (int) P_DROP;
+		NVGcolor pc = PART_COL[part % 6];
+		text(vg, f, mm2px(2.f), mm2px(4.0f), PART_NAMES[part % 6], 13.f, run ? pc : dark(pc, 0.6f), NVG_ALIGN_LEFT, 1.f);
+		std::string b = run ? string::f("BAR %d/%d", g->pubSecBar.load() + 1, g->pubSecBars.load()) : std::string("STOPPED");
+		text(vg, f, sz.x - mm2px(2.f), mm2px(4.0f), b, 6.5f, DIM, NVG_ALIGN_RIGHT, 0.6f);
+		bool on[NUM_TRACKS][16] = {};
+		int cur = -1;
+		if (g)
+			g->lanes(on, &cur);
+		float x0 = mm2px(2.f), sw = (sz.x - 2 * x0) / 16.f;
+		for (int t = 0; t < NUM_TRACKS; t++) {
+			float y = mm2px(6.0f + t * 2.4f), h = mm2px(1.9f);
+			for (int i = 0; i < 16; i++) {
+				float x = x0 + i * sw;
+				roundRect(vg, x, y, sw - mm2px(0.5f), h, mm2px(0.3f), on[t][i] ? TRACK_COL[t] : nvgRGB(0x22, 0x23, 0x2a));
+				if (i == cur)
+					frame(vg, x - mm2px(0.25f), y - mm2px(0.25f), sw, h + mm2px(0.5f), mm2px(0.4f), WHITE, mm2px(0.25f));
+			}
+		}
+	}
+	int jumpTo = -1; // the row a click in the timeline jumps to (shown until the song gets there)
+	bool blink() { return std::fmod(system::getTime(), 0.5) < 0.3; }
 
 	void drawPads(NVGcontext* vg, Vec sz) {
 		using namespace tui;
@@ -1121,11 +1164,11 @@ struct SongPage : widget::Widget {
 			float x = (k % 4) * (w + gap), y = (k / 4) * (h + gap);
 			NVGcolor c = p.used ? (p.part >= 0 ? PART_COL[p.part % 6] : TXT) : nvgRGB(0x44, 0x46, 0x4f);
 			roundRect(vg, x, y, w, h, 2.f, p.used ? dark(c, 0.22f) : nvgRGB(0x1a, 0x1b, 0x20));
+			if (p.used) // (2.2.0: the part's colour as a bar at the right, the texts larger)
+				roundRect(vg, x + w - 5.f, y + 3.f, 2.2f, h - 6.f, 0.8f, c);
+			text(vg, f, x + 5, y + 7.5f, string::f("%c%d", 'A' + mod->bank, k + 1), 8.5f, p.used ? WHITE : DIM);
 			if (p.used)
-				roundRect(vg, x + 3, y + 2.5f, w - 6, 2.2f, 0.8f, c);
-			text(vg, f, x + 5, y + 11, string::f("%c%d", 'A' + mod->bank, k + 1), 8.f, p.used ? WHITE : DIM);
-			if (p.used)
-				textFit(vg, f, x + 5, y + h - 6, p.name, 8.5f, w - 10, WHITE);
+				textFit(vg, f, x + 5, y + h - 5.5f, p.name, 10.f, w - 10, WHITE);
 			if (i == playingPad || (i == mod->lastPad && mod->mode == 0))
 				frame(vg, 0.8f + x, 0.8f + y, w - 1.6f, h - 1.6f, 2.f, WHITE, 1.4f);
 			if ((armed == 2 && i == copySrc))
@@ -1145,6 +1188,8 @@ struct SongPage : widget::Widget {
 			return;
 		float dt = APP->window->getLastFrameDuration();
 		GenraTechno* g = gm();
+		if (jumpTo >= 0 && (!g || !g->running.load() || g->pubRow.load() == jumpTo))
+			jumpTo = -1; // the song is there (or stopped)
 		// the old scripts: deleted a little later (the player may still be in one)
 		for (auto& t : trash)
 			t.second -= dt;

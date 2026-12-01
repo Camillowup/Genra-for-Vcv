@@ -3,11 +3,22 @@
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
 ## Zu testen in Rack
+- 2.2.1: MAKE SONG neu drücken – läuft im BUILD, DROP und BREAK jetzt dasselbe Motiv? Display MAIN: kleine Spuranzeige
+  oben rechts, Song-Leiste unten, Klick auf einen Teil springt (LIVE und SONG), < PART / PART > in der Mitte.
+- 2.2.0 (Zweig `motiv`, Testbuild): MOTIV statt LEAD – klingen die Motive besser als die alte LEAD-Spur? Feld MOTIF
+  (AUTO und die 8 Gruppen, Mausrad, MIDI-MAP), NEW/LOCK, VARY, DENS, RANGE, OCT drehen dasselbe Motiv; die Teile
+  (INTRO sparsam, BUILD steigt, DROP hoch, BREAK lange Töne, OUTRO kürzer und Schluss auf dem Grundton); Rechtsklick ›
+  MOTIV density per part; LEAD-Ausgänge, GRID, SAVE TO PAD, MIDI-Export. Spuranzeige im Display (läuft der Step mit?
+  stimmt sie mit dem Gehörten?). Seite SONG: grössere Zeitleiste, Liste mit drei Zeilen, Pads, Spuranzeige unter SONG
+  MODE; Klick in die Zeitleiste springt am nächsten Takt (nur im SONG-Modus, während der Song läuft).
 - 2.0.10: versteckte Taste PATTERN / LIVE SONG mit GENRA MAP-X 2.2.0 (MPD218 Bank A, Pad 14): jeder Druck schaltet um,
   auch nachdem mit der Maus umgeschaltet wurde. Dazu alle Tasten über MAP-X (MAP-X hält sie, solange das Pad gedrückt
   ist): kommt jeder Druck an?
 
 ## Später
+- MOTIV: Quelle FOLDER (eigener MIDI-Ordner, aus Plan 23.11.), KEY-Modus (ein Ton pro Trigger) – im Hauptmodul noch
+  nicht drin. Neunte Gruppe Liquid Drum and Bass, sobald MIDIs da sind (tools/motiv_regeln.json, tools/motiv_rules.py).
+  Danach MOTIV und die Spuranzeige auch in GENRA CHOP (eigene Skizze zuerst).
 - Falls MAP-X-Drücke trotzdem verloren gehen: die Tasten aller vier Module (TButton) im Audioteil auswerten statt im
   Zeichnen (`step()`), wie bei GENRA; dann reicht auch ein kurzer Druck von MIDI-MAP oder anderen Mappern.
 - 2.0.9 KUGEL: Ball werfen (ziehen und loslassen), GRAVITY/TILT (Endlos-Regler, Pfeil im Pad), FRICTION, MASS, BOUNCE,

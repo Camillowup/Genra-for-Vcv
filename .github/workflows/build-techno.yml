@@ -6,7 +6,7 @@ name: Build GENRA TECHNO (Umbau)
 
 on:
   push:
-    branches: [umbau]
+    branches: [umbau, motiv]
     paths:
       - "techno/**"
       - "shared/**"
@@ -49,7 +49,7 @@ jobs:
         if: steps.check.outputs.ok == 'true'
         run: |
           cd techno
-          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES test/tg_test.cpp src/tg/Engine.cpp -o tgt.exe
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES test/tg_test.cpp src/tg/Engine.cpp src/tg/Motiv.cpp -o tgt.exe
           ./tgt.exe
           cd ../chop
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt.exe
