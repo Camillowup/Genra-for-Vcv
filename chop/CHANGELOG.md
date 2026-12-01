@@ -3,6 +3,11 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.14.1 (1 Dec 2026, test build, no release)
+- **MOTIV: DENS over the whole range.** DENS at 0 is no melody at all; turned up the motif's first note comes first,
+  then the first notes of the other bars (bars 2 and 3 rest low down), then the beats, at the top the full, dense motif
+  (it is now made denser so the top end has something to add).
+
 ### GENRA CHOP 2.14.0 (1 Dec 2026, test build, no release)
 - **Track lanes and the song in the display** (as GENRA TECHNO 2.2.1; sketch variant A): the text on the left (part,
   style, tempo, key, swing, bar, sample), on the right the 16 steps of the bar that plays per track (D drums, B bass,

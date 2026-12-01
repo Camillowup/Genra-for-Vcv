@@ -3,13 +3,9 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
-**Nächster Bau (gesammelt, erst auf „bauen“):**
-- **MOTIV-DENS über den ganzen Bereich** (gesammelt 01.12.2026, Bastian): **DENS 0 = gar keine Melodie**, dann
-  stufenlos hineindrehen bis voll. Unten sehr sparsam (1–2 Töne pro Takt, einzelne Takte leer = Pausen, Frage und
-  Antwort), Mitte etwa wie heute bei 0 (4–5 Töne), oben dicht (10+). Auswahl der gelernten Rhythmen enger um den
-  Zielwert (heute Gauss mit Breite 3 → dichte 8–12-Ton-Rhythmen auch bei DENS 0; Hip-Hop im Schnitt ~4 Töne/Takt),
-  1-Ton-Rhythmen erlauben, Schlusston im 4. Takt nur, wenn DENS es zulässt. Gilt für `pickRhythm()` in
-  techno/src/tg/Motiv.cpp und chop/src/hh/Motiv.cpp (am besten gleich als gemeinsamer Code).
+Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
+einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
+pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
 2.14.0 (01.12.2026): Spuranzeige im Display (Variante A) – in Rack testen: stimmen die Spuren mit dem Gehörten
 (D/B/M/P/C, stumme Spur leer, laufender Schritt), Song-Leiste unten (läuft die Marke mit, Klick auf einen Teil springt,

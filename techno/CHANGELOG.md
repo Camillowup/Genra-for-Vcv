@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.2 (1 Dec 2026, test build, no release)
+
+- **MOTIV: DENS over the whole range.** DENS at 0 is no melody at all; turned up it brings single notes (some bars
+  rest: question and answer), about 5 notes a bar in the middle, 10 and more at the top. The rhythms are picked close to
+  that (no more dense runs at a low DENS) and thinned to it, offbeats first.
+
 ## 2.3.1 (1 Dec 2026, test build, no release)
 
 - **MOTIV:** notes beyond the motif's range move by octaves into it instead of being clamped to its edge (a clamped

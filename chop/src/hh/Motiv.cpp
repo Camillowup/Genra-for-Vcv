@@ -62,7 +62,7 @@ static int pickRhythm(const Rules& R, float want, Rng& r) {
 			w[i] = 0.f;
 			continue;
 		}
-		float d = (n - want) / 3.f;
+		float d = (n - want) / 2.f;
 		w[i] = R.rhythmW[i] * std::exp(-d * d);
 	}
 	int k = pickW(w, NUM_RHYTHMS, r);
@@ -114,7 +114,7 @@ void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo
 	};
 
 	// ---- rhythms of the four bars (about 5 notes a bar: DENS thins them live)
-	const float want = 5.5f;
+	const float want = 9.f; // (1.12.2026: dense; DENS thins it over the whole range, 0 = no melody)
 	int b1 = pickRhythm(R, want, r);
 	float rep = R.repeatBar * (1.f - 0.7f * vary) + 0.15f * (1.f - vary);
 	int b2 = r.chance(rep) ? b1 : pickRhythm(R, want, r);
@@ -245,7 +245,9 @@ void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo
 	}
 
 	// ---- notes: lengths from the learned ones (or held to the next note: legato), velocity on the beat; the
-	// priority for DENS: the first note of a bar 0, the beats low, the rest higher
+	// priority for DENS (1.12.2026, over the whole range; never 0, so DENS 0 is no melody): the motif's first note
+	// lowest, the other bars' first notes a little higher (bars 2 and 3 rest low down), the beats, then the rest
+	const float FIRST[4] = {0.02f, 0.10f, 0.16f, 0.06f};
 	for (int b = 0; b < 4; b++) {
 		int mask = bars[b];
 		bool firstInBar = true;
@@ -268,7 +270,7 @@ void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo
 			n.len = std::max(0.5f, len);
 			bool beat = i % 4 == 0;
 			n.vel = beat ? r.range(0.8f, 0.92f) : r.range(0.64f, 0.76f);
-			n.prio = firstInBar ? 0.f : beat ? r.range(0.05f, 0.25f) : r.range(0.25f, 0.7f);
+			n.prio = firstInBar ? r.range(FIRST[b], FIRST[b] + 0.08f) : beat ? r.range(0.2f, 0.5f) : r.range(0.45f, 0.97f);
 			n.acc = beat && i % 8 == 0 && r.chance(0.35f);
 			n.slide = gap == 1 && r.chance(0.12f * R.legato);
 			firstInBar = false;
@@ -277,8 +279,8 @@ void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo
 	// with a sample: where a chop starts, the motif steps back a little (comes back with more DENS)
 	if (si.count > 0)
 		for (int s = 0; s < LEN; s++)
-			if (p.mel[s].pitch >= 0 && p.chop[s].pad >= 0 && p.mel[s].prio > 0.f)
-				p.mel[s].prio = std::min(1.f, p.mel[s].prio + 0.25f);
+			if (p.mel[s].pitch >= 0 && p.chop[s].pad >= 0 && p.mel[s].prio > 0.03f)
+				p.mel[s].prio = std::min(0.99f, p.mel[s].prio + 0.25f);
 }
 
 } // namespace hh

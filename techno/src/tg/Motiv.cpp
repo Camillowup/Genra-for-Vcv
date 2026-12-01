@@ -59,22 +59,42 @@ static int pickW(const float* w, int n, Rng& r) {
 	return n - 1;
 }
 
-/** A bar rhythm: the learned ones, weighted toward the density the knob asks for (2 … 12 notes). */
-static int pickRhythm(const Rules& R, float dens, Rng& r) {
+/** Thins a bar rhythm to `target` notes: the offbeats go first, then the beats; `keep` (a bit) and the first note stay. */
+static int thinTo(int mask, int target, int keep, Rng& r) {
+	target = std::max(1, target);
+	int guard = 0;
+	while (popcount16(mask) > target && guard++ < 32) {
+		int cand[16], nc = 0;
+		for (int pass = 0; pass < 2 && nc == 0; pass++) // pass 0: offbeats, pass 1: beats
+			for (int i = 1; i < 16; i++)
+				if (((mask >> i) & 1) && (1 << i) != keep && ((i % 4 == 0) == (pass == 1)))
+					cand[nc++] = i;
+		if (nc == 0)
+			break;
+		mask &= ~(1 << cand[r.range(nc)]);
+	}
+	return mask;
+}
+
+/** A bar rhythm: the learned ones near `want` notes (narrow, 1.12.2026: DENS hits), thinned to it when still too
+ *  many. */
+static int pickRhythm(const Rules& R, float want, Rng& r) {
 	float w[NUM_RHYTHMS];
-	float want = 3.f + dens * 7.f; // notes in the bar
 	for (int i = 0; i < NUM_RHYTHMS; i++) {
 		int n = popcount16(R.rhythm[i]);
-		if (n < 2 || n > 12) {
+		if (n < 1 || n > 14) {
 			w[i] = 0.f;
 			continue;
 		}
-		float d = (n - want) / 3.f;
+		float d = (n - std::max(2.f, want)) / 1.5f;
 		w[i] = R.rhythmW[i] * std::exp(-d * d);
 	}
 	int k = pickW(w, NUM_RHYTHMS, r);
 	int m = R.rhythm[k];
-	return popcount16(m) >= 2 ? m : 0x1111; // (all weights zero: four on the beat)
+	if (popcount16(m) < 1)
+		m = 0x1111; // (all weights zero: four on the beat)
+	int target = (int) std::round(want + (r.chance(0.5f) ? 0.4f : -0.4f));
+	return thinTo(m, target, 0, r);
 }
 
 /** Is a degree (semitones over the key) in the pattern's scale? */
@@ -128,15 +148,26 @@ void genMotiv(Pattern& p, const GenSettings& g, uint32_t seed) {
 	float rng = std::max(0.f, std::min(1.f, g.motivRange));
 	int oct = std::max(-2, std::min(2, g.motivOct));
 
-	// ---- rhythms of the four bars
-	int b1 = pickRhythm(R, dens, r);
+	// ---- rhythms of the four bars. DENS over the whole range (1.12.2026): 0 = no melody, then 1 … 11 notes a bar;
+	// low down some bars rest (question – answer)
+	if (dens < 0.02f)
+		return;
+	float want = 1.f + dens * 10.f;
+	int b1 = pickRhythm(R, want, r);
 	float rep = R.repeatBar * (1.f - 0.7f * vary) + 0.15f * (1.f - vary);
-	int b2 = r.chance(rep) ? b1 : pickRhythm(R, dens, r);
-	int b3 = (vary > 0.6f && r.chance(vary - 0.5f)) ? pickRhythm(R, dens, r) : b1;
+	int b2 = r.chance(rep) ? b1 : pickRhythm(R, want, r);
+	int b3 = (vary > 0.6f && r.chance(vary - 0.5f)) ? pickRhythm(R, want, r) : b1;
+	float rest = dens < 0.35f ? (0.35f - dens) / 0.35f * 0.7f : 0.f;
+	if (r.chance(rest))
+		b2 = 0;
+	if (r.chance(rest))
+		b3 = 0;
 	// CLOSE: the first half of the answer, then one long note on 8 (or 12 when the half is full)
 	int b4 = (b2 & 0xff) | 0x100;
 	if (popcount16(b2 & 0xff) >= 5)
 		b4 = (b2 & 0xfff) | 0x1000;
+	int closeBit = b4 & 0x1000 ? 0x1000 : 0x100;
+	b4 = thinTo(b4, (int) std::round(want), closeBit, r);
 	const int bars[4] = {b1, b2, b3, b4};
 
 	// ---- pitches: degrees (semitones over the key) from the learned chain, in this scale
