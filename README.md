@@ -71,7 +71,8 @@ polyphonic solo section, animate, phaser and reverb.</td>
 <tr>
 <td><img src="docs/readme/chop/mapx.jpg" alt="MAP-X" width="160"><br><b>MAP-X</b> – MIDI mapper: pick a controller
 and get a ready-made map for GENRA CHOP (Akai MIDImix, MPD218).</td>
-<td></td>
+<td><img src="docs/readme/chop/blank.jpg" alt="BLANK" width="160"><br><b>BLANK</b> – blank panel, 2–4 HP, with your
+own name and colour; the block blinks with its track.</td>
 </tr>
 </table>
 
@@ -114,6 +115,11 @@ WAV folder each.</td>
 <td><img src="docs/readme/techno/schmelz.jpg" alt="SCHMELZ"><br><b>SCHMELZ</b> – string machine and pads.</td>
 <td><img src="docs/readme/techno/mapx.jpg" alt="MAP-X" width="160"><br><b>MAP-X</b> – ready-made maps for GENRA
 TECHNO (Akai MIDImix, MPD218, Novation Launchpad X).</td>
+</tr>
+<tr>
+<td><img src="docs/readme/techno/blank.jpg" alt="BLANK" width="160"><br><b>BLANK</b> – blank panel, 2–4 HP, with your
+own name and colour; the block blinks with its track.</td>
+<td></td>
 </tr>
 </table>
 

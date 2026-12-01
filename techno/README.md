@@ -23,6 +23,7 @@ its own.
 | **FUNKE** | Lead voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s for the atmo track |
 | **MAP-X TECHNO** | MIDI mapper with ready-made maps (Akai MIDImix, MPD218, Novation Launchpad X) |
+| **BLANK TECHNO** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 
 GRID, FX and MOD connect to GENRA TECHNO without cables (automatically to the first one in the patch; right-click ›
 Connect to …); the instruments follow it (right-click › Follow). Every knob, button and field can be learned with
@@ -200,6 +201,16 @@ They follow GENRA TECHNO without cables (right-click › Follow › the track).
 
 MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix, MPD218 and Novation Launchpad X (its arranger
 keys play the page SONG). It finds GENRA TECHNO and GENRA CHOP (its own package first, each with its map).
+
+## BLANK TECHNO
+
+![BLANK](../docs/readme/techno/blank.jpg)
+
+A blank panel in GENRA TECHNO's look. **Drag its left or right edge** for 2, 3 or 4 HP. **Double-click** the middle to
+type its name (right-click › Name works too); long names get smaller. **Click or turn the mouse wheel on the block** at
+the bottom for the next colour: red, drums, bass, melody, pads, orange, light blue, yellow, grey, white. A track colour
+**blinks** the block with that track of GENRA TECHNO (orange: STAB); the other colours stay lit. Right-click: Hide name,
+Blink with its track, Width. Copy name and colour to another BLANK with right-click › Preset › Copy / Paste.
 
 ## Building
 

@@ -3,6 +3,10 @@
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
 ## Zu testen in Rack
+- 2.3.0 (01.12.2026): MOTIV-Zweig und Launchpad-Lichter in einem Build (Zweig `umbau`) – läuft beides wie vorher?
+  Neues Modul BLANK TECHNO: Rand ziehen (2/3/4 HP), Doppelklick und Namen tippen (Enter), Klick/Mausrad aufs
+  Klötzchen, Blinken mit Drums/Bass/Melodie/Pads und Orange = STAB, Rechtsklick (Hide name, Blink, Width), Patch
+  speichern und neu laden.
 - 2.2.1: MAKE SONG neu drücken – läuft im BUILD, DROP und BREAK jetzt dasselbe Motiv? Display MAIN: kleine Spuranzeige
   oben rechts, Song-Leiste unten, Klick auf einen Teil springt (LIVE und SONG), < PART / PART > in der Mitte.
 - 2.2.0 (Zweig `motiv`, Testbuild): MOTIV statt LEAD – klingen die Motive besser als die alte LEAD-Spur? Feld MOTIF

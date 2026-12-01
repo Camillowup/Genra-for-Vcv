@@ -128,6 +128,14 @@
         "Controller",
         "Utility"
       ]
+    },
+    {
+      "slug": "GenraBlank",
+      "name": "BLANK TECHNO",
+      "description": "A blank panel in the look of GENRA TECHNO: drag its edge for 2, 3 or 4 HP, type its own name down the middle (double-click), pick its colour on the block (click or mouse wheel); a track colour blinks the block with that track of GENRA TECHNO (drums, bass, melody, pads; orange: the STAB)",
+      "tags": [
+        "Blank"
+      ]
     }
   ]
 }

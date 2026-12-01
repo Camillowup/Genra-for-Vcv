@@ -1319,3 +1319,9 @@ static_assert(GenraChop::BTN_PARAM == 16 && GenraChop::FLD_PARAM == 43 && GenraC
                   GenraChop::TLOCK_PARAM == 99 && GenraChop::NEWCHOP_PARAM == 104 && GenraChop::LOCKALL_PARAM == 105 &&
                   GenraChop::SLOOP_PARAM == 106,
               "GENRA CHOP's parameter ids changed: update MAP-X's ChopParam");
+
+// The chops GENRA CHOP has played so far (the BLANK panel in orange blinks with them, 2.13.0). Audio thread, no locks.
+uint32_t genraChopHits(Module* m) {
+	GenraChop* g = dynamic_cast<GenraChop*>(m);
+	return g ? g->chopHits.load(std::memory_order_relaxed) : 0;
+}

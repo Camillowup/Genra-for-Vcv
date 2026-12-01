@@ -3,6 +3,14 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.13.0 (1 Dec 2026, test build, no release)
+- **New module BLANK CHOP:** a blank panel in the retro look. Drag its left or right edge: 2, 3 or 4 HP. Double-click
+  the middle (or right-click › Name) and type its name; it runs down the panel and shrinks when long. Click or turn the
+  mouse wheel on the block at the bottom for the next colour (10: red, drums, bass, melody, pads, orange, light blue,
+  yellow, grey, white; also in the right-click menu). A track colour blinks the block with that track of GENRA CHOP
+  (orange: the chop track); the other colours stay lit. Right-click: Hide name, Blink with its track, Width. Width,
+  name, colour and blink are saved with the patch.
+
 ### GENRA CHOP 2.12.0 (30 Nov 2026, test build, no release)
 - **The Launchpad X lights up:** MAP-X sends GENRA CHOP's states to the pads (Custom 1 and 2): PLAY green while
   running, MUTE red, LOCK / LOCK ALL / LOCK CHORDS yellow, REC red, MAIN/SONG, PATT/SONG, SONG LOOP and the bank blue,

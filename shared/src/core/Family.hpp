@@ -34,3 +34,4 @@ extern Model* modelSchmelz;
 extern Model* modelFunke;
 extern Model* modelSchlag;
 extern Model* modelMapX;
+extern Model* modelBlank; // the blank panel (GENRA CHOP and GENRA TECHNO, 1 Dec 2026)

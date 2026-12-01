@@ -22,4 +22,5 @@ void init(Plugin* p) {
 	p->addModel(modelFunke);
 	p->addModel(modelSchmelz);
 	p->addModel(modelMapX);
+	p->addModel(modelBlank);
 }

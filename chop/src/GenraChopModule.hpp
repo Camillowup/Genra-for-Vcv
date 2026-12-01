@@ -744,6 +744,7 @@ struct GenraChop : Module {
 	bool recUndone = false;
 	std::atomic<int> lastPad{-1};
 	std::atomic<uint32_t> lastPadTick{0};
+	std::atomic<uint32_t> chopHits{0}; // every chop played (the BLANK panel blinks with it, 2.13.0)
 	uint32_t tick = 0;
 	midi::InputQueue midiIn;
 	// MIDI learn: the controllers (read by the panel, see MidiLearn.hpp); notes learned as controls skip the pads
@@ -1072,6 +1073,7 @@ struct GenraChop : Module {
 		v.start(chops, pad, vel, semis + ps.pitch + (int) params[PITCH_PARAM].getValue(), rev != ps.rev, sr, lenSamples);
 		lastPad = pad;
 		lastPadTick = tick;
+		chopHits.fetch_add(1, std::memory_order_relaxed);
 	}
 
 	std::atomic<int> solo{-1}; // GRID's SOLO (Umbau 2026): only this track sounds (-1: all)

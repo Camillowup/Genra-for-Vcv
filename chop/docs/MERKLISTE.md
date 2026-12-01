@@ -3,6 +3,10 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
+2.13.0 (01.12.2026): neues Modul BLANK CHOP – in Rack testen: Rand ziehen (2/3/4 HP, auch neben anderen Modulen),
+Doppelklick in die Mitte und Namen tippen (Enter), Klick/Mausrad aufs Klötzchen, Blinken mit Drums/Bass/Melodie/Pads
+und Orange = Chop-Spur, Rechtsklick (Hide name, Blink, Width), Patch speichern und neu laden.
+
 2.11.0 (30.11.2026): MOTIV statt Melodie-Modus (Feld MOTIF, VARY/DENS/RANGE/OCT/CHOP, ein Motiv pro Song, Teile
 formen es, Rechtsklick › MOTIV density per part), M/L pro Spur am Panel – in Rack testen (Motive anhören, VARY/RANGE/
 OCT drehen, MAKE SONG, M/L per Klick und Launchpad). Hip-Hop-Gruppe hat erst 24 Songs: mehr Hip-Hop-MIDIs würden helfen.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0 (1 Dec 2026, test build, no release)
+
+- **MOTIV (2.2.x, branch motiv) and the Launchpad lights (2.1.2–2.1.4) together** in one build (branch umbau).
+- **New module BLANK TECHNO:** a blank panel in GENRA TECHNO's look. Drag its left or right edge: 2, 3 or 4 HP.
+  Double-click the middle (or right-click › Name) and type its name; it runs down the panel and shrinks when long.
+  Click or turn the mouse wheel on the block at the bottom for the next colour (10: red, drums, bass, melody, pads,
+  orange, light blue, yellow, grey, white; also in the right-click menu). A track colour blinks the block with that
+  track of GENRA TECHNO (orange: STAB); the other colours stay lit. Right-click: Hide name, Blink with its track, Width.
+  Width, name, colour and blink are saved with the patch.
+
 ## 2.2.1 (28 Nov 2026, test build on the branch motiv, no release)
 
 - MOTIV stays **one motif through the whole song**: the variations of the page SONG (MAKE SONG, the VARIATION keys) no

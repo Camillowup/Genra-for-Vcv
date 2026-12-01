@@ -24,6 +24,7 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s with a polyphonic solo section |
 | **MAP-X CHOP** | MIDI mapper: pick a controller and get a ready-made map (Akai MIDImix, MPD218) |
+| **BLANK CHOP** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 
 GRID, FX, BREAK, KRATZ, SCHLEIFE and the instruments connect to GENRA CHOP without cables (automatically to the only
 one in the patch; otherwise right-click › Connect to … or Follow). Every knob, button and field can be learned with
@@ -474,6 +475,16 @@ look: drums blue-violet, bass green, melody turquoise, pads pink.
 
 MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix and MPD218 (bank A pads, bank B SCHLEIFE,
 bank C the SONG pads). It finds GENRA CHOP and GENRA TECHNO (its own package first, each with its map).
+
+## BLANK CHOP
+
+![BLANK](../docs/readme/chop/blank.jpg)
+
+A blank panel in the retro look. **Drag its left or right edge** for 2, 3 or 4 HP. **Double-click** the middle to type
+its name (right-click › Name works too); long names get smaller. **Click or turn the mouse wheel on the block** at the
+bottom for the next colour: red, drums, bass, melody, pads, orange, light blue, yellow, grey, white. A track colour
+**blinks** the block with that track of GENRA CHOP (orange: the chop track); the other colours stay lit. Right-click:
+Hide name, Blink with its track, Width. Copy name and colour to another BLANK with right-click › Preset › Copy / Paste.
 
 ## Not in yet (to-do list)
 
