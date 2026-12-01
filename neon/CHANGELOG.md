@@ -1,5 +1,11 @@
 # GENRA NEON PUNK – Versionsgeschichte
 
+### 2.3.2 (1 Dec 2026, Zweig `umbau`, kein Release)
+- **WELLE: Absturz beim Preset-Wechsel behoben.** Wurde ein Preset gewechselt, während der kurze Lautlos-Moment des
+  vorigen Wechsels noch lief (schnell weiterdrehen, Mausrad), kam die neue Wavetable nie herein und die Klangerzeugung
+  spielte weiter eine Tabelle, die im Hintergrund schon freigegeben war – VCV Rack stürzte ab. Jetzt kommt die neue
+  Tabelle auch im Lautlos-Moment herein, und der Hintergrund gibt keine Tabelle frei, die noch spielt oder wartet.
+
 ### 2.3.1 (30 Nov 2026, Zweig `umbau`, kein Release)
 - Follow-Menü heisst in allen Paketen gleich: **Follow GENRA CHOP / TECHNO**.
 

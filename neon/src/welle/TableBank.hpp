@@ -125,6 +125,9 @@ struct TableBank {
 		std::atomic<int> count{0};
 		std::atomic<int> want{0};          // the audio thread's table (index into the folder)
 		std::atomic<neon::Table*> using_{nullptr};  // what the audio thread plays now
+		// 2.x (1 Dec 2026, crash when presets were switched quickly): what the engine still plays and the table waiting
+		// for the dip – the worker must not free these either (using_ may already be the next one)
+		std::atomic<const neon::Table*> held[2];
 		std::vector<bool> failed;
 		// mutant
 		std::atomic<uint32_t> mutantReq{0};  // a seed to build (0: none)
@@ -134,6 +137,8 @@ struct TableBank {
 		Slot() {
 			for (auto& p : live)
 				p.store(nullptr);
+			held[0].store(nullptr);
+			held[1].store(nullptr);
 		}
 	};
 	Slot slot[2];
@@ -288,13 +293,18 @@ struct TableBank {
 	/** Frees the old tables no oscillator plays any more (after a few rounds: the audio thread may just be taking one). */
 	void collect() {
 		std::lock_guard<std::mutex> lk(m);
-		neon::Table* a = slot[0].using_.load();
-		neon::Table* b = slot[1].using_.load();
+		const neon::Table* keep[6] = {slot[0].using_.load(), slot[1].using_.load(), slot[0].held[0].load(),
+		                        slot[0].held[1].load(), slot[1].held[0].load(), slot[1].held[1].load()};
 		for (auto& g : grave)
 			g.second++;
 		grave.erase(std::remove_if(grave.begin(), grave.end(),
 		                           [&](const std::pair<std::shared_ptr<neon::Table>, int>& g) {
-			                           return g.second > 6 && g.first.get() != a && g.first.get() != b;
+			                           if (g.second <= 6)
+				                           return false;
+			                           for (const neon::Table* k : keep)
+				                           if (g.first.get() == k)
+					                           return false;
+			                           return true;
 		                           }),
 		            grave.end());
 	}

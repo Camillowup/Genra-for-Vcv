@@ -360,17 +360,31 @@ struct Welle : Module, follow::Host {
 		}
 		bool bottom;
 		float fg = sfade.step(args.sampleRate, bottom);
-		if (bottom) {
-			if (sfade.wantReset)
+		// at the bottom of the dip, and while it stays silent (a preset turned again during the hold: before, the new
+		// table then never came in and the engine kept a table the worker freed – the crash of 1 Dec 2026)
+		if (bottom || sfade.state == 2) {
+			bool any = bottom;
+			if (sfade.wantReset) {
 				engine->softReset();
-			sfade.wantReset = false;
-			appliedGain = p.outGain = bank.gain;
-			ctl = 1;  // the new knobs at once
+				sfade.wantReset = false;
+				any = true;
+			}
+			if (appliedGain != bank.gain) {
+				appliedGain = p.outGain = bank.gain;
+				any = true;
+			}
 			for (int o = 0; o < 2; o++)
 				if (pendingTab[o]) {
 					engine->tab[o] = pendingTab[o];
 					pendingTab[o] = nullptr;
+					any = true;
 				}
+			if (any)
+				ctl = 1;  // the new knobs at once
+		}
+		for (int o = 0; o < 2; o++) {  // what the engine plays and what waits: the worker keeps both
+			tables->slot[o].held[0].store(engine->tab[o], std::memory_order_relaxed);
+			tables->slot[o].held[1].store(pendingTab[o], std::memory_order_relaxed);
 		}
 		float l, r, env, mot;
 		engine->process(p, ch, n, inputs[SLIDE_INPUT].isConnected(), bpm, inputs[FM_INPUT].getVoltage(), l, r, env, mot);
