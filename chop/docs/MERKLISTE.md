@@ -6,7 +6,7 @@ Kein Release ohne ausdrückliches Okay.
 **Nächster Bau (gesammelt 01.12.2026, erst auf „bauen“):**
 - **Spuranzeige im Display** wie in GENRA TECHNO 2.2.1: 16 Schritte pro Spur (D, B, M = MOTIV, P, C = Chop), der
   laufende Schritt markiert, darunter die Song-Leiste mit den Teilen (Klick auf einen Teil springt dorthin). Skizze
-  `entwuerfe/chop-spuranzeige/` im Masterbrain: Variante A (alles auf einmal) oder C (Seiten TEXT / TRACKS) – Wahl offen.
+  `entwuerfe/chop-spuranzeige/` im Masterbrain: **Variante A gewählt** (Text links kürzer, Spuren rechts, Song unten; reicht, um zu sehen, ob eine Spur etwas spielt).
 
 2.13.0 (01.12.2026): neues Modul BLANK CHOP – in Rack testen: Rand ziehen (2/3/4 HP, auch neben anderen Modulen),
 Doppelklick in die Mitte und Namen tippen (Enter), Klick/Mausrad aufs Klötzchen, Blinken mit Drums/Bass/Melodie/Pads
