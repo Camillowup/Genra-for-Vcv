@@ -10,6 +10,12 @@ wieder da.
 **Nächster Bau (gesammelt, erst auf „bauen“):**
 - **MIDI-Export nach BARS** (02.12.2026): bei BARS 1 oder 2 schreibt der Export nur diese Takte (1 Takt bzw. Takt 1 +
   Takt 4), nicht die vollen 4; eigene Spurlängen wie bisher.
+- **Transienten-Erkennung neu** (02.12.2026): Schnitte landeten alle eng beieinander (z. B. alle im rechten Drittel),
+  weil nur die stärksten Spektral-Treffer zählen, egal wo. Neu: (1) Schnitte verteilen – Probe in so viele Abschnitte
+  wie Chops teilen, zuerst der beste Treffer pro Abschnitt, Rest nach Stärke; (2) weiche Anschläge mitzählen
+  (Lautstärke-Kurve zusätzlich zur Spektral-Kurve). **Umschalter zum Vergleichen per Rechtsklick-Menü**
+  („Transient detection › New / Old“), kein neues Panel-Element; Umschalten schneidet die geladene Probe neu.
+  Wird im Patch gespeichert; alte Patches laden mit „Old“ (klingen unverändert), neue Module starten mit „New“.
 
 Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
