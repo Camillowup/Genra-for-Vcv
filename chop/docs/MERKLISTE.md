@@ -16,6 +16,18 @@ Kein Release ohne ausdrückliches Okay.
     ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
   - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
   - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+- **Neue Bass-Arten** (02.12.2026, Skizze Project-2501 `entwuerfe/chop-bass/chop_bass_modes.png`): im Bass-Dropdown
+  nach FOLLOW, ROOT+5, WALK, 808 hinten anhängen: **FUNK** (das vorhandene BM_FUNK direkt wählbar), **ROLLING** (16tel
+  um den Offbeat wie TECHNO), **DRILL** (808 mit Glides und Triolen-Hüpfern), **SUB** (ein langer Ton pro Akkord),
+  **OCTAVE** (Achtel Grundton/Oktave). Folgen Akkorden/KEY, DENS wie bisher; alte Patches unverändert (Index bleibt).
+- **Neue Drum-Grooves** (02.12.2026, Skizze `entwuerfe/chop-bass/chop_drum_grooves.png`): im Drum-Dropdown nach STYLE,
+  HALF, DOUBLE, LAID BACK, DRUNK, MINIMAL hinten anhängen: **BOUNCE** (schwerer Shuffle, Triolen-Gefühl, Ghost-Snares),
+  **ROLLS** (Trap-Hat-Wirbel, Kick sparsam), **BREAK** (Breakbeat, Ghost-Snares, bewegte Kick), **BUSY** (Ghost-Kicks,
+  Percs, 16tel-Hats), **4/4** (Four on the floor, Snare/Clap auf 2 und 4).
+- **Neue Pad-Arten** (02.12.2026, Skizze `entwuerfe/chop-bass/chop_pad_modes.png`): nach SUSTAIN, STAB, SWELL hinten
+  anhängen: **PULSE** (Achtel-Pumpen, Sidechain-Gefühl), **OFFBEAT** (kurze Akkorde auf dem Offbeat), **STRUM** (Töne
+  nacheinander, dann liegend), **GATE** (16tel-Gate auf liegendem Akkord), **LONG** (ein Akkord alle 2 Takte, leise).
+  Alle zum Durchprobieren; was nicht gefällt, fliegt wieder raus.
 
 Zu testen (02.12.2026, CHOP 2.15.0 / TECHNO 2.4.0): **BARS** neben STYLE – 1 Takt / 2 Takte (Takt 1 + Takt 4) / 4,
 auch Mausrad und MIDI-MAP; Spurzeilen im Display folgen; eigene Spurlänge (LEN/GRID) hat Vorrang; zurück auf 4 = alles
