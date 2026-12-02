@@ -15,6 +15,11 @@ Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
     ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
   - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
   - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+- **Neue ATMO-Arten** (02.12.2026, Skizze Project-2501 `entwuerfe/techno-atmo/techno_atmo_modes.png`): nach DRONE, PAD,
+  HIGH DRONE hinten anhängen: **SWELL** (Akkord schwillt über 2 Takte an und ab), **GATE** (16tel-Gate auf liegendem
+  Akkord), **DUB ECHO** (Offbeat-Akkord mit leiser werdenden Echos), **SHIMMER** (hohe Akkordtöne langsam nacheinander),
+  **BELLS** (wenige hohe Töne, lang klingend). Folgen den Akkorden des Stils; alte Patches unverändert. Zum
+  Durchprobieren. Bass, STAB, LEAD: nichts ergänzen (Bastian, 2.12.).
 
 Zu testen (02.12.2026, TECHNO 2.4.1): **MIDI-Export folgt BARS** – bei 1 / 2 Takten nur diese Takte (Muster,
 LIVE-Song, GRID, ABLAUF).
