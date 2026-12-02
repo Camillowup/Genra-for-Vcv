@@ -182,7 +182,7 @@ struct ChopHost : Host {
 		hh::Render r;
 		hh::render(last, h->knobs, r);
 		return hhx::midiFile(r, h->params[GenraChop::BPM_PARAM].getValue(), h->params[GenraChop::SWING_PARAM].getValue() / 100.f,
-		                     h->pads, (int) h->params[GenraChop::PITCH_PARAM].getValue(), last, only);
+		                     h->pads, (int) h->params[GenraChop::PITCH_PARAM].getValue(), last, only, h->barsNow());
 	}
 };
 

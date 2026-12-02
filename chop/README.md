@@ -93,7 +93,9 @@ Playable via MIDI (right-click › MIDI input; C1 = pad 1 up to pad 64, with vel
 on the controller).
 
 **CHOP:**
-- **MODE:** Transient (cut at the strongest hits) or Equal (equal-length slices). Changing it re-slices.
+- **MODE:** Transient (cut at the hits) or Equal (equal-length slices). Changing it re-slices. Transient spreads its
+  cuts over the whole sample and also finds soft attacks; right-click › *Transient detection › Old* gives the old way
+  (only the strongest hits, wherever they are) to compare.
   Every transient cut sits right before its hit (on the quietest point just ahead), so no chop starts with its hit
   bitten off; every chop fades out over its last 5 ms (SAVE too), so nothing clicks.
 - **PAT** (the dark red field next to MODE): the kind of chop pattern. **AUTO** (the style chooses),
@@ -156,8 +158,7 @@ on the controller).
 - **UNDO:** up to eight steps back (before every NEW, CLEAR, recording, MOVE turn, style and sample change).
 - **SAVE:** saves the chops as WAV files into a folder (no file dialog; default
   `Documents/Chops from Genra/<date>_<sample>/`). Right-click: with the pads' pitch and reverse, or raw (default).
-- **NEW ALL:** everything new (also via the NEW input). this also re-slices the sample: CHOPS back to 16,
-  all MOVE shifts 0, slicing in the selected MODE. The chop track no longer has its own NEW: bass and melody follow
+- **NEW ALL:** everything new (also via the NEW input). CHOPS and MOVE stay as set (5 chops stay 5). The chop track no longer has its own NEW: bass and melody follow
   the chops anyway.
 
 **Tracks:** each has a field for the playing style, **DENS** (density), **NEW** and **CLEAR**: empties the
@@ -183,7 +184,7 @@ track, the chords stay; NEW or NEW ALL fills it again.
 in the order **Kick, Snare, CH, OH, Clap, Rim, Tom, Perc**; CLK, RST, BAR (trigger on every downbeat). Bass and melody: V/OCT, GATE, VEL, ACC, SLIDE.
 Pads: V/OCT and GATE poly 4, VEL, MOD. Chop L/R.
 
-**Right-click:** load sample, chop folder, **Export MIDI** (four bars, five tracks: drums on
+**Right-click:** load sample, chop folder, **Export MIDI** (the bars as BARS plays them: 4, bar 1 + bar 4, or bar 1; five tracks: drums on
 channel 10 with GM notes, bass, melody, pads, chop with pad 1 = C1, pitch as pitch bend ±12, reverse as CC 20;
 no file dialog, into the MIDI folder shared by all GENRA modules), MIDI input, clock resolution, MIDI control.
 

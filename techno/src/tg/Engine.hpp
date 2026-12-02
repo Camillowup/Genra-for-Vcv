@@ -224,9 +224,10 @@ struct MidiEv {
 /** A standard MIDI file (type 1): tempo, then one track per element (drums on channel 10, GM notes). */
 std::vector<uint8_t> writeMidi(const std::vector<std::vector<MidiEv>>& tracks, const std::vector<std::string>& names,
                                float bpm, int ppq);
-/** The whole song (or just the pattern for `bars` bars when song is empty) as MIDI. */
+/** The whole song (or just the pattern for `bars` bars when song is empty) as MIDI. loopBars (2.4.1): BARS as set, the
+ *  export plays as it sounds (1: bar 1 only, 2: bar 1 and bar 4); the pattern alone is then exported in that many bars. */
 std::vector<uint8_t> songMidi(const std::vector<const Pattern*>& pats, const std::vector<Section>& song, float bpm,
-                              float energy, bool djEdges, int onlyTrack = -1);
+                              float energy, bool djEdges, int onlyTrack = -1, int loopBars = 4);
 extern const uint8_t GM_DRUM[DRUMS];
 
 // ------------------------------------------------------------------ small things

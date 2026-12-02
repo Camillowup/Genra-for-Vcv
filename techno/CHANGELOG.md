@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.1 (2 Dec 2026, test build, no release)
+
+- **MIDI export follows BARS:** at 1 bar only that bar is written, at 2 bars bar 1 and bar 4 (as it plays); a track in
+  its own LEN as before. Pattern, LIVE song, GRID and ABLAUF exports alike.
+
 ## 2.4.0 (2 Dec 2026, test build, no release)
 
 - **BARS** (a field next to STYLE): the pattern's length, 1, 2 or 4 bars. 1 bar loops bar 1; 2 bars play bar 1 and the

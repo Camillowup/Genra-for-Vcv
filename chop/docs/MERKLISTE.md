@@ -7,18 +7,10 @@ Zu testen (02.12.2026, CHOP 2.15.0 / TECHNO 2.4.0): **BARS** neben STYLE – 1 T
 auch Mausrad und MIDI-MAP; Spurzeilen im Display folgen; eigene Spurlänge (LEN/GRID) hat Vorrang; zurück auf 4 = alles
 wieder da.
 
-**Nächster Bau (gesammelt, erst auf „bauen“):**
-- **MIDI-Export nach BARS** (02.12.2026): bei BARS 1 oder 2 schreibt der Export nur diese Takte (1 Takt bzw. Takt 1 +
-  Takt 4), nicht die vollen 4; eigene Spurlängen wie bisher.
-- **Transienten-Erkennung neu** (02.12.2026): Schnitte landeten alle eng beieinander (z. B. alle im rechten Drittel),
-  weil nur die stärksten Spektral-Treffer zählen, egal wo. Neu: (1) Schnitte verteilen – Probe in so viele Abschnitte
-  wie Chops teilen, zuerst der beste Treffer pro Abschnitt, Rest nach Stärke; (2) weiche Anschläge mitzählen
-  (Lautstärke-Kurve zusätzlich zur Spektral-Kurve). **Umschalter zum Vergleichen per Rechtsklick-Menü**
-  („Transient detection › New / Old“), kein neues Panel-Element; Umschalten schneidet die geladene Probe neu.
-  Wird im Patch gespeichert; alte Patches laden mit „Old“ (klingen unverändert), neue Module starten mit „New“.
-- **NEW ALL behält CHOPS und MOVE** (02.12.2026): `freshCut()` setzt bisher CHOPS fest auf 16 und MOVE auf 0. Neu:
-  CHOPS bleibt wie eingestellt (5 bleibt 5), MOVE bleibt wie eingestellt; geschnitten wird mit dem eingestellten
-  Wert. Gilt auch für NEW an der Buchse. LOCK CHOP wie bisher (Schnitt bleibt ganz unberührt).
+Zu testen (02.12.2026, CHOP 2.16.0): **Transienten-Erkennung** – Rechtsklick › Transient detection › New / Old
+umschalten und im Wellenbild vergleichen (New verteilt die Schnitte, findet auch weiche Anschläge); **NEW ALL** behält
+CHOPS und MOVE; **MIDI-Export** bei BARS 1 / 2 nur diese Takte (auch GRID und Pad-Export im ABLAUF; der ABLAUF-Song
+noch nicht).
 
 Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne

@@ -20,16 +20,17 @@ void pickSampleFolder();
 std::string freeName(const std::string& dir, const std::string& name, const std::string& ext);
 std::string cleanName(const std::string& s);
 
-/** A type-1 MIDI file of the four bars as rendered: drums (channel 10, GM notes), bass, melody, pads, chop (pad 1 =
+/** A type-1 MIDI file of the bars as they play (BARS 4: all four; 2: bar 1 and bar 4; 1: bar 1), as rendered: drums (channel 10, GM notes), bass, melody, pads, chop (pad 1 =
  *  C1; a chop's pitch as pitch bend over ±12 semitones, set by RPN; reverse as CC 20). */
 std::vector<uint8_t> midiFile(const hh::Render& r, float bpm, float swing, const hh::PadSet* pads, int globalPitch,
-                              const hh::Pattern& pat, int onlyTrack = -1);
+                              const hh::Pattern& pat, int onlyTrack = -1, int bars = 4);
 
 /** A piece of a song for midiSong: `steps` steps of a rendered loop from step `from` (a marker at its start). */
 struct MidiPart {
 	const hh::Render* r = nullptr;
 	const hh::Pattern* pat = nullptr;
 	int from = 0, steps = 0; // steps 0: the whole loop
+	int bars = 4;            // steps 0: BARS 1 / 2 / 4 (bar 1, bars 1 + 4, all)
 	std::string marker;
 };
 /** The pieces one after the other in one MIDI file (GENRA CHOP ABLAUF's song). */

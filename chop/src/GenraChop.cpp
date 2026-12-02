@@ -964,7 +964,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			if (!m)
 				return;
 			if (!m->locked(T_CHOP)) // LOCK CHOP (2.10.0): the cut stays as it is
-				m->freshCut(); // the sample cut fresh (CHOPS 16, MOVE 0), as if just loaded
+				m->freshCut(); // CHOPS and MOVE stay as set (2.16.0)
 			m->reqNew.fetch_or(1 << 5);
 		}), "newall", "NEW ALL");
 		// the waveform and the tracks
@@ -1427,6 +1427,13 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		std::string root = hhx::sampleFolder();
 		menu->addChild(createMenuItem("Sample root folder…", root.empty() ? "not set" : system::getFilename(root),
 		                              []() { hhx::pickSampleFolder(); }));
+		// 2.16.0: compare the two detections (switching cuts the loaded sample again)
+		menu->addChild(createSubmenuItem("Transient detection", m->newDetect ? "New" : "Old", [=](Menu* sub) {
+			sub->addChild(createCheckMenuItem("New (cuts spread over the sample, soft attacks too)", "",
+			                                  [=]() { return m->newDetect; }, [=]() { m->setNewDetect(true); }));
+			sub->addChild(createCheckMenuItem("Old (only the strongest attacks)", "", [=]() { return !m->newDetect; },
+			                                  [=]() { m->setNewDetect(false); }));
+		}));
 		menu->addChild(createBoolPtrMenuItem("SAVE writes the chops with their pitch and direction", "", &m->bakeChops));
 		menu->addChild(createMenuItem("Chop folder…", "", []() { hhx::pickChopFolder(); }));
 		menu->addChild(createMenuItem("Open chop folder", "", []() {
@@ -1435,7 +1442,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		}));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("MIDI"));
-		menu->addChild(createMenuItem("Export MIDI (4 bars, 5 tracks)", "", [=]() { say(m->exportMidi()); }));
+		menu->addChild(createMenuItem("Export MIDI (the bars as set by BARS, 5 tracks)", "", [=]() { say(m->exportMidi()); }));
 		menu->addChild(createMenuItem("MIDI export folder…", "", []() { hhx::pickMidiFolder(); }));
 		menu->addChild(createMenuItem("Open MIDI export folder", "", []() {
 			system::createDirectories(hhx::midiFolder());

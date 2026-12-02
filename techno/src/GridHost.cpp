@@ -207,7 +207,8 @@ struct TechnoHost : Host {
 		tg::Pattern p = g->pat;
 		fromGrid(P, p);
 		std::vector<const tg::Pattern*> ps = {&p};
-		return tg::songMidi(ps, std::vector<tg::Section>(), g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), false, only);
+		return tg::songMidi(ps, std::vector<tg::Section>(), g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), false, only,
+		                    g->barsNow());
 	}
 };
 

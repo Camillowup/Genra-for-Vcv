@@ -608,6 +608,8 @@ struct GenraChop : Module {
 	Pattern pat;
 	PadSet pads[PADS];
 	int chopMode = CM_TRANSIENT;
+	bool newDetect = true; // 2.16.0: the new transient detection (old patches: false, see dataFromJson)
+	int modeArg() const { return chopMode | (newDetect ? CM_NEW_DETECT : 0); }
 	bool lockChords = false;
 	int clockDiv = 1; // clock pulses per 16th: 1, 6 (24 PPQN), 12 (48 PPQN)
 	bool bakeChops = false; // SAVE writes the chops with their pitch and direction
@@ -1902,6 +1904,7 @@ struct GenraChop : Module {
 		json_object_set_new(r, "groove", json_integer(set.drumMode));
 		json_object_set_new(r, "chopPat", json_integer(set.chopPat));
 		json_object_set_new(r, "chopMode", json_integer(chopMode));
+		json_object_set_new(r, "newDetect", json_boolean(newDetect));
 		json_object_set_new(r, "bank", json_integer(bank.load()));
 		json_object_set_new(r, "warpOn", json_boolean(warpOn));
 		json_object_set_new(r, "warpMode", json_integer(warpMode));
@@ -1968,6 +1971,7 @@ struct GenraChop : Module {
 			for (int i = 0; i < 6 && i < (int) json_array_size(md); i++)
 				set.motivPartDens[i] = clamp((float) json_number_value(json_array_get(md, i)), 0.f, 1.f);
 		chopMode = clamp(geti(r, "chopMode", 0), 0, NUM_CHOP_MODES - 1);
+		newDetect = getb(r, "newDetect", false); // a patch from before 2.16.0: the old detection, cut as it was
 		bank = clamp(geti(r, "bank", 0), 0, PADS / 16 - 1);
 		warpOn = getb(r, "warpOn", false);
 		warpMode = clamp(geti(r, "warpMode", WARP_AUTO), 0, NUM_WARP_MODES - 1);
@@ -2009,7 +2013,7 @@ struct GenraChop : Module {
 		samplePath = js ? json_string_value(js) : "";
 		if (!samplePath.empty() && system::isFile(samplePath)) {
 			cutCount = chopsWanted();
-			startLoad(loader, samplePath, chopMode, true, cutCount, warpCfg());
+			startLoad(loader, samplePath, modeArg(), true, cutCount, warpCfg());
 		}
 	}
 
@@ -2041,7 +2045,7 @@ struct GenraChop : Module {
 		samplePath = p;
 		std::free(p);
 		cutCount = chopsWanted();
-		startLoad(loader, samplePath, chopMode, false, cutCount, warpCfg());
+		startLoad(loader, samplePath, modeArg(), false, cutCount, warpCfg());
 	}
 	void loadPath(const std::string& p) {
 		std::string ext = string::lowercase(system::getExtension(p));
@@ -2051,7 +2055,7 @@ struct GenraChop : Module {
 		}
 		samplePath = p;
 		cutCount = chopsWanted();
-		startLoad(loader, samplePath, chopMode, false, cutCount, warpCfg());
+		startLoad(loader, samplePath, modeArg(), false, cutCount, warpCfg());
 	}
 	/** WARP as set on the panel, to the tempo playing now. UI thread. */
 	WarpCfg warpCfg() {
@@ -2075,19 +2079,15 @@ struct GenraChop : Module {
 			startWarp(loader, c, warpCfg());
 	}
 	bool warpPending = false;
-	/** NEW ALL: the sample cut fresh, as if just loaded (CHOPS back to 16, MOVE back to 0); then everything is rolled
-	 *  anew. Only when something differs from a fresh cut (else the pads' settings stay). UI thread. */
+	/** NEW ALL (2.16.0): CHOPS and MOVE stay as set; the sample is cut again only when its cut does not match the CHOPS
+	 *  knob (e.g. the knob moved while the loader was busy). Before 2.16.0 it went back to CHOPS 16 / MOVE 0. UI thread. */
 	void freshCut() {
-		params[CHOPS_PARAM].setValue((float) DEFAULT_CHOPS);
+		int n = chopsWanted();
 		const ChopSet* c = uiChops.load();
-		bool moved = false;
-		for (float m : moveMs)
-			moved = moved || m != 0.f;
-		if (c && (cutCount != DEFAULT_CHOPS || moved || c->want != DEFAULT_CHOPS)) {
-			cutCount = DEFAULT_CHOPS;
-			startRecut(loader, c, chopMode, DEFAULT_CHOPS, warpCfg());
+		if (c && !loader->busy && (cutCount != n || c->want != n)) {
+			cutCount = n;
+			startRecut(loader, c, modeArg(), n, warpCfg());
 		}
-		cutCount = DEFAULT_CHOPS;
 	}
 	int chopsWanted() { return clamp((int) std::round(params[CHOPS_PARAM].getValue()), MIN_CHOPS, PADS); }
 	void setChopMode(int m) {
@@ -2096,7 +2096,16 @@ struct GenraChop : Module {
 		chopMode = m;
 		cutCount = chopsWanted();
 		if (const ChopSet* c = uiChops.load())
-			startRecut(loader, c, m, cutCount, warpCfg());
+			startRecut(loader, c, modeArg(), cutCount, warpCfg());
+	}
+	/** 2.16.0, right-click: the new or the old transient detection; the loaded sample is cut again at once. */
+	void setNewDetect(bool on) {
+		if (on == newDetect)
+			return;
+		newDetect = on;
+		cutCount = chopsWanted();
+		if (const ChopSet* c = uiChops.load())
+			startRecut(loader, c, modeArg(), cutCount, warpCfg());
 	}
 	/** UI thread: CHOPS turned (and resting): cut the sample anew into that many. */
 	void setChopCount(int n) {
@@ -2104,7 +2113,7 @@ struct GenraChop : Module {
 			return;
 		cutCount = n;
 		if (const ChopSet* c = uiChops.load())
-			startRecut(loader, c, chopMode, n, warpCfg());
+			startRecut(loader, c, modeArg(), n, warpCfg());
 	}
 	std::string saveChops() {
 		const ChopSet* c = uiChops.load();
@@ -2129,7 +2138,7 @@ struct GenraChop : Module {
 	}
 	std::string exportMidi() {
 		std::vector<uint8_t> f = hhx::midiFile(ren, params[BPM_PARAM].getValue(), params[SWING_PARAM].getValue() / 100.f, pads,
-		                                       (int) params[PITCH_PARAM].getValue(), pat);
+		                                       (int) params[PITCH_PARAM].getValue(), pat, -1, barsNow());
 		std::string dir = hhx::midiFolder();
 		std::string name = std::string("Chop ") + style().shortName;
 		try {

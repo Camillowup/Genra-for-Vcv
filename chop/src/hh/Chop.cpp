@@ -284,6 +284,96 @@ static size_t onAttack(const std::vector<float>& m, size_t at, float sr) {
 	return best;
 }
 
+/** 2.16.0, the new detection: onsets by the spectral flux AND by the level (soft attacks, swells, which the flux alone
+ *  hardly sees). Each list is made relative to its own loudest onset, so both count alike; (frame, strength 0..1). */
+static std::vector<std::pair<size_t, float>> onsetsNew(const std::vector<float>& m, float sr) {
+	const size_t HOP = FLUX_HOP;
+	std::vector<std::pair<size_t, float>> fl = onsets(m, sr), out;
+	float fMax = 1e-9f;
+	for (auto& o : fl)
+		fMax = std::max(fMax, o.second);
+	for (auto& o : fl)
+		out.push_back({o.first, o.second / fMax});
+	// the level: RMS per 256 frames, in dB; an onset where it rises clearly over the last ~120 ms
+	std::vector<float> db;
+	for (size_t at = 0; at + HOP <= m.size(); at += HOP) {
+		double e = 0.0;
+		for (size_t j = at; j < at + HOP; j++)
+			e += (double) m[j] * m[j];
+		db.push_back(10.f * std::log10((float) (e / HOP) + 1e-10f));
+	}
+	int back = std::max(2, (int) (0.12f * sr / HOP));
+	int minGap = std::max(1, (int) (0.08f * sr / HOP));
+	float peakDb = -200.f;
+	for (float v : db)
+		peakDb = std::max(peakDb, v);
+	std::vector<std::pair<size_t, float>> lv;
+	for (int i = 1; i + 1 < (int) db.size(); i++) {
+		if (db[i] < peakDb - 40.f)
+			continue; // too quiet to matter
+		float lo = db[i];
+		for (int k = 1; k <= back && i - k >= 0; k++)
+			lo = std::min(lo, db[i - k]);
+		float rise = db[i] - lo;
+		// the start of a rise: rising here, and it goes on rising for a moment
+		bool start = db[i] > db[i - 1] + 0.5f && (i + 2 >= (int) db.size() || db[i + 2] > db[i] + 1.f);
+		if (!start || rise + (db[std::min((int) db.size() - 1, i + back)] - db[i]) < 6.f)
+			continue;
+		float r = rise + std::max(0.f, db[std::min((int) db.size() - 1, i + back / 2)] - db[i]);
+		// the cut where the swell starts: back to the quietest point just before it
+		int v = i;
+		for (int k = 1; k <= back && i - k >= 0; k++)
+			if (db[i - k] < db[v])
+				v = i - k;
+		if (!lv.empty() && (int) (lv.back().first / HOP) > v - minGap) {
+			if (r > lv.back().second)
+				lv.back() = {(size_t) v * HOP, r};
+			continue;
+		}
+		lv.push_back({(size_t) v * HOP, r});
+	}
+	float lMax = 1e-9f;
+	for (auto& o : lv)
+		lMax = std::max(lMax, o.second);
+	size_t near = (size_t) (0.05f * sr);
+	for (auto& o : lv) {
+		float st = 0.8f * o.second / lMax;
+		bool dup = false;
+		for (auto& f : out)
+			if ((f.first > o.first ? f.first - o.first : o.first - f.first) < near) {
+				f.second = std::max(f.second, st); // the same attack, seen twice
+				dup = true;
+			}
+		if (!dup)
+			out.push_back({o.first, st});
+	}
+	std::sort(out.begin(), out.end(), [](const std::pair<size_t, float>& a, const std::pair<size_t, float>& b) {
+		return a.second > b.second;
+	});
+	return out;
+}
+
+/** 2.16.0: the cut points spread over the sample: it is split in `want` equal parts (around the even grid points), each
+ *  part first gets its best onset (if it has a clear one), then the strongest of the rest fill up. Sorted by strength as onsets() (the caller sorts by time). */
+static std::vector<std::pair<size_t, float>> spreadOnsets(std::vector<std::pair<size_t, float>> on, size_t total,
+                                                          int want) {
+	std::vector<std::pair<size_t, float>> first, rest;
+	std::vector<bool> got(want, false);
+	for (auto& o : on) { // strongest first
+		// the part around the nearest of the even grid points (part 0 is the start, cut anyway); weak ones don't claim
+		int sec = total ? (int) std::min<size_t>(want - 1, (o.first * (size_t) want + total / 2) / total) : 0;
+		if (sec > 0 && o.second >= 0.15f && !got[sec]) {
+			got[sec] = true;
+			first.push_back({o.first, o.second + 1000.f}); // ahead of all the rest
+		}
+		else
+			rest.push_back(o);
+	}
+	for (auto& o : rest)
+		first.push_back(o);
+	return first;
+}
+
 static void cut(ChopSet& cs, const std::vector<float>& m) {
 	size_t total = cs.data.frames();
 	std::vector<size_t> st;
@@ -298,7 +388,9 @@ static void cut(ChopSet& cs, const std::vector<float>& m) {
 	}
 	else {
 		st.push_back(0);
-		std::vector<std::pair<size_t, float>> on = onsets(m, cs.data.sampleRate);
+		std::vector<std::pair<size_t, float>> on = cs.newDetect
+		    ? spreadOnsets(onsetsNew(m, cs.data.sampleRate), total, want)
+		    : onsets(m, cs.data.sampleRate);
 		size_t minLen = (size_t) (0.06f * cs.data.sampleRate);
 		for (auto& o : on) {
 			if ((int) st.size() >= want)
@@ -434,7 +526,8 @@ void findHarmony(ChopSet& cs) {
 static void analyseChops(ChopSet& cs, const std::vector<float>& m);
 
 void analyse(ChopSet& cs, int mode, int count) {
-	cs.mode = mode;
+	cs.mode = mode & 0xff;
+	cs.newDetect = (mode & CM_NEW_DETECT) != 0;
 	cs.want = count;
 	std::vector<float> m = monoOf(cs.data);
 	cut(cs, m);

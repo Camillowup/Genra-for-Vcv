@@ -1542,13 +1542,15 @@ std::vector<uint8_t> writeMidi(const std::vector<std::vector<MidiEv>>& tracks, c
 }
 
 std::vector<uint8_t> songMidi(const std::vector<const Pattern*>& pats, const std::vector<Section>& songIn, float bpm,
-                              float energy, bool djEdges, int onlyTrack) {
+                              float energy, bool djEdges, int onlyTrack, int loopBars) {
 	const int PPQ = 96, T16 = PPQ / 4;
 	std::vector<Section> song = songIn;
 	if (song.empty() && !pats.empty()) {
 		Section x;
 		x.part = P_DROP;
 		x.bars = pats[0]->bars ? pats[0]->bars : 4;
+		if (loopBars < 4)
+			x.bars = std::min<int>(x.bars, std::max(1, loopBars)); // 2.4.1: only the bars BARS plays
 		song.push_back(x);
 	}
 	std::vector<std::vector<MidiEv>> tr(5);
@@ -1573,6 +1575,7 @@ std::vector<uint8_t> songMidi(const std::vector<const Pattern*>& pats, const std
 				c.djEdges = djEdges;
 				c.energy = energy;
 				c.songStep = step;
+				c.bars = loopBars;
 				c.rnd = 12345;
 				StepOut o;
 				resolveStep(*p, c, o);

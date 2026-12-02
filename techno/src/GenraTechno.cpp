@@ -2068,7 +2068,8 @@ struct GenraTechnoWidget : ModuleWidget {
 		}));
 		menu->addChild(createMenuItem("Export the pattern as MIDI", "", [=]() {
 			std::vector<const Pattern*> ps = {&gm->pat};
-			std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), gm->bpm(), gm->params[GenraTechno::ENERGY_PARAM].getValue(), false);
+			std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), gm->bpm(), gm->params[GenraTechno::ENERGY_PARAM].getValue(), false,
+			                                   -1, gm->barsNow());
 			std::string err;
 			midifolder::save(std::string("GENRA TECHNO ") + styles()[gm->style].name, d, &err);
 		}));
@@ -2081,7 +2082,8 @@ struct GenraTechnoWidget : ModuleWidget {
 			std::vector<const Pattern*> ps = {&gm->pat};
 			for (Section& x : s)
 				x.pad = 0;
-			std::vector<uint8_t> d = songMidi(ps, s, gm->bpm(), gm->params[GenraTechno::ENERGY_PARAM].getValue(), true);
+			std::vector<uint8_t> d = songMidi(ps, s, gm->bpm(), gm->params[GenraTechno::ENERGY_PARAM].getValue(), true,
+			                                   -1, gm->barsNow());
 			std::string err;
 			midifolder::save(std::string("GENRA TECHNO song ") + styles()[gm->style].name, d, &err);
 		}));

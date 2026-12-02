@@ -783,7 +783,8 @@ struct ChopAblauf : Module {
 		Render r;
 		render(slots[i].pat, c->knobs, r);
 		std::vector<uint8_t> f = hhx::midiFile(r, c->bpmNow(), c->params[GenraChop::SWING_PARAM].getValue() / 100.f, c->pads,
-		                                       (int) c->params[GenraChop::PITCH_PARAM].getValue(), slots[i].pat);
+		                                       (int) c->params[GenraChop::PITCH_PARAM].getValue(), slots[i].pat, -1,
+		                                       c->barsNow());
 		std::string dir = hhx::midiFolder();
 		try {
 			system::createDirectories(dir);

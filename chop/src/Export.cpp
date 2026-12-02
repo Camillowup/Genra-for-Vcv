@@ -155,10 +155,11 @@ struct TrackW {
 } // namespace
 
 std::vector<uint8_t> midiFile(const hh::Render& r, float bpm, float swing, const hh::PadSet* pads, int globalPitch,
-                              const hh::Pattern& pat, int onlyTrack) {
+                              const hh::Pattern& pat, int onlyTrack, int bars) {
 	MidiPart one;
 	one.r = &r;
 	one.pat = &pat;
+	one.bars = bars;
 	return midiSong(std::vector<MidiPart>{one}, bpm, swing, pads, globalPitch, onlyTrack);
 }
 
@@ -181,7 +182,9 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 	for (const MidiPart& mp : parts) {
 		const Render& r = *mp.r;
 		const Pattern& pat = *mp.pat;
-		int from = mp.from, n = mp.steps > 0 ? mp.steps : LEN;
+		// BARS 1 / 2 (2.16.0): as it plays, bar 1 (and bar 4), not all four
+		int bars = mp.steps > 0 ? 4 : mp.bars;
+		int from = mp.from, n = mp.steps > 0 ? mp.steps : bars < 4 ? std::max(1, bars) * STEPS : LEN;
 		if (!mp.marker.empty()) {
 			std::vector<uint8_t> mk = {0xff, 0x06, (uint8_t) std::min<size_t>(mp.marker.size(), 120)};
 			mk.insert(mk.end(), mp.marker.begin(), mp.marker.begin() + mk[2]);
@@ -201,6 +204,15 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 			return sw > 0.f ? sw : swing;
 		};
 		int curT = 0, curV = -1;
+		// the step of the rendered loop that plays at step i of this part (a track in its own length runs on as before)
+		auto src = [&](int i, int t, int v) {
+			int L = lenOf(t, v);
+			if (L < LEN)
+				return (from + i) % L;
+			if (bars >= 4)
+				return (from + i) % LEN;
+			return ((i / STEPS) % bars == 0 ? 0 : 3) * STEPS + i % STEPS;
+		};
 		// i: the step in this part (written at base + i), s: the step in the loop it plays
 		auto at = [&](int i, int s, float off) {
 			int L = lenOf(curT, curV);
@@ -209,9 +221,9 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 		};
 		for (int v = 0; v < DRUMS && want(T_DRUMS); v++)
 			for (int i = 0; i < n; i++) {
-				int s = (from + i) % LEN;
+				int s = src(i, T_DRUMS, v);
 				curT = T_DRUMS, curV = v;
-				const Hit& h = r.drum[v][s % lenOf(T_DRUMS, v)];
+				const Hit& h = r.drum[v][s];
 				if (h.vel <= 0.f)
 					continue;
 				int k = std::max(1, (int) h.ratchet);
@@ -223,8 +235,8 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 				return;
 			curT = tr, curV = -1;
 			for (int i = 0; i < n; i++) {
-				int s = (from + i) % LEN;
-				const Note& nt = ln[s % lenOf(tr, -1)];
+				int s = src(i, tr, -1);
+				const Note& nt = ln[s];
 				if (nt.pitch >= 0)
 					t.note(at(i, s, nt.off), (int) (nt.len * STEP), ch, nt.pitch,
 					       std::min(127, (int) (nt.vel * 127.f) + (nt.acc ? 20 : 0)));
@@ -234,16 +246,16 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 		line(mel, r.mel, 1, T_MEL);
 		curT = T_PAD, curV = -1;
 		for (int i = 0; i < n && want(T_PAD); i++) {
-			int s = (from + i) % LEN;
-			const PadEv& e = r.pad[s % lenOf(T_PAD, -1)];
+			int s = src(i, T_PAD, -1);
+			const PadEv& e = r.pad[s];
 			for (int q = 0; q < PAD_VOICES; q++)
 				if (e.pitch[q] >= 0)
 					pad.note(at(i, s, e.off), (int) (e.len * STEP), 2, e.pitch[q], (int) (e.vel * 127.f));
 		}
 		curT = T_CHOP, curV = -1;
 		for (int i = 0; i < n && want(T_CHOP); i++) {
-			int s = (from + i) % LEN;
-			const ChopEv& e = r.chop[s % lenOf(T_CHOP, -1)];
+			int s = src(i, T_CHOP, -1);
+			const ChopEv& e = r.chop[s];
 			if (e.pad < 0)
 				continue;
 			int semis = clamp(e.pitch + (pads ? pads[e.pad].pitch : 0) + globalPitch, -12, 12);

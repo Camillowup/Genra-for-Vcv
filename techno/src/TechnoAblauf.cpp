@@ -872,7 +872,8 @@ struct SongPage : widget::Widget {
 			std::vector<const Pattern*> ps(64);
 			for (int i = 0; i < 64; i++)
 				ps[i] = mod->pads[i].used ? &mod->pads[i].pat : &g->pat;
-			std::vector<uint8_t> d = songMidi(ps, mod->rows, g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), mod->dj);
+			std::vector<uint8_t> d = songMidi(ps, mod->rows, g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), mod->dj, -1,
+			                                   g->barsNow());
 			std::string err;
 			midifolder::save("GENRA TECHNO ABLAUF song", d, &err);
 		};
@@ -885,7 +886,8 @@ struct SongPage : widget::Widget {
 				return;
 			const Pattern* p = mod->lastPad >= 0 && mod->pads[mod->lastPad].used ? &mod->pads[mod->lastPad].pat : &g->pat;
 			std::vector<const Pattern*> ps = {p};
-			std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), false);
+			std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g->bpm(), g->params[GenraTechno::ENERGY_PARAM].getValue(), false, -1,
+			                                   g->barsNow());
 			std::string err;
 			midifolder::save(mod->lastPad >= 0 ? "GENRA TECHNO " + mod->pads[mod->lastPad].name : "GENRA TECHNO pattern", d, &err);
 		};
@@ -970,7 +972,8 @@ struct SongPage : widget::Widget {
 					menu->addChild(createMenuItem("Export as MIDI", "", [=]() {
 						GenraTechno* g = gm();
 						std::vector<const Pattern*> ps = {&mod->pads[i].pat};
-						std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g ? g->bpm() : 130.f, 0.7f, false);
+						std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g ? g->bpm() : 130.f, 0.7f, false, -1,
+						                                  g ? g->barsNow() : 4);
 						std::string err;
 						midifolder::save("GENRA TECHNO " + mod->pads[i].name, d, &err);
 					}));
@@ -978,7 +981,8 @@ struct SongPage : widget::Widget {
 						menu->addChild(createMenuItem(std::string("Export only ") + TRACK_NAMES[t], "", [=]() {
 							GenraTechno* g = gm();
 							std::vector<const Pattern*> ps = {&mod->pads[i].pat};
-							std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g ? g->bpm() : 130.f, 0.7f, false, t);
+							std::vector<uint8_t> d = songMidi(ps, std::vector<Section>(), g ? g->bpm() : 130.f, 0.7f, false, t,
+							                                  g ? g->barsNow() : 4);
 							std::string err;
 							midifolder::save("GENRA TECHNO " + mod->pads[i].name + " " + TRACK_NAMES[t], d, &err);
 						}));

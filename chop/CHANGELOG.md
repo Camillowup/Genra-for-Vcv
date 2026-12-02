@@ -3,6 +3,18 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.16.0 (2 Dec 2026, test build, no release)
+- **New transient detection.** Before, only the strongest attacks counted, wherever they were, so the cuts could all
+  land close together (e.g. all in the last third) and chop 1 got half the sample. Now the cuts are spread: the sample
+  is split in as many parts as there are chops, each part first gets its best attack, the strongest of the rest fill
+  up; and soft attacks (swells that only grow louder) are found by the level too. To compare: right-click ›
+  **Transient detection › New / Old** (switching cuts the loaded sample again). Saved with the patch; old patches load
+  with Old and sound as before, a new GENRA CHOP starts with New.
+- **NEW ALL keeps CHOPS and MOVE.** It no longer sets CHOPS back to 16 and MOVE to 0: 5 chops stay 5 chops. Also NEW at
+  the jack. LOCK CHOP as before.
+- **MIDI export follows BARS:** at 1 bar only that bar is written, at 2 bars bar 1 and bar 4 (as it plays); a track in
+  its own length as before. Also the export from GRID and of a pad in ABLAUF (not the ABLAUF song).
+
 ### GENRA CHOP 2.15.0 (2 Dec 2026, test build, no release)
 - **BARS** (a field next to STYLE): the pattern's length, 1, 2 or 4 bars. 1 bar loops bar 1; 2 bars play bar 1 and the
   4th bar (it ends the phrase: the fill, MOTIV's close). A track's own length in GRID wins. Nothing is cut – back to 4

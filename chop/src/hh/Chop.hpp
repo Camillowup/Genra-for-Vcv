@@ -30,10 +30,13 @@ std::vector<uint8_t> writeWav(const SampleData& s, size_t a, size_t b, bool reve
 enum ChopMode { CM_TRANSIENT, CM_EQUAL, NUM_CHOP_MODES };
 static const int MIN_CHOPS = 4, DEFAULT_CHOPS = 16;
 extern const char* const CHOP_MODES[NUM_CHOP_MODES];
+// 2.16.0: added to the mode for the new transient detection (cuts spread over the sample, soft attacks count too)
+static const int CM_NEW_DETECT = 0x100;
 
 struct ChopSet {
 	SampleData data;
 	int mode = CM_TRANSIENT;
+	bool newDetect = false; // 2.16.0: the new transient detection
 	int want = DEFAULT_CHOPS; // how many chops were asked for (info.count: how many there are)
 	size_t start[PADS] = {}, end[PADS] = {};       // as played (MOVE shifts these, in the audio thread)
 	size_t cutStart[PADS] = {}, cutEnd[PADS] = {}; // as cut (never moved)
