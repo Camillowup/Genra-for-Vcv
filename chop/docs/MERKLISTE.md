@@ -3,6 +3,20 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
+**Nächster Bau (gesammelt, erst auf „bauen“):**
+- **SCHLAG DRAW** (02.12.2026, Skizze freigegeben: Project-2501 `entwuerfe/schlag-draw/schlag_draw_chop.png`): neuer
+  Expander (~26 HP) rechts an SCHLAG, ohne Kabel, in **beiden Paketen** (CHOP und TECHNO, Look nach Paket; Code in
+  `shared/` wie SCHLAG).
+  - Raster 8 Zeilen (KICK…PERC) × 16 Schritte; BAR 1–4 wählt den Takt, LEN 1/2/4 Takte; GENRA blendet GENRA-Schläge
+    ein/aus, FOLLOW springt mit dem laufenden Takt. Klick setzt/löscht einen eigenen Schlag (Höhe = VEL).
+  - Pro Zeile **ADD / ONLY** (dazu oder statt GENRA) und **M** (nur die eigenen Schläge stumm).
+  - **GENRA-Schläge änderbar:** Klick schaltet einen GENRA-Schlag ab (Rahmen mit Strich), bleibt auch nach NEW bis CLEAR.
+    **GRAB** übernimmt die GENRA-Schläge des aktuellen Musters in die Zeichnung (dann frei änderbar, Zeile auf ONLY).
+  - Regler **VEL, CHANCE, SWING** (SWING folgt GENRA) und **TUNE (±12), DECAY, REPEAT (1–4 im Schritt)** – für den
+    ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
+  - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
+  - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+
 Zu testen (02.12.2026, CHOP 2.15.0 / TECHNO 2.4.0): **BARS** neben STYLE – 1 Takt / 2 Takte (Takt 1 + Takt 4) / 4,
 auch Mausrad und MIDI-MAP; Spurzeilen im Display folgen; eigene Spurlänge (LEN/GRID) hat Vorrang; zurück auf 4 = alles
 wieder da.

@@ -2,6 +2,20 @@
 
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
+**Nächster Bau (gesammelt, erst auf „bauen“):**
+- **SCHLAG DRAW** (02.12.2026, Skizze freigegeben: Project-2501 `entwuerfe/schlag-draw/schlag_draw_chop.png`): neuer
+  Expander (~26 HP) rechts an SCHLAG, ohne Kabel, in **beiden Paketen** (CHOP und TECHNO, Look nach Paket; Code in
+  `shared/` wie SCHLAG).
+  - Raster 8 Zeilen (KICK…PERC) × 16 Schritte; BAR 1–4 wählt den Takt, LEN 1/2/4 Takte; GENRA blendet GENRA-Schläge
+    ein/aus, FOLLOW springt mit dem laufenden Takt. Klick setzt/löscht einen eigenen Schlag (Höhe = VEL).
+  - Pro Zeile **ADD / ONLY** (dazu oder statt GENRA) und **M** (nur die eigenen Schläge stumm).
+  - **GENRA-Schläge änderbar:** Klick schaltet einen GENRA-Schlag ab (Rahmen mit Strich), bleibt auch nach NEW bis CLEAR.
+    **GRAB** übernimmt die GENRA-Schläge des aktuellen Musters in die Zeichnung (dann frei änderbar, Zeile auf ONLY).
+  - Regler **VEL, CHANCE, SWING** (SWING folgt GENRA) und **TUNE (±12), DECAY, REPEAT (1–4 im Schritt)** – für den
+    ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
+  - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
+  - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+
 Zu testen (02.12.2026, TECHNO 2.4.1): **MIDI-Export folgt BARS** – bei 1 / 2 Takten nur diese Takte (Muster,
 LIVE-Song, GRID, ABLAUF).
 
