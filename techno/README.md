@@ -44,6 +44,9 @@ Development builds: under **Actions**, the green run of *Build GENRA TECHNO*, ar
 
 ## GENRA TECHNO
 
+- **BARS** (next to STYLE): the pattern's length – **1 bar** (bar 1 loops), **2 bars** (bar 1 and the 4th bar, which ends
+  the phrase with its fill) or **4 bars**. Click = list, mouse wheel, MIDI-MAP. A track's own loop length (LEN knob, GRID) wins
+  over it (polymeter); nothing is cut, switch back to 4 and all four bars are there again.
 - **Styles** in ten families (the STYLE list has them as submenus; the field shows family and style): DETROIT (Classic, Soul), BERLIN (Hypnotic, Minimal, Dub Techno, Warehouse, Peak Time),
   ACID (Acid Techno, Acid House), HARD (Hard Techno, Industrial, Schranz), MELODIC (Melodic Techno, Progressive House),
   HOUSE (Tech House, Deep House, Chicago House), TRANCE (Trance, Progressive Trance, Psytrance), ELECTRO (Electro,

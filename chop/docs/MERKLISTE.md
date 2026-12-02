@@ -3,11 +3,9 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
-**Nächster Bau (gesammelt, erst auf „bauen“):**
-- **BARS 1 / 2 / 4 am Hauptmodul** (gesammelt 02.12.2026, Skizze `entwuerfe/bars/` im Masterbrain): neues Dropdown-Feld
-  BARS neben STYLE (STYLE etwas kürzer), auch per Mausrad und MIDI-MAP. GENRA erzeugt einen Beat, der in diese Länge
-  passt (nicht die 4 Takte abschneiden), alle Spuren loopen darin; LEN / Endmarken im GRID bleiben für Polymetrik.
-  Standard 4 (alte Patches unverändert).
+Zu testen (02.12.2026, CHOP 2.15.0 / TECHNO 2.4.0): **BARS** neben STYLE – 1 Takt / 2 Takte (Takt 1 + Takt 4) / 4,
+auch Mausrad und MIDI-MAP; Spurzeilen im Display folgen; eigene Spurlänge (LEN/GRID) hat Vorrang; zurück auf 4 = alles
+wieder da.
 
 Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne

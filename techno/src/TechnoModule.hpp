@@ -90,6 +90,8 @@ struct GenraTechno : Module {
 		MOTIV_VARY_PARAM,
 		MOTIV_RANGE_PARAM,
 		MOTIV_OCT_PARAM,
+		// 2.4.0: BARS, the pattern's length (0: 1 bar, 0.5: 2, 1: 4 – a field, also by MIDI-MAP)
+		BARS_PARAM,
 		NUM_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, BUILD_INPUT, DROP_INPUT, ENERGY_INPUT, EVOLVE_INPUT,
@@ -272,6 +274,11 @@ struct GenraTechno : Module {
 	float bpm();
 	int effectiveType(int t) { return typeSel[t] >= 0 ? typeSel[t] : tg::styleType(style, t); }
 	int effectiveScale() { return scaleSel >= 0 ? scaleSel : tg::styles()[style].mode; }
+	/** 2.4.0: BARS (1, 2 or 4). */
+	int barsNow() {
+		float v = params[BARS_PARAM].getValue();
+		return v < 0.25f ? 1 : v < 0.75f ? 2 : 4;
+	}
 	int effectiveFeel() { return feelSel >= 0 ? feelSel : tg::styles()[style].feel; }
 	/** UI (2.2.0, the track lanes in the displays): what each track plays on the 16 steps of the bar that plays now (as
 	 * the song shapes it: parts, builds, MOTIV), the step that plays (-1: stopped). */

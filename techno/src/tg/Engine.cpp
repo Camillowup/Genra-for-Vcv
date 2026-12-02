@@ -1220,9 +1220,14 @@ bool elementIn(int style, const Ctx& c, int track, int voice) {
 	return true;
 }
 
-static int loopIdx(int64_t step, int len) {
+/** The pattern's step at song step `step`: a track's own loop length (LEN, GRID) wins; else BARS (2.4.0) – 1 bar
+ *  loops bar 1, 2 bars loop bar 1 and bar 4 (the 4th bar ends the phrase: its fill, MOTIV's close), 4 all. */
+static int loopIdx(int64_t step, int len, int bars = 4) {
 	len = std::max(1, std::min(64, len));
-	return (int) (step % len);
+	if (len < 64 || bars >= 4)
+		return (int) (step % len);
+	int i = (int) (step % 16), bar = (int) ((step / 16) % std::max(1, bars));
+	return (bar == 0 ? 0 : 3) * 16 + i;
 }
 
 void resolveStep(const Pattern& p, const Ctx& c, StepOut& out) {
@@ -1238,7 +1243,7 @@ void resolveStep(const Pattern& p, const Ctx& c, StepOut& out) {
 		out.elementOn[NUM_TRACKS + v] = elementIn(p.style, c, T_DRUMS, v);
 		if (!out.elementOn[NUM_TRACKS + v])
 			continue;
-		const Hit& h = p.drum[v][loopIdx(c.songStep, p.voiceLen(v))];
+		const Hit& h = p.drum[v][loopIdx(c.songStep, p.voiceLen(v), c.bars)];
 		if (!h.vel)
 			continue;
 		int vel = h.vel;
@@ -1262,7 +1267,7 @@ void resolveStep(const Pattern& p, const Ctx& c, StepOut& out) {
 		out.elementOn[t] = elementIn(p.style, c, t, 0);
 		if (!out.elementOn[t])
 			continue;
-		const Note& n = p.mel[t - 1][loopIdx(c.songStep, p.trackLen(t))];
+		const Note& n = p.mel[t - 1][loopIdx(c.songStep, p.trackLen(t), c.bars)];
 		if (!n.on)
 			continue;
 		if (n.chance < 100 && r.range(100) >= n.chance)
@@ -1277,7 +1282,7 @@ void resolveStep(const Pattern& p, const Ctx& c, StepOut& out) {
 		NoteFire& l = out.mel[T_LEAD - 1];
 		const Note* lm = p.mel[T_LEAD - 1];
 		int L = p.trackLen(T_LEAD);
-		int li = loopIdx(c.songStep, L);
+		int li = loopIdx(c.songStep, L, c.bars);
 		int lbar = li / 16;               // bar of the motif (0 MOTIF … 3 CLOSE)
 		int lsib = li % 16;
 		if (l.on) {

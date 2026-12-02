@@ -726,6 +726,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		learn.targets.push_back(t);
 	}
 
+	HHField* pbars = nullptr;
 	GenraChopWidget(GenraChop* m) {
 		setModule(m);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/GenraChop.svg")));
@@ -801,6 +802,19 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			chooseStyle(m, list[i]);
 		};
 		learnField(sty, "style", "STYLE");
+		// 2.15.0: BARS, the pattern's length (1, 2 or 4 bars; also by MIDI-MAP and the mouse wheel)
+		pbars = at<HHField>(hhl::PBARS);
+		pbars->value = [=]() { return string::f("BARS %d", m ? m->barsNow() : 4); };
+		pbars->count = []() { return 3; };
+		pbars->current = [=]() { return !m ? 2 : m->barsNow() == 1 ? 0 : m->barsNow() == 2 ? 1 : 2; };
+		pbars->item = [](int i) {
+			return i == 0 ? std::string("1 bar") : i == 1 ? std::string("2 bars (bar 1 and the 4th, its end)") : std::string("4 bars");
+		};
+		pbars->choose = [=](int i) {
+			if (m)
+				m->params[GenraChop::BARS_PARAM].setValue(i * 0.5f);
+		};
+		learnField(pbars, "bars", "BARS");
 		HHField* key = at<HHField>(hhl::KEY);
 		key->value = [=]() {
 			if (!m)
@@ -1276,7 +1290,11 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 	void step() override {
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (GenraChop* mm = dynamic_cast<GenraChop*>(module))
+			{
 				mapCtls(this, mm, GenraChop::BTN_PARAM, MAP_BTNS, 27, GenraChop::FLD_PARAM, MAP_FLDS, 11, &mm->mapCode);
+				if (pbars)
+					pbars->map(mm, GenraChop::BARS_PARAM, nullptr); // (its own param: the state itself)
+			}
 			mapDone = true;
 		}
 		{ // the page shown

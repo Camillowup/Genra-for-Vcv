@@ -183,6 +183,9 @@ GenraTechno::GenraTechno() {
 	configParam(MOTIV_RANGE_PARAM, 0.f, 1.f, 0.5f, "MOTIV range", " %", 0.f, 100.f);
 	configParam(MOTIV_OCT_PARAM, -2.f, 2.f, 0.f, "MOTIV octave");
 	paramQuantities[MOTIV_OCT_PARAM]->snapEnabled = true;
+	configSwitch(BARS_PARAM, 0.f, 1.f, 1.f, "Pattern length (BARS)", {"1 bar", "", "2 bars", "", "4 bars"});
+	paramQuantities[BARS_PARAM]->snapEnabled = false;
+	paramQuantities[BARS_PARAM]->randomizeEnabled = false;
 	configInput(CLK_INPUT, "Clock (16ths)");
 	configInput(RST_INPUT, "Reset");
 	configInput(RUN_INPUT, "Run (trigger: start / stop; a gate in the right-click menu)");
@@ -732,6 +735,7 @@ void GenraTechno::lanes(bool on[NUM_TRACKS][16], int* curStep) {
 	c.rnd = songSeed;
 	for (int i = 0; i < 6; i++)
 		c.leadPartDens[i] = motivPartDens[i];
+	c.bars = barsNow();
 	Pattern p = pat; // (a copy: the audio thread may take a new one meanwhile)
 	for (int i = 0; i < 16; i++) {
 		c.songStep = barStart + i;
@@ -769,6 +773,7 @@ void GenraTechno::fireStep(float sr) {
 	c.rnd = songSeed;
 	for (int i = 0; i < 6; i++)
 		c.leadPartDens[i] = motivPartDens[i];
+	c.bars = barsNow();
 	StepOut o;
 	resolveStep(pat, c, o);
 	pubSecPos = (secBar * 16 + sib) / (float) (c.secBars * 16);
@@ -1408,6 +1413,7 @@ struct GenraTechnoWidget : ModuleWidget {
 	}
 
 	bool btnsMapped = false;
+	tui::TField* bars = nullptr; // 2.4.0
 	// ---- the pages MAIN | SONG (Umbau 2026)
 	widget::Widget* songPage = nullptr;
 	std::vector<widget::Widget*> mainOnly; // what the page SONG covers
@@ -1574,6 +1580,19 @@ struct GenraTechnoWidget : ModuleWidget {
 		sty->item = [](int i) { return string::f("%s   %.0f BPM", styles()[i].name, styles()[i].bpm); };
 		sty->groupOf = [](int i) { return std::string(FAMILY_NAMES[styles()[i].family]); };
 		sty->choose = [=](int i) { setStyle(i); };
+		// 2.4.0: BARS, the pattern's length (also by MIDI-MAP and the mouse wheel)
+		bars = place<TField>(this, L::F_BARS);
+		bars->prefix = "BARS";
+		bars->value = [=]() { return string::f("%d", gm ? gm->barsNow() : 4); };
+		bars->count = []() { return 3; };
+		bars->current = [=]() { return !gm ? 2 : gm->barsNow() == 1 ? 0 : gm->barsNow() == 2 ? 1 : 2; };
+		bars->item = [](int i) {
+			return i == 0 ? std::string("1 bar") : i == 1 ? std::string("2 bars (bar 1 and the 4th, its end)") : std::string("4 bars");
+		};
+		bars->choose = [=](int i) {
+			if (gm)
+				gm->params[GenraTechno::BARS_PARAM].setValue(i * 0.5f);
+		};
 		TField* ky = place<TField>(this, L::F_KEY);
 		ky->prefix = "KEY";
 		ky->value = [=]() { return std::string(KEY_NAMES[gm ? gm->key : 9]); };
@@ -1923,6 +1942,8 @@ struct GenraTechnoWidget : ModuleWidget {
 			tui::mapButtons(this, module, GenraTechno::BTN_PARAM, BTNS, NUM_BTNS);
 			if (gm)
 				tui::mapFields(this, module, GenraTechno::FLD_PARAM, FLDS, NUM_FLDS, &gm->jsonCode);
+			if (gm && bars)
+				bars->mapSelect(module, GenraTechno::BARS_PARAM, nullptr); // (its own param: the state itself)
 			btnsMapped = true;
 		}
 		if (!gm)

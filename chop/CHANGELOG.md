@@ -3,6 +3,11 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.15.0 (2 Dec 2026, test build, no release)
+- **BARS** (a field next to STYLE): the pattern's length, 1, 2 or 4 bars. 1 bar loops bar 1; 2 bars play bar 1 and the
+  4th bar (it ends the phrase: the fill, MOTIV's close). A track's own length in GRID wins. Nothing is cut – back to 4
+  and the four bars are there. Also by mouse wheel and MIDI-MAP; the lanes in the display follow it. Old patches: 4.
+
 ### GENRA CHOP 2.14.1 (1 Dec 2026, test build, no release)
 - **MOTIV: DENS over the whole range.** DENS at 0 is no melody at all; turned up the motif's first note comes first,
   then the first notes of the other bars (bars 2 and 3 rest low down), then the beats, at the top the full, dense motif

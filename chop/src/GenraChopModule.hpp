@@ -565,6 +565,8 @@ struct GenraChop : Module {
 		MOTIV_VARY_PARAM,
 		MOTIV_RANGE_PARAM,
 		MOTIV_OCT_PARAM,
+		// 2.15.0: BARS, the pattern's length (0: 1 bar, 0.5: 2, 1: 4 – a field, also by MIDI-MAP)
+		BARS_PARAM,
 		ALL_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, ROWCV_INPUT, PADCV_INPUT, NEXT_INPUT, PREV_INPUT, NUM_INPUTS };
@@ -800,6 +802,9 @@ struct GenraChop : Module {
 			configParam(MOTIV_VARY_PARAM, 0.f, 1.f, 0.5f, "MOTIV vary (answer and sequence leave the motif)", "%", 0.f, 100.f);
 			configParam(MOTIV_RANGE_PARAM, 0.f, 1.f, 0.5f, "MOTIV range", "%", 0.f, 100.f);
 			configParam(MOTIV_OCT_PARAM, -2.f, 2.f, 0.f, "MOTIV octave")->snapEnabled = true;
+			configSwitch(BARS_PARAM, 0.f, 1.f, 1.f, "Pattern length (BARS)", {"1 bar", "", "2 bars", "", "4 bars"});
+			paramQuantities[BARS_PARAM]->snapEnabled = false;
+			paramQuantities[BARS_PARAM]->randomizeEnabled = false;
 			for (int i : {NEWCHOP_PARAM, LOCKALL_PARAM, SLOOP_PARAM})
 				paramQuantities[i]->randomizeEnabled = false;
 		}
@@ -1055,11 +1060,27 @@ struct GenraChop : Module {
 
 	/** At the tick of loop step s: per track (in its own length) what starts now (late or on time) and what
 	 *  starts early on the next step. */
+	/** 2.15.0: BARS (1, 2 or 4). */
+	int barsNow() const {
+		float v = const_cast<GenraChop*>(this)->params[BARS_PARAM].getValue();
+		return v < 0.25f ? 1 : v < 0.75f ? 2 : 4;
+	}
+	/** The step of the pattern that plays at loop step s: a track's own length (GRID) wins; else BARS – 1 bar loops
+	 *  bar 1, 2 bars loop bar 1 and bar 4 (the 4th bar ends the phrase: its fill, MOTIV's close). */
+	int srcStep(int kind, int idx, int s) const {
+		int L = lenOf(kind, idx);
+		if (L < LEN)
+			return s % L;
+		int b = barsNow();
+		if (b >= 4)
+			return s % LEN;
+		int i = s % STEPS, bar = (s / STEPS) % b;
+		return (bar == 0 ? 0 : 3) * STEPS + i;
+	}
 	template <class On, class Off>
 	void queueTrack(int s, int kind, int idx, On on, Off offOf) {
-		int L = lenOf(kind, idx);
-		int sT = s % L;
-		int nT = (s + 1 >= LEN) ? 0 : (sT + 1) % L;
+		int sT = srcStep(kind, idx, s);
+		int nT = srcStep(kind, idx, s + 1 >= LEN ? 0 : s + 1);
 		if (on(sT) && offOf(sT) >= 0.f)
 			schedule(kind, idx, sT, offOf(sT), 0);
 		if (on(nT) && offOf(nT) < 0.f)
@@ -1077,12 +1098,12 @@ struct GenraChop : Module {
 				switch (t) {
 					case T_DRUMS:
 						for (int v = 0; v < DRUMS && !on; v++)
-							on = ren.drum[v][g % lenOf(0, v)].vel > 0.f;
+							on = ren.drum[v][srcStep(0, v, g)].vel > 0.f;
 						break;
-					case T_BASS: on = ren.bass[g % lenOf(1, 0)].pitch >= 0; break;
-					case T_MEL: on = ren.mel[g % lenOf(2, 0)].pitch >= 0; break;
-					case T_PAD: on = ren.pad[g % lenOf(3, 0)].pitch[0] >= 0; break;
-					default: on = ren.chop[g % lenOf(4, 0)].pad >= 0; break;
+					case T_BASS: on = ren.bass[srcStep(1, 0, g)].pitch >= 0; break;
+					case T_MEL: on = ren.mel[srcStep(2, 0, g)].pitch >= 0; break;
+					case T_PAD: on = ren.pad[srcStep(3, 0, g)].pitch[0] >= 0; break;
+					default: on = ren.chop[srcStep(4, 0, g)].pad >= 0; break;
 				}
 				if (on)
 					bits |= (uint16_t) (1u << i);

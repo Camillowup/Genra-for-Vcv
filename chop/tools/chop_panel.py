@@ -104,7 +104,7 @@ for name, x, label in (("BPM", 155.0, "BPM"), ("SWING", 168.5, "SWING"), ("VOL",
 # ---------------------------------------------------------------- left: the LCD, the fields, the pads, CHOP
 rect(4, 15, 92, 16.6, GRAPH, 1.2)
 comp("LCD", 5.4, 16.4, 89.2, 13.8)
-for name, x0, x1 in (("ERA", 4, 25), ("STYLE", 27, 73), ("KEY", 75, 96)):
+for name, x0, x1 in (("ERA", 4, 25), ("STYLE", 27, 59), ("PBARS", 61, 73), ("KEY", 75, 96)):  # PBARS: the pattern length (2.15.0)
     rect(x0, 33.2, x1 - x0, 6.2, GRAPH, 0.8)
     comp(name, x0, 33.2, x1 - x0, 6.2)
 
@@ -389,8 +389,8 @@ if "--preview" in sys.argv:
                 text(x + 2, y + 12.0, "SMPL soul_loop_03   KEY:AUTO", 1.9, "#3a4a2a", 700, "start", check=False)
             elif k == "CPAT":
                 text(x + 1.0, y + h / 2 + 0.6, "PAT AUTO v", 1.5, CREAM, 700, "start", check=False)
-            elif k in ("ERA", "STYLE", "KEY", "MODE") or k.startswith("TMODE"):
-                lab = {"ERA": "ERA 90s", "STYLE": "STYLE  East Coast", "KEY": "KEY Auto F#m", "MODE": "Transient"}.get(k)
+            elif k in ("ERA", "STYLE", "PBARS", "KEY", "MODE") or k.startswith("TMODE"):
+                lab = {"ERA": "ERA 90s", "STYLE": "STYLE  East Coast", "PBARS": "BARS 4", "KEY": "KEY Auto F#m", "MODE": "Transient"}.get(k)
                 if lab is None:
                     lab = ["STYLE", "FOLLOW", "HIP-HOP · 03", "SUSTAIN"][int(k[-1])]
                 text(x + 1.5, y + h / 2 + 0.7, lab + " v", 1.7, CREAM, 700, "start", check=False)

@@ -70,6 +70,10 @@ number of chops) or the progress of the analysis. On the right the **track lanes
 for D (drums), B (bass), M (MOTIV), P (pads) and C (chop) – so you see at a glance whether a track plays anything (if
 not: NEW). Along the bottom the **song** of the page SONG; click a part to jump there.
 
+**BARS** (next to STYLE): the pattern's length – **1 bar** (bar 1 loops), **2 bars** (bar 1 and the 4th bar, which ends
+the phrase with its fill) or **4 bars**. Click = list, mouse wheel, MIDI-MAP. A track's own loop length (GRID, LEN) wins
+over it (polymeter); nothing is cut, switch back to 4 and all four bars are there again.
+
 **ERA / STYLE / KEY:** click = list, mouse wheel = scroll. 29 styles by decade:
 - **80s:** Electro Rap, Old School Boom Bap, Golden Age, Miami Bass, New Jack Swing
 - **90s:** East Coast Boom Bap, Jazz Rap, Dark NY, G-Funk, West Coast Funk, Memphis, Dirty South

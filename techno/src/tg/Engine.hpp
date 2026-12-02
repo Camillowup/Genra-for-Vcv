@@ -193,6 +193,7 @@ struct Ctx {
 	int64_t songStep = 0;    // 16ths since the start (loops the tracks)
 	uint32_t rnd = 1;        // for the chance of each hit
 	float leadPartDens[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}; // MOTIV: how much of the motif plays in each part (0: none)
+	int bars = 4;            // 2.4.0 BARS: 1 (bar 1 loops), 2 (bar 1 and bar 4, the end) or 4
 };
 struct DrumFire {
 	uint8_t vel = 0;
