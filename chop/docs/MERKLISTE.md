@@ -16,6 +16,9 @@ wieder da.
   (Lautstärke-Kurve zusätzlich zur Spektral-Kurve). **Umschalter zum Vergleichen per Rechtsklick-Menü**
   („Transient detection › New / Old“), kein neues Panel-Element; Umschalten schneidet die geladene Probe neu.
   Wird im Patch gespeichert; alte Patches laden mit „Old“ (klingen unverändert), neue Module starten mit „New“.
+- **NEW ALL behält CHOPS und MOVE** (02.12.2026): `freshCut()` setzt bisher CHOPS fest auf 16 und MOVE auf 0. Neu:
+  CHOPS bleibt wie eingestellt (5 bleibt 5), MOVE bleibt wie eingestellt; geschnitten wird mit dem eingestellten
+  Wert. Gilt auch für NEW an der Buchse. LOCK CHOP wie bisher (Schnitt bleibt ganz unberührt).
 
 Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
