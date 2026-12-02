@@ -1,7 +1,7 @@
 {
   "slug": "GenraChop",
   "name": "GENRA CHOP",
-  "version": "2.16.0",
+  "version": "2.17.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -150,6 +150,16 @@
       "description": "A blank panel in the look of GENRA CHOP: drag its edge for 2, 3 or 4 HP, type its own name down the middle (double-click), pick its colour on the block (click or mouse wheel); a track colour blinks the block with that track of GENRA CHOP (drums, bass, melody, pads; orange: the chop)",
       "tags": [
         "Blank"
+      ]
+    },
+    {
+      "slug": "SchlagDraw",
+      "name": "SCHLAG DRAW",
+      "description": "Expander right of SCHLAG: draw hits of your own on SCHLAG's 8 tracks (16 steps, 1, 2 or 4 bars) that play with GENRA CHOP's pattern, per row as well (ADD) or instead (ONLY); switch GENRA CHOP's hits off or give them their own values, GRAB takes them into the drawing; per hit VEL, CHANCE, TUNE, DECAY, REPEAT; swing as GENRA CHOP",
+      "tags": [
+        "Drum",
+        "Sequencer",
+        "Expander"
       ]
     }
   ]

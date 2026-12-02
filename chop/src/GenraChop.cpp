@@ -1130,7 +1130,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 				learnButton(clrM, "clear2", "MOTIV CLEAR");
 				continue;
 			}
-			f->count = [t]() { return t == 0 ? (int) NUM_GROOVES : t == 1 ? 4 : t == 2 ? 4 : 3; };
+			f->count = [t]() { return t == 0 ? (int) NUM_GROOVES : t == 1 ? NUM_BASS_MODES : t == 2 ? 4 : NUM_PAD_MODES; };
 			// the drums: their GROOVE (2.7.0; the list says what each does, the field shows it short)
 			f->item = [t](int i) {
 				return std::string(t == 0 ? GROOVE_TEXT[i] : t == 1 ? BASS_MODES[i] : t == 2 ? MEL_MODES[i] : PAD_MODES[i]);

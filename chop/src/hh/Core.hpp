@@ -66,7 +66,7 @@ int scaleStep(int scale, int d);
 // ---------------------------------------------------------------- the styles (28 + 1, by decade)
 enum Era { E_80, E_90, E_00, E_10, E_20, NUM_ERAS };
 extern const char* const ERA_NAMES[NUM_ERAS];
-enum BassMode { BM_ROOTS, BM_808, BM_WALK, BM_FUNK };
+enum BassMode { BM_ROOTS, BM_808, BM_WALK, BM_FUNK, BM_ROLLING, BM_DRILL, BM_SUB, BM_OCTAVE }; // the last four: 2.17.0
 enum MelMode { MM_STAB, MM_LEAD, MM_BELL, MM_JAZZ, MM_RIFF };
 enum PadMode { PM_SUSTAIN, PM_STAB, PM_SWELL };
 struct Style {
@@ -176,9 +176,9 @@ struct Settings {
 	int style = 5;
 	Key key;
 	bool keyAuto = true;
-	int bassMode = 0;  // 0 FOLLOW (the chop's chord), 1 ROOT+5, 2 WALK, 3 808
+	int bassMode = 0;  // 0 FOLLOW (the chop's chord), 1 ROOT+5, 2 WALK, 3 808; 2.17.0: 4 FUNK 5 ROLLING 6 DRILL 7 SUB 8 OCTAVE
 	int melMode = 0;   // 0 STAB, 1 LEAD, 2 ARP, 3 RIFF
-	int padMode = 0;   // 0 SUSTAIN, 1 STAB, 2 SWELL
+	int padMode = 0;   // 0 SUSTAIN, 1 STAB, 2 SWELL; 2.17.0: 3 PULSE 4 OFFBEAT 5 STRUM 6 GATE 7 LONG
 	int drumMode = 0;  // the drums' GROOVE (2.7.0; was KIT / BREAK / BOTH): see Groove
 	int chopPat = 0;   // the chop pattern's kind (2.7.0): see ChopPat
 	// MOTIV (2.11.0, as in GENRA TECHNO): the melody is a motif made from the rules learned from Bastian's MIDI
@@ -199,11 +199,13 @@ const char* motivGroupShort(int g);     // "HIP-HOP", for the field
 int motivGroupAuto(int style);          // the group AUTO takes for a style
 /** The melody of p as a motif (seeded: the same seed and settings give the same motif). */
 void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, uint32_t seed);
-extern const char* const BASS_MODES[4];
+static const int NUM_BASS_MODES = 9; // 2.17.0: 4 -> 9
+extern const char* const BASS_MODES[NUM_BASS_MODES];
 extern const char* const MEL_MODES[4];
-extern const char* const PAD_MODES[3];
+static const int NUM_PAD_MODES = 8; // 2.17.0: 3 -> 8
+extern const char* const PAD_MODES[NUM_PAD_MODES];
 // the drums' groove (2.7.0): the style as it is, or turned half-time, double-time, laid back, drunk, minimal
-enum Groove { G_STYLE, G_HALF, G_DOUBLE, G_LAID, G_DRUNK, G_MINIMAL, NUM_GROOVES };
+enum Groove { G_STYLE, G_HALF, G_DOUBLE, G_LAID, G_DRUNK, G_MINIMAL, G_BOUNCE, G_ROLLS, G_BREAK, G_BUSY, G_FOUR, NUM_GROOVES }; // BOUNCE..: 2.17.0
 extern const char* const GROOVE_NAMES[NUM_GROOVES]; // short, for the field
 extern const char* const GROOVE_TEXT[NUM_GROOVES];  // for the list
 // the kind of chop pattern (2.7.0): AUTO lets the style choose

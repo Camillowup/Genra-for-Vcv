@@ -1021,7 +1021,13 @@ void GenraTechno::process(const ProcessArgs& args) {
 		double pos = songStep + std::min(0.999f, sinceTick / std::max(1.f, stepPeriod));
 		songPub.pos.store(running.load() ? (float) std::fmod(pos, 128.0) : -1.f, std::memory_order_relaxed);
 		float lfo = 0.5f + 0.5f * std::sin(2.f * (float) M_PI * (float) (pos / 128.0));
-		outputs[ATMO_OUTPUT + 2].setVoltage(10.f * lfo * params[FLAV_PARAM + T_ATMO].getValue());
+		float depth = params[FLAV_PARAM + T_ATMO].getValue();
+		if (effectiveType(T_ATMO) == tg::A_SWELL) { // 2.5.0: SWELL, the MOD rises and falls with the 2-bar chord
+			float ph = (float) std::fmod(pos, 32.0) / 32.f;
+			lfo = ph < 0.6f ? ph / 0.6f : (1.f - ph) / 0.4f;
+			depth = 0.3f + 0.7f * depth;
+		}
+		outputs[ATMO_OUTPUT + 2].setVoltage(10.f * lfo * depth);
 	}
 	sinceTick = doTick ? 0.f : sinceTick + 1.f;
 	// ---- clock outputs, duck, rise

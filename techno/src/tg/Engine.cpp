@@ -114,9 +114,9 @@ static const char* const TYPES_DRUMS[] = {"FOUR ON FLOOR", "ROLLING 4/4", "BROKE
 static const char* const TYPES_BASS[] = {"OFFBEAT", "ROLLING", "ACID 303", "FUNK", "LONG", "GALLOP", "WOBBLE", "REESE", "BASSLINE"};
 static const char* const TYPES_STAB[] = {"OFF", "DUB CHORD", "CHORD", "ONE NOTE", "PLUCK"};
 static const char* const TYPES_LEAD[] = {"OFF", "HYPNO LOOP", "ARP", "MOTIF", "ACID"};
-static const char* const TYPES_ATMO[] = {"DRONE", "PAD", "HIGH DRONE"};
+static const char* const TYPES_ATMO[] = {"DRONE", "PAD", "HIGH DRONE", "SWELL", "GATE", "DUB ECHO", "SHIMMER", "BELLS"};
 int typeCount(int t) {
-	static const int n[NUM_TRACKS] = {8, 9, 5, 5, 3};
+	static const int n[NUM_TRACKS] = {8, 9, 5, 5, 8};
 	return t >= 0 && t < NUM_TRACKS ? n[t] : 0;
 }
 const char* typeName(int t, int i) {
@@ -878,12 +878,59 @@ static float scoreLead(const Pattern& p, const GenSettings& g) {
 	return sc + (n > 0 ? 0 : -5);
 }
 
+/** The ATMO kinds of 2.5.0. SWELL: a chord every two bars, the MOD output swells with it (see GenraTechno). GATE: the
+ *  chord cut in 16ths. DUB ECHO: a chord on the offbeat, its echoes a dotted 8th apart, thinning (fewer voices).
+ *  SHIMMER: high chord tones one after another, slow. BELLS: a few high notes ringing long. */
+static void atmoNew(Pattern& p, Note* m, int type, Rng& r) {
+	switch (type) {
+		case A_SWELL:
+			for (int b = 0; b < 4; b += 2)
+				setChord(m[b * 16], p, b, 32, 70, 64);
+			break;
+		case A_GATE: {
+			static const char* RH[] = {"xx.xx.x.xx.xx.x.", "x.xxx.x.x.xxx.x.", "xx.x.xx.xx.x.xx."};
+			const char* rh = RH[r.range(3)];
+			for (int b = 0; b < 4; b++)
+				for (int i = 0; i < 16; i++)
+					if (rh[i] == 'x')
+						setChord(m[b * 16 + i], p, b, 1, i % 4 ? 70 : 90, 64);
+			break;
+		}
+		case A_DUB:
+			for (int b = 0; b < 4; b++)
+				for (int k = 0; k < 4; k++) {
+					int s = b * 16 + 2 + 3 * k;
+					Note& n = m[s];
+					setChord(n, p, b, 2, 90 - 18 * k, 64);
+					n.n = (uint8_t) std::max(1, (int) n.n - k); // the echo thins out
+				}
+			break;
+		case A_SHIMMER:
+			for (int b = 0; b < 4; b++)
+				for (int q = 0; q < 4; q++)
+					setNote(m[b * 16 + q * 4], chordTone(p, b, q + (b & 1), 79), 6, 60 + 8 * q);
+			break;
+		default: // A_BELLS
+			for (int b = 0; b < 4; b++) {
+				int at = 2 + 2 * r.range(3);
+				setNote(m[b * 16 + at], chordTone(p, b, r.range(3), 84), 8, 75);
+				if (r.chance(0.5f))
+					setNote(m[b * 16 + at + 6 + 2 * r.range(2)], chordTone(p, b, r.range(3), 84), 6, 60);
+			}
+			break;
+	}
+}
+
 static void genAtmo(Pattern& p, const GenSettings& g, Rng& r) {
 	Note* m = p.mel[T_ATMO - 1];
 	for (int i = 0; i < STEPS; i++)
 		m[i] = Note();
 	int type = typeOf(g, T_ATMO);
 	p.len[T_ATMO] = 64;
+	if (type >= A_SWELL) { // 2.5.0
+		atmoNew(p, m, type, r);
+		return;
+	}
 	// runs of the same chord become one long note
 	int b = 0;
 	while (b < 4) {

@@ -1954,9 +1954,9 @@ struct GenraChop : Module {
 		set.keyAuto = getb(r, "keyAuto", true);
 		set.key.root = clamp(geti(r, "keyRoot", 5), 0, 11);
 		set.key.minor = getb(r, "keyMinor", true);
-		set.bassMode = clamp(geti(r, "bassMode", 0), 0, 3);
+		set.bassMode = clamp(geti(r, "bassMode", 0), 0, NUM_BASS_MODES - 1);
 		set.melMode = clamp(geti(r, "melMode", 0), 0, 3);
-		set.padMode = clamp(geti(r, "padMode", 0), 0, 2);
+		set.padMode = clamp(geti(r, "padMode", 0), 0, NUM_PAD_MODES - 1);
 		// 2.7.0: the drums' field is the GROOVE (KIT / BREAK / BOTH went with the break: STYLE)
 		set.drumMode = clamp(geti(r, "groove", G_STYLE), 0, NUM_GROOVES - 1);
 		set.chopPat = clamp(geti(r, "chopPat", CP_AUTO), 0, NUM_CHOP_PATS - 1);

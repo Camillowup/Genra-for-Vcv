@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0 (2 Dec 2026, test build, no release)
+
+- **New module SCHLAG DRAW**, the expander right of SCHLAG: draw hits of your own on SCHLAG's 8 tracks that play with
+  GENRA TECHNO's pattern (ADD / ONLY per row), switch GENRA TECHNO's hits off or give them values of their own, GRAB
+  them into the drawing; per hit VEL, CHANCE, TUNE, DECAY, REPEAT; swing as GENRA TECHNO. Also in GENRA CHOP.
+- **New ATMO types:** SWELL (a chord every two bars; the MOD output swells with it, patch it to a VCA or filter), GATE
+  (the chord cut in 16ths), DUB ECHO (a chord on the offbeat, its echoes thinning out), SHIMMER (high chord tones one
+  after another), BELLS (a few high notes ringing long).
+
 ## 2.4.1 (2 Dec 2026, test build, no release)
 
 - **MIDI export follows BARS:** at 1 bar only that bar is written, at 2 bars bar 1 and bar 4 (as it plays); a track in

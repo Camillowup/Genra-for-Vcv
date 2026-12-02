@@ -2,7 +2,9 @@
 
 Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
 
-**Nächster Bau (gesammelt, erst auf „bauen“):**
+**Gebaut, zu testen (GENRA TECHNO 2.5.0, 02.12.2026)** – SCHLAG DRAW rechts neben SCHLAG stecken (ohne Kabel; im Panel
+leuchtet oben rechts das Licht); Klick setzt / wählt, zweiter Klick auf den gewählten löscht bzw. schaltet GENRA aus;
+GRAB stellt die Zeilen auf ONLY. Neue Dropdown-Einträge durchprobieren, Unpassendes wieder raus:
 - **SCHLAG DRAW** (02.12.2026, Skizze freigegeben: Project-2501 `entwuerfe/schlag-draw/schlag_draw_chop.png`): neuer
   Expander (~26 HP) rechts an SCHLAG, ohne Kabel, in **beiden Paketen** (CHOP und TECHNO, Look nach Paket; Code in
   `shared/` wie SCHLAG).
@@ -14,7 +16,7 @@ Stand 25. Nov. 2026, nach Build 2.0.10 (dev, kein Release).
   - Regler **VEL, CHANCE, SWING** (SWING folgt GENRA) und **TUNE (±12), DECAY, REPEAT (1–4 im Schritt)** – für den
     ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
   - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
-  - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+  - Eine Zeichnung für alles, im Patch gespeichert. **Später (offen):** Zeichnung pro ABLAUF-Pad.
 - **Neue ATMO-Arten** (02.12.2026, Skizze Project-2501 `entwuerfe/techno-atmo/techno_atmo_modes.png`): nach DRONE, PAD,
   HIGH DRONE hinten anhängen: **SWELL** (Akkord schwillt über 2 Takte an und ab), **GATE** (16tel-Gate auf liegendem
   Akkord), **DUB ECHO** (Offbeat-Akkord mit leiser werdenden Echos), **SHIMMER** (hohe Akkordtöne langsam nacheinander),

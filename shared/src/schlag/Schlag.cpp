@@ -16,6 +16,7 @@ using namespace gmdrums; // KICK … PERC: the drum voices, in GENRA's order
 #include "SchlagDsp.hpp"
 #include "SchlagLayout.hpp"
 #include "SchlagLink.hpp"
+#include "SchlagDraw.hpp"
 #include <atomic>
 #include <osdialog.h>
 #include <condition_variable>
@@ -627,6 +628,28 @@ struct Schlag : Module, follow::Host {
 	}
 
 	// ============================================================================================ audio thread
+	/** SCHLAG DRAW right of SCHLAG (2 Dec 2026), or nullptr. */
+	schlagdraw::SchlagDraw* drawMod() {
+		Module* r = rightExpander.module;
+		return r && r->model == modelSchlagDraw ? static_cast<schlagdraw::SchlagDraw*>(r) : nullptr;
+	}
+	/** SCHLAG DRAW: the drawn hits of the new step (with SWING on the odd 16ths). */
+	void drawStep(int s) {
+		schlagdraw::SchlagDraw* d = drawMod();
+		if (!d)
+			return;
+		d->stepTo(s);
+		float late = s % 2 ? d->swingSteps() * stepLen() : 0.f;
+		float vs = d->velScale();
+		for (int t = 0; t < NT; t++)
+			if (const schlagdraw::Cell* c = d->drawnAt(t)) {
+				float v = c->vel * vs;
+				if (v <= 0.001f)
+					continue;
+				if (hit(t, v, false, false, c, late))
+					d->markFired(t, v);
+			}
+	}
 	/** The song position of the main module SCHLAG follows (through the link hub, Umbau 2026), or nullptr. */
 	const genralink::SongPub* followed() {
 		if (!fol.active() || !fol.genra.to.load())
@@ -731,10 +754,15 @@ struct Schlag : Module, follow::Host {
 		}
 		else if (inputs[CLOCK_INPUT].isConnected())
 			s = clkStep;
-		if (s != lastStep && s >= 0)
+		if (s != lastStep && s >= 0) {
 			stepPub.store(s, std::memory_order_relaxed);
-		if (s < 0 && lastStep >= 0)
+			drawStep(s);
+		}
+		if (s < 0 && lastStep >= 0) {
 			stepPub.store(-1, std::memory_order_relaxed);
+			if (schlagdraw::SchlagDraw* d = drawMod())
+				d->stopped();
+		}
 		lastStep = s;
 	}
 
@@ -749,26 +777,46 @@ struct Schlag : Module, follow::Host {
 			std::memcpy(map, printMap[slot], sizeof map);
 	}
 
-	/** A hit on track t (velocity 0..1). */
-	void hit(int t, float vel, bool accent, bool fromGenra = false) {
+	/** A hit on track t (velocity 0..1). ov (2 Dec 2026): SCHLAG DRAW's values for this hit (a drawn hit, or GENRA's with
+	 *  values of its own); late: samples later (SWING of the drawn hits). False when it did not play. */
+	bool hit(int t, float vel, bool accent, bool fromGenra = false, const schlagdraw::Cell* ov = nullptr,
+	         float late = 0.f) {
 		Track& k = tr[t];
 		int64_t loop = loopCount;
 		int step = stepNow(t, fromGenra, loop);
+		if (fromGenra)
+			if (schlagdraw::SchlagDraw* d = drawMod()) { // SCHLAG DRAW: GENRA's hit seen; off, ONLY, or own values
+				float frac = -1.f;
+				if (const genralink::SongPub* g = followed()) {
+					float p = g->pos.load(std::memory_order_relaxed);
+					if (p >= 0.f && (int) p % MAXS == step)
+						frac = p - std::floor(p);
+				}
+				schlagdraw::SchlagDraw::Rule r = d->genraHit(t, step, vel, frac);
+				if (r.mute)
+					return false;
+				if (r.ov) {
+					ov = r.ov;
+					vel = r.ov->vel;
+				}
+			}
 		k.hitCount++;
 		hitLoop[t][step] = (uint32_t) (loopCount + 1); // (the display: hit in the pass it shows)
 		if (!audible(t)) {
 			k.rep.on = k.delayed.on = false;
-			return;
+			return false;
 		}
 		Bank* b = bank[t].load(std::memory_order_acquire);
 		if (!b || !b->count())
-			return;
+			return false;
+		if (ov && ov->chance < 1.f && rng.uni() >= ov->chance)
+			return false;
 		const float* v = val[t];
 		int action = stepOf(F_ACTION, v[F_ACTION]);
 		int chance = stepOf(F_CHANCE, v[F_CHANCE]);
 		bool pass = chancePasses(chance, rng.uni(), loop);
 		if (action == A_PLAY && !pass)
-			return;
+			return false;
 		bool act = action != A_PLAY && pass;
 		int n = b->count();
 		int m = map[t][step];
@@ -783,7 +831,18 @@ struct Schlag : Module, follow::Host {
 		hp.decayMs = decayMs(v[F_DECAY]);
 		int repType = stepOf(F_REPTYPE, v[F_REPTYPE]);
 		int repGrid = stepOf(F_REPGRID, v[F_REPGRID]);
-		float delay = 0.f;
+		float delay = late;
+		if (ov) { // SCHLAG DRAW's values
+			hp.semis += ov->tune;
+			if (ov->decay < 0.999f || ov->decay > 1.001f) {
+				if (hp.decayMs > 0.f)
+					hp.decayMs *= ov->decay;
+				else if (ov->decay < 1.f)
+					hp.decayMs = 1500.f * ov->decay; // (SCHLAG lets the sample ring: a decay of its own)
+			}
+			if (ov->rep > 1)
+				repType = R_STRAIGHT, repGrid = clamp(ov->rep - 2, 0, 2); // 2, 3, 4 hits in one step
+		}
 		if (act) {
 			switch (action) {
 				case A_SAMPLE: idx = rng.range(0, n - 1); break;
@@ -794,7 +853,7 @@ struct Schlag : Module, follow::Host {
 				case A_REPEAT: repType = rng.range(1, NUM_REPEAT_TYPES - 1), repGrid = DEFAULT_GRID; break;
 				case A_START: hp.start = 0.7f * rng.uni(); break;
 				case A_END: hp.end = 0.3f + 0.7f * rng.uni(); break;
-				case A_HUMANIZE: delay = rng.uni() * 0.2f * stepLen(); break;
+				case A_HUMANIZE: delay += rng.uni() * 0.2f * stepLen(); break;
 				default: break;
 			}
 		}
@@ -808,9 +867,10 @@ struct Schlag : Module, follow::Host {
 			k.delayed.hp = hp;
 			k.delayed.repType = repType;
 			k.delayed.repGrid = repGrid;
-			return;
+			return true;
 		}
 		start(t, idx, hp, repType, repGrid);
+		return true;
 	}
 
 	/** Plays the hit and sets up its repeats. */

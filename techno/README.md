@@ -18,6 +18,7 @@ its own.
 | **MOD** | Four CV lanes that move with the song (filter sweeps, sends, levels …) |
 | **KUGEL** | An XY pad with a ball that follows physics; record its way in sync and loop it |
 | **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
+| **SCHLAG DRAW** | Expander right of SCHLAG: draw your own hits on its 8 tracks, with GENRA TECHNO's pattern |
 | **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Lead voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
@@ -60,6 +61,8 @@ Development builds: under **Actions**, the green run of *Build GENRA TECHNO*, ar
 - **Five tracks**: DRUMS (8 voices in GENRA's order: kick, snare, clap, rim, closed hat, open hat, tom, perc), BASS,
   STAB (poly 4), LEAD and ATMO (poly 4). Per track: a TYPE (e.g. ACID 303, DUB CHORD, HYPNO LOOP), DENS, a flavour
   knob (GROOVE, ACID, DUB, LOOP, MOVE), LEN (the track's own loop length in 16ths: polymeter), NEW, LOCK and MUTE.
+  ATMO types: DRONE, PAD, HIGH DRONE, SWELL (the MOD output swells with the chord, every two bars), GATE (16th gate),
+  DUB ECHO (offbeat chord with thinning echoes), SHIMMER (high chord tones one after another), BELLS.
 - **MOTIV** (2.2.0, test build) in place of the LEAD: motifs made from rules learned from 383 MIDI songs in eight
   groups (field MOTIF: AUTO or a group), four bars MOTIF, ANSWER, SEQUENCE, CLOSE; VARY, DENS, RANGE and OCT turn the
   same motif. The song shapes it (sparse intro, rising build, high drop, long notes in the break, the outro ends on the
@@ -225,3 +228,16 @@ Artifacts). By hand, from the folder `techno/` of the repo (it needs `../shared`
 ## License
 
 GPL-3.0-only. The shared code is in `../shared/src` (same author, same license).
+
+## SCHLAG DRAW
+
+**SCHLAG DRAW** (expander, put it right next to SCHLAG, on its right; no cables): a grid of SCHLAG's 8 tracks ×
+16 steps (LEN 1, 2 or 4 bars; BAR 1–4 shows a bar, FOLLOW goes with the bar playing) to draw hits of your own that
+SCHLAG plays with the GENRA TECHNO's pattern. Per row **ADD** (as well) or **ONLY** (instead of the GENRA TECHNO's hits),
+**M** mutes the drawn hits. The GENRA TECHNO's hits show in grey (GENRA button): click one to select it, click again to
+switch it off (click once more: back on); turn a knob while it is selected and it plays with values of its own.
+**GRAB** takes the hits heard into the drawing and sets those rows to ONLY. Click an empty step: a new hit; click the
+selected hit: away; mouse wheel: its VEL. Knobs **VEL, CHANCE, TUNE (±12), DECAY (× SCHLAG's), REPEAT (1–4 in the
+step)** for the selected hit (or the next ones drawn), **SWING** (middle: as the GENRA TECHNO, measured from its hits).
+COPY BAR / PASTE, CLEAR ROW (the selected row; click a row's name), UNDO, CLEAR ALL. Inputs CLEAR, BAR (next bar on
+the screen), VEL (0–10 V: level of the drawn hits); outputs TRIG and VEL (poly 8) of the drawn hits.

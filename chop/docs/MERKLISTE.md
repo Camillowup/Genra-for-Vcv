@@ -3,7 +3,9 @@
 Nur Offenes. Gebaut wird erst, wenn ausdrücklich „bauen“ kommt; vorher wird jedes Panel als Entwurf gezeigt.
 Kein Release ohne ausdrückliches Okay.
 
-**Nächster Bau (gesammelt, erst auf „bauen“):**
+**Gebaut, zu testen (GENRA CHOP 2.17.0, 02.12.2026)** – SCHLAG DRAW rechts neben SCHLAG stecken (ohne Kabel; im Panel
+leuchtet oben rechts das Licht); Klick setzt / wählt, zweiter Klick auf den gewählten löscht bzw. schaltet GENRA aus;
+GRAB stellt die Zeilen auf ONLY. Neue Dropdown-Einträge durchprobieren, Unpassendes wieder raus:
 - **SCHLAG DRAW** (02.12.2026, Skizze freigegeben: Project-2501 `entwuerfe/schlag-draw/schlag_draw_chop.png`): neuer
   Expander (~26 HP) rechts an SCHLAG, ohne Kabel, in **beiden Paketen** (CHOP und TECHNO, Look nach Paket; Code in
   `shared/` wie SCHLAG).
@@ -15,7 +17,7 @@ Kein Release ohne ausdrückliches Okay.
   - Regler **VEL, CHANCE, SWING** (SWING folgt GENRA) und **TUNE (±12), DECAY, REPEAT (1–4 im Schritt)** – für den
     ausgewählten Schlag (auch GENRA-Schläge) und neue Schläge; Feld **HIT** zeigt Auswahl und Werte.
   - Tasten COPY BAR, PASTE, CLEAR ROW, UNDO, CLEAR ALL. Eingänge CLEAR, BAR, VEL; Ausgänge TRIG und VEL (poly 8).
-  - Eine Zeichnung für alles, im Patch gespeichert. **Später:** Zeichnung pro ABLAUF-Pad.
+  - Eine Zeichnung für alles, im Patch gespeichert. **Später (offen):** Zeichnung pro ABLAUF-Pad.
 - **Neue Bass-Arten** (02.12.2026, Skizze Project-2501 `entwuerfe/chop-bass/chop_bass_modes.png`): im Bass-Dropdown
   nach FOLLOW, ROOT+5, WALK, 808 hinten anhängen: **FUNK** (das vorhandene BM_FUNK direkt wählbar), **ROLLING** (16tel
   um den Offbeat wie TECHNO), **DRILL** (808 mit Glides und Triolen-Hüpfern), **SUB** (ein langer Ton pro Akkord),

@@ -19,6 +19,7 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **KRATZ** | A scratch module with one record: mouse or two faders, 23 scratch patterns in time |
 | **SCHLEIFE** | A four-track looper in step with the clock (after the Boss RC-505) |
 | **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
+| **SCHLAG DRAW** | Expander right of SCHLAG: draw your own hits on its 8 tracks, with GENRA CHOP's pattern |
 | **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
@@ -166,19 +167,24 @@ track, the chords stay; NEW or NEW ALL fills it again.
 - **DRUMS:** the **groove** (instead of KIT / BREAK / BOTH): **STYLE** (as the style plays), **HALF**
   (half-time: snare on the 3, heavier), **DOUBLE** (double-time: kick and snare twice as fast, hats on 16ths),
   **LAID BACK** (snare and hats a little late), **DRUNK** (Dilla-like, everything a little off except the kick),
-  **MINIMAL** (only kick, snare and hat). Changing it re-rolls the drums. **CHOP** = MIDI chop (repeat, stutter, skip,
+  **MINIMAL** (only kick, snare and hat), **BOUNCE** (heavy shuffle, ghost snares), **ROLLS** (trap hat rolls, a sparse
+  kick), **BREAK** (breakbeat kick, ghost snares), **BUSY** (ghost kicks, percs, 16th hats), **4/4** (four on the
+  floor). Changing it re-rolls the drums. **CHOP** = MIDI chop (repeat, stutter, skip,
   reverse beats). turning **DENS** to the right adds style-typical extras on
   voices the style leaves empty: rim ghosts, tambourine/shaker on PERC (syncopated for trap), open hats for funk and
   trap, clap on the snare, a tom fill at the end of bar 4. the **hi-hats** come early (from about 30–40 %:
   boom bap gets quiet ghost hats between the eighths, trap its 16ths and rolls sooner, an open hat into bar 1 more
   often); the **clap** only comes now and then (on bar 2 and / or 4, from about 80 %; styles with their own clap
   keep it); the **tambourine** is rarer and quieter (from about 75 %).
-- **BASS:** FOLLOW (style, follows the chords of the chops), ROOT+5, WALK, 808. **OCT** instead of CHOP (no MIDI chop).
+- **BASS:** FOLLOW (style, follows the chords of the chops), ROOT+5, WALK, 808, FUNK (G-funk), ROLLING (16ths round
+  the offbeat), DRILL (808 with glides, bouncing), SUB (one long note per chord), OCTAVE (8ths root / octave). **OCT** instead of CHOP (no MIDI chop).
   DENS fully left: root notes only (at least two per bar); to the right, pickups before the snare, octave jumps, runs
   into the next chord and 16th ghosts are added. Root notes ring until just before the next one (East Coast stays
   short and punchy).
 - **MELODY:** STAB, LEAD, ARP, RIFF; **CHOP** = MIDI chop. Where a chop comes in, the melody steps back.
-- **PADS:** SUSTAIN, STAB, SWELL (MOD output rises); **CHOP** = MIDI chop.
+- **PADS:** SUSTAIN, STAB, SWELL (MOD output rises), PULSE (pumping 8ths), OFFBEAT (short chords on the "and"), STRUM
+  (the tones one after another), GATE (a held chord cut in 16ths), LONG (one soft chord every two bars); **CHOP** =
+  MIDI chop.
 
 **Jacks:** CLK (16ths; 24 / 48 PPQN in the menu), RST, RUN, NEW. Drums: 8 triggers (voltage = velocity),
 in the order **Kick, Snare, CH, OH, Clap, Rim, Tom, Perc**; CLK, RST, BAR (trigger on every downbeat). Bass and melody: V/OCT, GATE, VEL, ACC, SLIDE.
@@ -468,6 +474,17 @@ track, tempo and start from GENRA CHOP. MAP-X CHOP puts it on bank B of the MPD2
 | | |
 |---|---|
 | ![SCHLAG](../docs/readme/chop/schlag.jpg) | **SCHLAG** – sample drum machine after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step, 4 knobs per track with 18 functions, SEND A/B to FX without cables. |
+
+**SCHLAG DRAW** (expander, put it right next to SCHLAG, on its right; no cables): a grid of SCHLAG's 8 tracks ×
+16 steps (LEN 1, 2 or 4 bars; BAR 1–4 shows a bar, FOLLOW goes with the bar playing) to draw hits of your own that
+SCHLAG plays with the GENRA CHOP's pattern. Per row **ADD** (as well) or **ONLY** (instead of the GENRA CHOP's hits),
+**M** mutes the drawn hits. The GENRA CHOP's hits show in grey (GENRA button): click one to select it, click again to
+switch it off (click once more: back on); turn a knob while it is selected and it plays with values of its own.
+**GRAB** takes the hits heard into the drawing and sets those rows to ONLY. Click an empty step: a new hit; click the
+selected hit: away; mouse wheel: its VEL. Knobs **VEL, CHANCE, TUNE (±12), DECAY (× SCHLAG's), REPEAT (1–4 in the
+step)** for the selected hit (or the next ones drawn), **SWING** (middle: as the GENRA CHOP, measured from its hits).
+COPY BAR / PASTE, CLEAR ROW (the selected row; click a row's name), UNDO, CLEAR ALL. Inputs CLEAR, BAR (next bar on
+the screen), VEL (0–10 V: level of the drawn hits); outputs TRIG and VEL (poly 8) of the drawn hits.
 | ![DRUM-X](../docs/readme/chop/drumx.jpg) | **DRUM-X** – 8 synthesized drums (from Juan Jiant's JIANT FM firmware) with A/B morph and 9 kits, for a quick start without samples. |
 | ![GENRA MONO](../docs/readme/chop/mono.jpg) | **GENRA MONO** – monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models, two ADSRs, LFO. |
 | ![FUNKE](../docs/readme/chop/funke.jpg) | **FUNKE** – melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute), glide, vibrato, lo-fi, echo, reverb. |

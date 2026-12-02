@@ -3,6 +3,18 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.17.0 (2 Dec 2026, test build, no release)
+- **New module SCHLAG DRAW**, the expander right of SCHLAG: draw hits of your own on SCHLAG's 8 tracks that play with
+  GENRA CHOP's pattern (ADD / ONLY per row), switch GENRA CHOP's hits off or give them values of their own, GRAB them
+  into the drawing; per hit VEL, CHANCE, TUNE, DECAY, REPEAT; swing as GENRA CHOP. Also in GENRA TECHNO.
+- **New bass kinds:** FUNK (the G-funk bass, now to choose), ROLLING (16ths round the offbeat), DRILL (808 with glides
+  and a bouncing rhythm), SUB (one long note per chord), OCTAVE (8ths, root and octave).
+- **New drum grooves:** BOUNCE (heavy shuffle, ghost snares), ROLLS (trap hat rolls, a sparse kick), BREAK (breakbeat
+  kick, ghost snares), BUSY (ghost kicks, percs, 16th hats), 4/4 (four on the floor).
+- **New pad kinds:** PULSE (pumping 8ths), OFFBEAT (short chords on the "and"), STRUM (the tones one after another,
+  then held), GATE (a held chord cut in 16ths), LONG (one soft chord every two bars).
+- All to try out; old patches keep their choice.
+
 ### GENRA CHOP 2.16.0 (2 Dec 2026, test build, no release)
 - **New transient detection.** Before, only the strongest attacks counted, wherever they were, so the cuts could all
   land close together (e.g. all in the last third) and chop 1 got half the sample. Now the cuts are spread: the sample

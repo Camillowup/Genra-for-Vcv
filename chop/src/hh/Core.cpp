@@ -12,9 +12,9 @@ const int QUALITY_TONES[NUM_QUALITIES][5] = {
 	{0, 3, 7, 10, -1}, {0, 3, 7, 10, 14}, {0, 3, 6, -1, -1}, {0, 5, 7, -1, -1},
 };
 const char* const NOTE_NAMES[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
-const char* const BASS_MODES[4] = {"FOLLOW", "ROOT+5", "WALK", "808"};
+const char* const BASS_MODES[NUM_BASS_MODES] = {"FOLLOW", "ROOT+5", "WALK", "808", "FUNK", "ROLLING", "DRILL", "SUB", "OCTAVE"};
 const char* const MEL_MODES[4] = {"STAB", "LEAD", "ARP", "RIFF"};
-const char* const PAD_MODES[3] = {"SUSTAIN", "STAB", "SWELL"};
+const char* const PAD_MODES[NUM_PAD_MODES] = {"SUSTAIN", "STAB", "SWELL", "PULSE", "OFFBEAT", "STRUM", "GATE", "LONG"};
 
 static const int SCALES[NUM_SCALES][7] = {
 	{0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 11}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11},
@@ -494,6 +494,80 @@ static void bassLayer(Pattern& p, const Style& st, const Settings& set, const Sa
 	}
 }
 
+/** The bass kinds of 2.17.0 (ROLLING, DRILL, SUB, OCTAVE). Each follows the chop's chords; DENS shows the extras
+ *  (prio > 0) step by step. */
+static void genBassNew(Pattern& p, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng, int mode,
+                       int scale) {
+	auto rootAt = [&](int s) {
+		Chord c = chordAt(p, si, pads, s);
+		if (!c.valid())
+			c = p.bar[s / STEPS];
+		return bassNote(c.root);
+	};
+	if (mode == BM_ROLLING) {
+		// rolling 16ths round the offbeat: the "and" is the core, the 16th after it the roll (DENS)
+		int lift = rng.below(3); // where the 5th / octave lands in the bar
+		for (int b = 0; b < BARS; b++)
+			for (int q = 0; q < 4; q++) {
+				int s = b * STEPS + q * 4 + 2;
+				int r = rootAt(s);
+				addNote(p.bass, s, r, 0.85f, q % 2 ? 0.75f : 0.85f, 0.f);
+				int up = q == 3 ? 12 : (q == lift ? 7 : 0);
+				addNote(p.bass, s + 1, r + up, 0.8f, 0.6f, q == 3 ? 0.25f : rng.range(0.3f, 0.5f));
+				if (b == BARS - 1 && q == 3 && rng.chance(0.5f))
+					addNote(p.bass, s - 1, snapScale(r - 2, scale, set.key.root), 0.7f, 0.5f, 0.6f);
+			}
+		return;
+	}
+	if (mode == BM_DRILL) {
+		// 808 with glides: a bouncing rhythm (dotted, like triplets), octave and fifth jumps that slide
+		static const char* RH[] = {"x..x..x...x.x...", "x..x...x..x..x..", "x.....x..x..x...", "x..x..x.....x..x"};
+		const char* rh = RH[rng.below(4)];
+		static const int JUMP[] = {0, 0, 12, 7, 0, 12, -5, 0};
+		int k = 0;
+		for (int b = 0; b < BARS; b++)
+			for (int i = 0; i < STEPS; i++) {
+				if (rh[i] != 'x')
+					continue;
+				int s = b * STEPS + i;
+				int nx = i + 1;
+				while (nx < STEPS && rh[nx] != 'x')
+					nx++;
+				int pitch = rootAt(s) + (i == 0 ? 0 : JUMP[(k++ + rng.below(2)) % 8]);
+				float prio = i == 0 ? 0.f : (k < 3 ? 0.15f : rng.range(0.3f, 0.6f));
+				addNote(p.bass, s, pitch, std::max(0.8f, (float) (nx - i) - 0.2f), i == 0 ? 0.95f : 0.8f, prio);
+				if (i == 0)
+					p.bass[s].acc = true;
+				else if (rng.chance(0.6f))
+					p.bass[s].slide = true;
+			}
+		return;
+	}
+	if (mode == BM_SUB) {
+		// one long note per chord: a bar long, half a bar when the chord changes in the middle
+		for (int b = 0; b < BARS; b++) {
+			int s0 = b * STEPS;
+			int a = rootAt(s0), m = rootAt(s0 + 8);
+			bool split = a != m;
+			addNote(p.bass, s0, a, split ? 7.8f : 15.8f, 0.85f, 0.f);
+			if (split)
+				addNote(p.bass, s0 + 8, m, 7.8f, 0.8f, 0.f);
+			else if (rng.chance(0.5f))
+				addNote(p.bass, s0 + 12, a, 3.8f, 0.6f, 0.5f); // with DENS: the last beat once more
+		}
+		return;
+	}
+	// BM_OCTAVE: 8ths, root on the beat, the octave in between
+	for (int b = 0; b < BARS; b++)
+		for (int i = 0; i < STEPS; i += 2) {
+			int s = b * STEPS + i;
+			int r = rootAt(s);
+			bool beat = i % 4 == 0;
+			addNote(p.bass, s, beat ? r : r + 12, 1.6f, beat ? 0.85f : 0.7f, beat ? (i == 0 ? 0.f : 0.1f) : 0.25f);
+		}
+	(void) scale;
+}
+
 static void genBass(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads,
                     Rng& rng) {
 	for (int s = 0; s < LEN; s++)
@@ -504,9 +578,18 @@ static void genBass(Pattern& p, const Style& st, const Settings& set, const Samp
 		case 1: mode = BM_ROOTS, fifths = true; break;
 		case 2: mode = BM_WALK; break;
 		case 3: mode = BM_808; break;
+		case 4: mode = BM_FUNK; break;
+		case 5: mode = BM_ROLLING; break;
+		case 6: mode = BM_DRILL; break;
+		case 7: mode = BM_SUB; break;
+		case 8: mode = BM_OCTAVE; break;
 		default: break;
 	}
 	int scale = scaleFor(st, set.key);
+	if (mode >= BM_ROLLING) {
+		genBassNew(p, set, si, pads, rng, mode, scale);
+		return;
+	}
 	if (mode == BM_ROOTS || mode == BM_808) {
 		// on the kicks (the strong ones; the pushed kicks as DENS extras)
 		int last = -100;
@@ -727,6 +810,53 @@ static void voicing(const Chord& c, int8_t* out) {
 	std::sort(out, out + PAD_VOICES);
 }
 
+/** The pad kinds of 2.17.0, bar b. A voice with pitch -1 keeps sounding, so STRUM adds a tone per step. */
+static void padNew(Pattern& p, const SampleInfo& si, const PadSet* pads, Rng& rng, int mode, int b) {
+	int s0 = b * STEPS;
+	auto chord = [&](int s, PadEv& e) {
+		Chord c = chordAt(p, si, pads, s);
+		voicing(c.valid() ? c : p.bar[b], e.pitch);
+	};
+	auto put = [&](int i, float len, float vel, float prio) {
+		PadEv& e = p.pad[s0 + i];
+		chord(s0 + i, e);
+		e.len = len, e.vel = vel, e.prio = prio;
+	};
+	switch (mode) {
+		case 3: // PULSE: the chord pumps in 8ths
+			for (int i = 0; i < STEPS; i += 2)
+				put(i, 1.5f, i % 4 ? 0.5f : 0.7f, i % 4 ? 0.3f : 0.f);
+			break;
+		case 4: // OFFBEAT: short chords on the "and"
+			for (int i = 2; i < STEPS; i += 4)
+				put(i, 1.0f, 0.7f, i == 2 || i == 10 ? 0.f : 0.3f);
+			break;
+		case 5: { // STRUM: the tones one after another (a step apart), then held to the end of the bar
+			PadEv full;
+			chord(s0, full);
+			for (int k = 0; k < PAD_VOICES; k++) {
+				PadEv& e = p.pad[s0 + k];
+				for (int j = 0; j < PAD_VOICES; j++)
+					e.pitch[j] = j <= k ? full.pitch[j] : (int8_t) -1;
+				e.len = 15.8f - k, e.vel = 0.6f, e.prio = 0.f;
+			}
+			break;
+		}
+		case 6: { // GATE: a held chord cut in 16ths
+			static const char* RH[] = {"xx.xx.x.xx.xx.x.", "x.xxx.x.x.xxx.x.", "xx.x.xx.xx.x.xx."};
+			const char* rh = RH[rng.below(3)];
+			for (int i = 0; i < STEPS; i++)
+				if (rh[i] == 'x')
+					put(i, 0.6f, i % 4 ? 0.55f : 0.7f, i % 4 ? 0.25f : 0.f);
+			break;
+		}
+		default: // LONG: one chord every two bars, soft
+			if (b % 2 == 0)
+				put(0, 31.6f, 0.45f, 0.f);
+			break;
+	}
+}
+
 static void genPad(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng) {
 	for (int s = 0; s < LEN; s++)
 		p.pad[s] = PadEv();
@@ -742,6 +872,10 @@ static void genPad(Pattern& p, const Style& st, const Settings& set, const Sampl
 					voicing(chordAt(p, si, pads, s0 + i), e.pitch);
 					e.len = 1.5f, e.vel = 0.75f, e.prio = i < 8 ? 0.f : 0.3f;
 				}
+			continue;
+		}
+		if (mode >= 3) { // 2.17.0: PULSE, OFFBEAT, STRUM, GATE, LONG
+			padNew(p, si, pads, rng, mode, b);
 			continue;
 		}
 		// SUSTAIN / SWELL: a bar long, or half a bar when the chop's chord changes in the middle
@@ -1181,7 +1315,8 @@ static void genChop(Pattern& p, const Style& st, const Settings& set, const Samp
 }
 
 // ---------------------------------------------------------------- the drums' groove (2.7.0)
-const char* const GROOVE_NAMES[NUM_GROOVES] = {"STYLE", "HALF", "DOUBLE", "LAID BACK", "DRUNK", "MINIMAL"};
+const char* const GROOVE_NAMES[NUM_GROOVES] = {"STYLE", "HALF", "DOUBLE", "LAID BACK", "DRUNK", "MINIMAL",
+                                              "BOUNCE", "ROLLS", "BREAK", "BUSY", "4/4"};
 const char* const GROOVE_TEXT[NUM_GROOVES] = {
 	"STYLE (as the style plays)",
 	"HALF-TIME (snare on the 3, heavier)",
@@ -1189,7 +1324,20 @@ const char* const GROOVE_TEXT[NUM_GROOVES] = {
 	"LAID BACK (snare and hats a little late)",
 	"DRUNK (Dilla: all a little off, the kick stays)",
 	"MINIMAL (only kick, snare and hat)",
+	"BOUNCE (heavy shuffle, ghost snares)",
+	"ROLLS (trap hat rolls, a sparse kick)",
+	"BREAK (breakbeat: ghost snares, a busy kick)",
+	"BUSY (more of everything: ghost kicks, percs, 16th hats)",
+	"4/4 (four on the floor, snare on 2 and 4)",
 };
+
+static Hit hit(float vel, float prio, float off = 0.f) {
+	Hit h;
+	h.vel = vel;
+	h.prio = prio;
+	h.off = off;
+	return h;
+}
 
 static void applyGroove(Pattern& p, int groove, Rng& rng) {
 	if (groove <= G_STYLE || groove >= NUM_GROOVES)
@@ -1276,6 +1424,81 @@ static void applyGroove(Pattern& p, int groove, Rng& rng) {
 						bar[CH][i] = Hit();
 				}
 				break;
+			case G_BOUNCE: { // the 8ths and 16ths after the beat late (shuffle), ghost snares round the backbeat
+				for (int i = 0; i < STEPS; i++)
+					for (int v : {CH, OH, PERC, RIM})
+						if (bar[v][i].vel > 0.f)
+							bar[v][i].off = i % 2 ? 0.3f : (i % 4 == 2 ? 0.17f : bar[v][i].off);
+				for (int i : {7, 10, 15})
+					if (bar[SNARE][i].vel == 0.f && rng.chance(0.7f))
+						bar[SNARE][i] = hit(rng.range(0.25f, 0.38f), rng.range(0.45f, 0.7f), i % 2 ? 0.3f : 0.17f);
+				break;
+			}
+			case G_ROLLS: { // the hats on the 8ths, two rolls a bar; the kick only its strong hits
+				for (int i = 0; i < STEPS; i += 2)
+					if (bar[CH][i].vel == 0.f)
+						bar[CH][i] = hit(i % 4 ? 0.55f : 0.7f, i % 4 ? 0.2f : 0.f);
+				static const int AT[] = {3, 5, 7, 11, 13, 15};
+				int r1 = AT[rng.below(3)], r2 = AT[3 + rng.below(3)];
+				for (int i : {r1, r2}) {
+					bar[CH][i] = hit(0.6f, 0.15f);
+					bar[CH][i].ratchet = (uint8_t) (rng.chance(0.5f) ? 3 : 2);
+				}
+				for (int i = 0; i < STEPS; i++)
+					if (bar[KICK][i].prio > 0.3f)
+						bar[KICK][i] = Hit();
+				break;
+			}
+			case G_BREAK: { // a breakbeat kick, the backbeat, ghost snares, 8th hats
+				static const char* KR[] = {"x.x.......xx....", "x.........x..x..", "x..x......x.x...", "x.x.......x...x."};
+				const char* kr = KR[rng.below(4)];
+				for (int i = 0; i < STEPS; i++)
+					bar[KICK][i] = kr[i] == 'x' ? hit(i == 0 ? 1.f : 0.85f, i == 0 ? 0.f : (i < 8 ? 0.2f : 0.1f)) : Hit();
+				for (int i : {4, 12})
+					if (bar[SNARE][i].vel == 0.f)
+						bar[SNARE][i] = hit(1.f, 0.f);
+				for (int i : {7, 9, 15})
+					if (bar[SNARE][i].vel == 0.f && rng.chance(0.75f))
+						bar[SNARE][i] = hit(rng.range(0.25f, 0.4f), rng.range(0.4f, 0.65f));
+				for (int i = 0; i < STEPS; i += 2)
+					if (bar[CH][i].vel == 0.f)
+						bar[CH][i] = hit(i % 4 ? 0.5f : 0.65f, i % 4 ? 0.25f : 0.05f);
+				break;
+			}
+			case G_BUSY: { // more of everything
+				for (int i : {3, 11, 14})
+					if (bar[KICK][i].vel == 0.f && rng.chance(0.7f))
+						bar[KICK][i] = hit(rng.range(0.4f, 0.55f), rng.range(0.45f, 0.65f));
+				for (int i : {6, 9, 14})
+					if (bar[SNARE][i].vel == 0.f && rng.chance(0.6f))
+						bar[SNARE][i] = hit(rng.range(0.22f, 0.35f), rng.range(0.5f, 0.75f));
+				for (int k = 0; k < 3; k++) {
+					int i = 1 + 2 * rng.below(8);
+					if (bar[PERC][i].vel == 0.f)
+						bar[PERC][i] = hit(rng.range(0.4f, 0.6f), rng.range(0.4f, 0.7f));
+				}
+				for (int i = 0; i < STEPS; i++)
+					if (bar[CH][i].vel == 0.f)
+						bar[CH][i] = hit(i % 2 ? rng.range(0.3f, 0.4f) : 0.6f, i % 2 ? 0.4f : 0.1f);
+				break;
+			}
+			case G_FOUR: { // four on the floor, snare / clap on 2 and 4, hats on the offbeat
+				for (int i = 0; i < STEPS; i++) {
+					if (i % 4 == 0)
+						bar[KICK][i] = hit(1.f, 0.f);
+					else if (bar[KICK][i].vel > 0.f)
+						bar[KICK][i].prio = std::max(bar[KICK][i].prio, 0.5f);
+				}
+				for (int i : {4, 12})
+					if (bar[SNARE][i].vel == 0.f && bar[CLAP][i].vel == 0.f)
+						bar[CLAP][i] = hit(0.95f, 0.f);
+				for (int i = 2; i < STEPS; i += 4)
+					bar[CH][i] = hit(0.75f, 0.f);
+				for (int i = 0; i < STEPS; i += 4)
+					if (bar[CH][i].vel > 0.f && bar[CH][i].ratchet <= 1)
+						bar[CH][i].prio = std::max(bar[CH][i].prio, 0.4f);
+				break;
+			}
 		}
 	}
 }
