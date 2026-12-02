@@ -6,6 +6,12 @@ Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
+## Nächster Bau (gesammelt, erst auf „bauen“)
+- **BARS 1 / 2 / 4 am Hauptmodul** (gesammelt 02.12.2026, Skizze `entwuerfe/bars/` im Masterbrain): neues Dropdown-Feld
+  BARS neben STYLE (STYLE etwas kürzer), auch per Mausrad und MIDI-MAP. GENRA erzeugt einen Beat, der in diese Länge
+  passt (nicht die 4 Takte abschneiden), alle Spuren loopen darin; LEN / Endmarken im GRID bleiben für Polymetrik.
+  Standard 4 (alte Patches unverändert).
+
 ## Zu testen in Rack
 - 2.3.1 (01.12.2026): MOTIV – Töne ausserhalb des Umfangs jetzt um Oktaven verschoben (klingt die LEAD sauber in der
   Tonleiter?); BLANK TECHNO: Hellblau blinkt mit STAB, Orange leuchtet ruhig. Offen bleibt: `MotivRules.hpp` als eine
