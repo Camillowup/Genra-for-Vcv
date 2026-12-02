@@ -7,6 +7,10 @@ Zu testen (02.12.2026, CHOP 2.15.0 / TECHNO 2.4.0): **BARS** neben STYLE – 1 T
 auch Mausrad und MIDI-MAP; Spurzeilen im Display folgen; eigene Spurlänge (LEN/GRID) hat Vorrang; zurück auf 4 = alles
 wieder da.
 
+**Nächster Bau (gesammelt, erst auf „bauen“):**
+- **MIDI-Export nach BARS** (02.12.2026): bei BARS 1 oder 2 schreibt der Export nur diese Takte (1 Takt bzw. Takt 1 +
+  Takt 4), nicht die vollen 4; eigene Spurlängen wie bisher.
+
 Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine Melodie, langsam hineindrehen: erst
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
