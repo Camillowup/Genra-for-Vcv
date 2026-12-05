@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.18.0 (5 Dec 2026, test build, no release)
+- **MAP-X rebuilt (16 HP):** four places at once, each with DEVICE, MAP (AUTO, FREE or ready-made) and LIGHT;
+  ready-made maps for Akai MIDImix, Novation Launchpad X (Custom 4: a step sequencer for SCHLAG DRAW), Akai MPK mini MK3
+  (knobs = SCHLAG RANDOM) and Akai APC mini mk2 (Custom 1 with colours; faders and buttons free for LEARN). The MPD218
+  map is gone (learn it on a FREE place). MAPS SAVE / LOAD, SYNC, right-click › Show map (picture per controller, SAVE
+  PICTURE as SVG).
+- **MAP-X LINK:** Ableton Link (tempo both ways, start/stop, quantum, peers and beat on a little screen). Ableton Link
+  3.1.5 is fetched at build time (`tools/fetch_link.sh`), GPL-2.0-or-later, licences in `licenses/`.
+- **SCHLAG DRAW:** steps can be set from MAP-X (Launchpad Custom 4).
+
 ### GENRA CHOP 2.17.0 (2 Dec 2026, test build, no release)
 - **New module SCHLAG DRAW**, the expander right of SCHLAG: draw hits of your own on SCHLAG's 8 tracks that play with
   GENRA CHOP's pattern (ADD / ONLY per row), switch GENRA CHOP's hits off or give them values of their own, GRAB them

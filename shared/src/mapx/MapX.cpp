@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA MAP-X: a MIDI mapper. Two MIDI inputs (IN 1, IN 2); it understands notes, CCs, program changes and SysEx (VCV's
-// MIDI-MAP only CCs), so the buttons and pads of a controller can press GENRA's buttons.
+// GENRA MAP-X: a MIDI mapper. Four places for any MIDI controller; it understands notes, CCs, program changes and SysEx
+// (VCV's MIDI-MAP only CCs), so the buttons and pads of a controller can press GENRA's buttons.
 //
-//  - The ready-made map (field MAP): Akai MIDImix and Akai MPD218 (factory settings) on the GENRA main module, found in
-//    the rack by itself. OFF, both, or only one of them. The controls the map leaves free are listed as FREE.
-//    MPD218 bank B plays the looper SCHLEIFE (GENRA Test), when there is one in the rack (2.1.0).
-//    Novation Launchpad X (2.3.0 GENRA TECHNO, GENRA CHOP 2.10.0 with the same pads): Custom 1 on channel 1 (the tracks),
-//    Custom 2 on channel 2 (SCHLEIFE and SONG), Custom 3 on channel 3 (faders, free for LEARN). Its messages carry the
-//    channel (Src.num = ch*128 + n).
+//  - The places (5 Dec 2026, approved sketch Project-2501 entwuerfe/mapx/mapx_4_plaetze.png): each has DEVICE (the MIDI
+//    input), MAP (AUTO: from the device's name; FREE; or one of the ready-made maps) and LIGHT (states sent back to the
+//    controller's pads). Ready-made maps for GENRA CHOP and GENRA TECHNO (found in the rack by themselves):
+//      Akai MIDImix (factory settings): the tracks' knobs and faders, the buttons.
+//      Novation Launchpad X: Custom 1 on channel 1 (the tracks), Custom 2 on channel 2 (SCHLEIFE and SONG), Custom 3 on
+//      channel 3 (faders, free for LEARN), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum
+//      rows, the half of the bar that plays). Its messages carry the channel (Src.num = ch*128 + n).
+//      Akai MPK mini MK3: the 8 knobs (CC 70-77) are SCHLAG's RANDOM of its 8 tracks (its pads play SCHLAG directly).
+//      Akai APC mini mk2: the 8x8 pads are Custom 1 of the Launchpad (the same pads, the same colours); faders and the
+//      buttons below and right are free for LEARN.
+//    The Akai MPD218 is no longer one of them (5 Dec 2026); it can still be learned on a FREE place.
 //  - Own mappings: LEARN, move a control, click a parameter of any module (or the other way round). An own mapping always
 //    wins over the ready-made map; CLEAR on a control of the ready-made map switches it off (OFF), CLEAR again brings it
-//    back. UNDO takes back the last change of the own mappings.
+//    back. UNDO takes back the last change of the own mappings. SAVE / LOAD keeps them in a file (any patch).
 //  - The way a button acts (the lamps): ONCE (a short press of the parameter), ON/OFF (each press toggles), HOLD (on
 //    while held), STEP (each press the next value). Knobs and faders (CCs) set the value directly (no lamp lit); a lamp
 //    turns a CC into a button (on above the middle). A click on the lit lamp goes back to direct.
+//  - SYNC: every place's device closed and opened again (as unplugging and plugging in).
+//  - LINK (Ableton Link, LinkGlue.cpp): the main module's tempo with Live and other Link apps; START / STOP shared;
+//    BAR: the quantum.
+//  - Right-click > Show map: a window with each place's controller as a picture and what each control does.
 //
 // Threads: the audio thread reads the MIDI and sets the parameters through Rack's ParamHandles (as VCV MIDI-MAP); the
 // table it works from is built on the UI thread (the widget's step) and swapped in whole (two buffers).
@@ -22,6 +31,10 @@
 #include "../Follow.hpp"
 #include "../jiant/JiantUI.hpp"
 #include "MapXLayout.hpp"
+#include "LinkGlue.hpp"
+#include "../schlag/SchlagLink.hpp"
+#include "../schlag/SchlagDraw.hpp"
+#include <osdialog.h>
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -38,14 +51,21 @@ using MapXLight = jiant::AccentLight<0xc8, 0x31, 0x2b>;
 using MapXLight = jiant::AccentLight<0xff, 0x4a, 0x4a>;
 #endif
 static const NVGcolor ACC = palette::HIGHLIGHT; // MAP-X is red in both packages (Umbau 2026)
-static const int NDEV = 2;    // IN 1, IN 2
+static const int NDEV = 4;    // the four places (5 Dec 2026; before: IN 1, IN 2)
 static const int MAXH = 160;  // parameter handles (targets; 160 since GENRA CHOP 2.10.0: MIDImix + Launchpad need more than 112)
 static const int MAXA = 240;  // active mappings
 
 enum Kind : int8_t { K_NONE, K_NOTE, K_CC, K_PC, K_SYSEX };
 enum Mode : int8_t { M_ONCE, M_TOGGLE, M_HOLD, M_STEP, M_DIRECT };
 static const char* const MODE_NAME[5] = {"ONCE", "ON/OFF", "HOLD", "STEP", ""};
-enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX }; // (D_LPX appended: 2.3.0)
+enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX, D_MPK, D_APC }; // (D_LPX appended: 2.3.0; D_MPK, D_APC: 5 Dec 2026)
+// MAP of a place: AUTO (by the device's name), FREE, or a ready-made map (only ever append: saved in patches)
+enum Profile { PF_AUTO, PF_FREE, PF_MIX, PF_LPX, PF_MPK, PF_APC, NUM_PROFILES };
+static const char* const PROFILE_NAME[NUM_PROFILES] = {"AUTO", "FREE", "MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
+static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D_MPK, D_APC};
+static const char* const TYPE_NAME[6] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
+static const char* const TYPE_SHORT[6] = {"MIX", "MPD", "", "LPX", "MPK", "APC"};
+static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
 enum Preset { P_OFF, P_BOTH, P_MIX, P_MPD, P_MIXLPX, P_LPX, NUM_PRESETS }; // (only ever append: saved in patches)
 static const char* const PRESET_NAME[NUM_PRESETS] = {"OFF", "MIDI MIX+MPD 218", "MIDI MIX", "MPD 218",
                                                      "MIDI MIX+LAUNCHPAD X", "LAUNCHPAD X"};
@@ -96,10 +116,12 @@ struct PEntry {
 	int8_t mode;
 	int8_t dir;
 	const char* name; // what it does (the display)
-	int8_t target;    // T_GENRA (0, the default), T_LOOP (SCHLEIFE), T_ABLAUF (GENRA TECHNO ABLAUF)
+	int8_t target;    // T_GENRA (0, the default), T_LOOP (SCHLEIFE), T_ABLAUF (GENRA TECHNO ABLAUF), T_SCHLAG
 };
-enum Target { T_GENRA, T_LOOP, T_FOLLOW, T_ABLAUF }; // T_GENRA: the main module (GENRA or GENRA TECHNO); T_FOLLOW:
+enum Target { T_GENRA, T_LOOP, T_FOLLOW, T_ABLAUF, T_SCHLAG }; // T_GENRA: the main module (GENRA CHOP or TECHNO); T_FOLLOW:
                                                      // param = a TECHNO track, the preset of the instrument following it
+// SCHLAG's parameter ids (shared/src/schlag/Schlag.cpp: ParamId): SAMPLE x8, then RANDOM x8
+static const int SCHLAG_RAND = 8;
 
 // SCHLEIFE's parameter ids (src/schleife/Schleife.cpp in GENRA Test; new ones are appended there)
 enum LoopParam { S_REC = 8, S_UNDO = 12, S_CLEAR = 16, S_CLRALL = 21 };
@@ -111,6 +133,10 @@ static const int MPD_KNOB[6] = {3, 9, 12, 13, 14, 15};
 static void addLoopBank(std::vector<PEntry>& t, int16_t run, int16_t stop, int8_t mode);
 static void addLaunchpad(std::vector<PEntry>& t);
 static void addLaunchpadChop(std::vector<PEntry>& t);
+static void addMpk(std::vector<PEntry>& t);
+static void addApc(std::vector<PEntry>& t);
+/** Akai APC mini mk2: the 8x8 pads are notes 0-63 from the bottom left, 8 per row (channel 1). */
+static int16_t apc(int row, int col) { return (int16_t) (8 * row + col); }
 
 static std::vector<PEntry> presetTable() {
 	std::vector<PEntry> t;
@@ -301,6 +327,8 @@ static std::vector<PEntry> technoTable() {
 	t.push_back({D_MPD, K_NOTE, 82, G_FREE, M_HOLD, 1, nullptr, T_GENRA});
 	t.push_back({D_MPD, K_NOTE, 83, G_FREE, M_HOLD, 1, nullptr, T_GENRA});
 	addLaunchpad(t);
+	addMpk(t);
+	addApc(t);
 	return t;
 }
 
@@ -452,6 +480,8 @@ static std::vector<PEntry> chopTable() {
 		t.back().name = strdup(string::f("PATT %d", i + 1).c_str());
 	}
 	addLaunchpadChop(t);
+	addMpk(t);
+	addApc(t);
 	return t;
 }
 
@@ -518,6 +548,38 @@ static void addLaunchpadChop(std::vector<PEntry>& t) {
 	add(1, 7, 6, C_SLOOP, M_HOLD, "SONG LOOP"); // pad 98, where GENRA TECHNO has LOOP (97 free)
 }
 
+/** Akai MPK mini MK3 (5 Dec 2026): its 8 knobs (CC 70-77, any channel) are SCHLAG's RANDOM of tracks 1-8 (the pads
+ *  play SCHLAG through its own MIDI input, not through MAP-X). Both packages. */
+static void addMpk(std::vector<PEntry>& t) {
+	static const char* RN[8] = {"SCHLAG RND KICK", "SCHLAG RND SNR", "SCHLAG RND CH", "SCHLAG RND OH", "SCHLAG RND CLAP",
+	                            "SCHLAG RND RIM", "SCHLAG RND TOM", "SCHLAG RND PERC"};
+	for (int i = 0; i < 8; i++)
+		t.push_back({D_MPK, K_CC, (int16_t) (70 + i), (int16_t) (SCHLAG_RAND + i), M_DIRECT, 1, RN[i], T_SCHLAG});
+}
+
+/** Akai APC mini mk2 (5 Dec 2026): a copy of the Launchpad's Custom 1 (same pads, same functions) for another place in
+ *  the studio. Its faders, the 8 buttons below and the 8 on the right stay free for LEARN. */
+static void addApc(std::vector<PEntry>& t) {
+	size_t n = t.size();
+	for (size_t i = 0; i < n; i++) {
+		PEntry e = t[i];
+		if (e.dev != D_LPX || e.kind != K_NOTE || e.num / 128 != 0)
+			continue;
+		int note = e.num % 128;
+		if (note < 36 || note >= 100)
+			continue;
+		e.dev = D_APC;
+		e.num = apc((note - 36) / 8, (note - 36) % 8);
+		t.push_back(e);
+	}
+	for (int c = 0; c < 9; c++)
+		t.push_back({D_APC, K_CC, (int16_t) (48 + c), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
+	for (int c = 0; c < 8; c++) {
+		t.push_back({D_APC, K_NOTE, (int16_t) (100 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
+		t.push_back({D_APC, K_NOTE, (int16_t) (112 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
+	}
+}
+
 static const std::vector<PEntry>& CHOPMAP() {
 	static std::vector<PEntry> t = chopTable();
 	return t;
@@ -577,6 +639,26 @@ static const std::vector<Led>& technoLeds() {
 	return t;
 }
 
+/** The APC mini mk2 keeps no colours of its own (the Launchpad's pads have Components' colours): MAP-X lights every pad
+ *  of its map, from what it does. The same palette as the Launchpad's (velocity = colour). */
+static uint8_t apcColour(const char* name) {
+	if (!name)
+		return 0;
+	std::string n = name;
+	auto has = [&](const char* w) { return n.find(w) != std::string::npos; };
+	if (has("NEW"))
+		return 9;   // orange
+	if (has("WARP") || has("LOOP") || has("BUILD") || has("DROP") || has("BREAK") || has("FILL"))
+		return 57;  // pink
+	if (has("PREV") || has("NEXT"))
+		return 45;  // blue
+	return 2;       // grey: STOP, UNDO, CLEAR, SAMPLE, MUTATE …
+}
+// Launchpad Custom 4, the steps (SchlagDraw::look): nothing, GENRA's hit, GENRA's hit off, drawn, drawn (row muted)
+static const uint8_t STEP_COL[5] = {0, 2, 7, 49, 51};
+static const uint8_t STEP_COL_PLAY[5] = {1, 3, 5, 53, 3};
+static const char* const STEP_ROW[8] = {"KICK", "SNARE", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
+
 /** Which ready-made map (right-click): from what is in the rack, or one of the two for good. */
 enum Engine { E_AUTO, E_GENRA, E_TECHNO, NUM_ENGINES };
 static const char* const ENGINE_NAME[NUM_ENGINES] = {"Automatic (what is in the rack)", "GENRA CHOP", "GENRA TECHNO"}; // (E_GENRA: GENRA CHOP since the Umbau 2026)
@@ -619,6 +701,24 @@ static std::string srcName(const Src& s, int devType) {
 		if (s.kind == K_CC)
 			return string::f("P%d CC %d", ch + 1, n);
 	}
+	if (devType == D_MPK) {
+		if (s.kind == K_CC && s.num >= 70 && s.num < 78)
+			return string::f("KNOB %d", (int) s.num - 69);
+		if (s.kind == K_NOTE)
+			return string::f("PAD NOTE %d", (int) s.num);
+	}
+	if (devType == D_APC) { // R = the row from the bottom, then the column
+		if (s.kind == K_NOTE && s.num >= 0 && s.num < 64)
+			return string::f("R%d·%d", (int) s.num / 8 + 1, (int) s.num % 8 + 1);
+		if (s.kind == K_NOTE && s.num >= 100 && s.num < 108)
+			return string::f("BTN %d", (int) s.num - 99);
+		if (s.kind == K_NOTE && s.num >= 112 && s.num < 120)
+			return string::f("SIDE %d", (int) s.num - 111);
+		if (s.kind == K_NOTE && s.num == 122)
+			return "SHIFT";
+		if (s.kind == K_CC && s.num >= 48 && s.num < 57)
+			return string::f("FADER %d", (int) s.num - 47);
+	}
 	std::string in = string::f("IN%d ", s.dev + 1);
 	switch (s.kind) {
 		case K_NOTE: return in + string::f("NOTE %d", (int) s.num);
@@ -641,10 +741,12 @@ static int devTypeOfName(const std::string& name) {
 	std::string n = upperNoSpace(name);
 	if (n.find("MIDIMIX") != std::string::npos)
 		return D_MIX;
-	if (n.find("MPD218") != std::string::npos)
-		return D_MPD;
 	if (n.find("LPX") != std::string::npos || n.find("LAUNCHPADX") != std::string::npos)
 		return D_LPX;
+	if (n.find("MPKMINI") != std::string::npos)
+		return D_MPK;
+	if (n.find("APCMINI") != std::string::npos)
+		return D_APC;
 	return D_OTHER;
 }
 
@@ -673,13 +775,16 @@ struct MapX : Module {
 
 	midi::InputQueue midiIn[NDEV];
 	ParamHandle handles[MAXH];
-	// the Launchpad's lights (2.12.0, UI thread): the output to the Launchpad, what was sent per page and note
-	midi::Output lpxOut;
-	uint8_t ledSent[2][128] = {};
-	double ledFull = 0.0; // when all were sent last (they are sent again every second: the page may have changed)
-	std::string lpxOutName;
-	bool ledsOn = true; // saved; right-click: the Launchpad's lights on / off
-	std::atomic<bool> isLpx[NDEV]; // the input is a Launchpad X: its messages carry the channel (set on the UI thread)
+	// the controllers' lights (UI thread): an output per place (the one belonging to its input), what was sent per
+	// channel and note (status byte and velocity), when all were sent last (again every second: the page may have changed)
+	midi::Output outs[NDEV];
+	std::string outName[NDEV];
+	uint16_t ledSent[NDEV][16][128];
+	double ledFull[NDEV] = {};
+	std::atomic<bool> isLpx[NDEV]; // the place is a Launchpad X: its messages carry the channel (set on the UI thread)
+	// Launchpad Custom 4: the pads pressed (bit = note - 36), for the UI thread (SCHLAG DRAW)
+	std::atomic<uint64_t> stepTaps{0};
+	int stepBase = 0; // the first step of the half shown (UI thread)
 
 	// the table of the audio thread (two buffers; the UI thread fills the other one and swaps)
 	Active act[2][MAXA];
@@ -700,11 +805,26 @@ struct MapX : Module {
 	std::atomic<uint32_t> presetSeq[5];
 	uint32_t presetSeen[5] = {};
 
+	// LINK (Ableton Link): the session (made on the UI thread when first switched on), what the audio thread reads
+	mapxlink::Session* linkS = nullptr;
+	std::atomic<mapxlink::Session*> linkA{nullptr};
+	std::atomic<int> slotBpm{-1}, slotPlay{-1}, slotStop{-1}; // handles on the main module's BPM, PLAY, STOP
+	std::atomic<int> runLight{-1};                          // the main module's light "running"
+	std::atomic<float> linkTempo{0.f}, linkPhase{0.f};
+	std::atomic<bool> linkPlaying{false};
+	int linkCount = 0;
+	float bpmSet = -1.f;      // the tempo MAP-X set last (a different one: turned by hand, to the others)
+	bool prevLinkPlay = false, prevRun = false, linkKnown = false;
+	int pulseSlot = -1, pulseLeft = 0;
+
 	// saved
 	std::vector<UserMap> users;
-	int preset = P_BOTH;
+	int profile[NDEV] = {PF_AUTO, PF_AUTO, PF_AUTO, PF_AUTO};
+	bool lightOn[NDEV] = {true, true, true, true};
 	int engineSel = E_AUTO; // which ready-made map (right-click)
 	bool autoPicked = false;
+	bool linkOn = false, linkSS = true;
+	int quantum = 4;
 
 	// UI side
 	std::vector<std::vector<UserMap>> undo;
@@ -725,6 +845,7 @@ struct MapX : Module {
 			midiIn[d].setChannel(-1);
 			isLpx[d].store(false);
 		}
+		std::memset(ledSent, 0xff, sizeof(ledSent));
 		for (int k = 0; k < 5; k++) {
 			presetKey[k].store(-1);
 			presetVal[k].store(0.f);
@@ -735,6 +856,8 @@ struct MapX : Module {
 	static int64_t packSrc(const Src& s) { return ((int64_t) s.dev << 40) | ((int64_t) s.kind << 32) | (uint32_t) s.num; }
 
 	~MapX() {
+		linkA.store(nullptr);
+		mapxlink::destroy(linkS);
 		for (int i = 0; i < MAXH; i++)
 			APP->engine->removeParamHandle(&handles[i]);
 	}
@@ -742,8 +865,12 @@ struct MapX : Module {
 	void onReset() override {
 		users.clear();
 		undo.clear();
-		preset = P_BOTH;
+		for (int d = 0; d < NDEV; d++)
+			profile[d] = PF_AUTO, lightOn[d] = true;
 		learnOn = false;
+		linkOn = false;
+		linkSS = true;
+		quantum = 4;
 		dirty = true;
 	}
 
@@ -826,7 +953,8 @@ struct MapX : Module {
 		float v01 = 0.f;
 		bool press = false, release = false;
 		int ch = st & 0x0f;
-		int chOff = isLpx[d].load(std::memory_order_relaxed) ? ch * 128 : 0; // Launchpad: the Custom page is the channel
+		bool lpx = isLpx[d].load(std::memory_order_relaxed);
+		int chOff = lpx ? ch * 128 : 0; // Launchpad: the Custom page is the channel
 		switch (st >> 4) {
 			case 0x9:
 			case 0x8: {
@@ -838,6 +966,11 @@ struct MapX : Module {
 				press = on;
 				release = !on;
 				v01 = on ? 1.f : 0.f;
+				// Launchpad Custom 4: a step of SCHLAG DRAW (the UI thread does it)
+				if (lpx && ch == STEP_CH && msg.bytes[1] >= 36 && msg.bytes[1] < 100) {
+					if (on)
+						stepTaps.fetch_or(1ull << (msg.bytes[1] - 36));
+				}
 			} break;
 			case 0xb:
 				if (msg.bytes.size() < 3)
@@ -892,6 +1025,76 @@ struct MapX : Module {
 		}
 	}
 
+	/** Audio thread: a button of the main module held for 80 ms (its panel reads it where it is drawn). */
+	void pulse(int slot, float sr) {
+		if (pulseSlot >= 0 && pulseSlot != slot)
+			if (engine::ParamQuantity* pq = pqOf(pulseSlot))
+				pq->setValue(pq->getMinValue());
+		engine::ParamQuantity* pq = pqOf(slot);
+		if (!pq)
+			return;
+		pq->setValue(pq->getMaxValue());
+		pulseSlot = slot;
+		pulseLeft = std::max(1, (int) (sr * 0.08f));
+	}
+
+	/** Audio thread, every 32 frames: Ableton Link and the main module (tempo both ways, start and stop). */
+	void linkStep(const ProcessArgs& args) {
+		mapxlink::Session* s = linkA.load(std::memory_order_acquire);
+		if (!s) {
+			linkKnown = false;
+			return;
+		}
+		double q = quantum;
+		mapxlink::Frame f = mapxlink::capture(s, q);
+		linkTempo.store((float) f.tempo);
+		linkPhase.store((float) f.phase);
+		linkPlaying.store(f.playing);
+		// tempo
+		engine::ParamQuantity* bq = pqOf(slotBpm.load());
+		if (bq) {
+			float bpm = bq->getValue();
+			if (bpmSet >= 0.f && std::fabs(bpm - bpmSet) > 0.01f) { // turned in the rack: to the others
+				mapxlink::setTempo(s, bpm);
+				bpmSet = bpm;
+			} else {
+				float want = clamp((float) f.tempo, bq->getMinValue(), bq->getMaxValue());
+				if (bq->snapEnabled)
+					want = std::round(want);
+				if (std::fabs(bpm - want) > 0.01f)
+					bq->setValue(want);
+				bpmSet = bq->getValue();
+			}
+		}
+		// start and stop (Live's "Start Stop Sync")
+		ParamHandle* h = nullptr;
+		int sp = slotPlay.load();
+		if (sp >= 0 && sp < MAXH)
+			h = &handles[sp];
+		int rl = runLight.load();
+		bool canRun = linkSS && h && h->module && rl >= 0 && rl < (int) h->module->lights.size();
+		if (!canRun) {
+			linkKnown = false;
+			return;
+		}
+		bool run = h->module->lights[rl].getBrightness() > 0.5f;
+		if (!linkKnown) {
+			linkKnown = true;
+			prevLinkPlay = f.playing;
+			prevRun = run;
+			return;
+		}
+		if (f.playing != prevLinkPlay) { // the others started or stopped
+			if (f.playing && !run)
+				pulse(sp, args.sampleRate);
+			if (!f.playing && run)
+				pulse(slotStop.load(), args.sampleRate);
+		} else if (run != prevRun && run != f.playing) // started or stopped in the rack: to the others
+			mapxlink::setPlaying(s, run, q);
+		prevLinkPlay = f.playing;
+		prevRun = run;
+	}
+
 	void process(const ProcessArgs& args) override {
 		int c = cur.load();
 		if (c != seenCur) {
@@ -909,6 +1112,15 @@ struct MapX : Module {
 			if (onceLeft[i] > 0 && --onceLeft[i] == 0)
 				if (engine::ParamQuantity* pq = pqOf(i))
 					pq->setValue(pq->getMinValue());
+		if (pulseLeft > 0 && --pulseLeft == 0) {
+			if (engine::ParamQuantity* pq = pqOf(pulseSlot))
+				pq->setValue(pq->getMinValue());
+			pulseSlot = -1;
+		}
+		if (++linkCount >= 32) {
+			linkCount = 0;
+			linkStep(args);
+		}
 		lights[LEARN_LIGHT].setBrightness(learnOn ? 1.f : 0.f);
 	}
 
@@ -921,33 +1133,35 @@ struct MapX : Module {
 		int presetIdx = -1;   // the entry of the ready-made map, -1: none
 	};
 	std::vector<Row> rows;
-	int devType[NDEV] = {D_OTHER, D_OTHER};
+	int devType[NDEV] = {D_OTHER, D_OTHER, D_OTHER, D_OTHER};
 	int64_t genraId = -1;
 	bool genraFound = false;
-	int64_t loopId = -1; // the looper SCHLEIFE (MPD218 bank B)
-	int64_t ablaufId = -1; // GENRA TECHNO ABLAUF (Launchpad Custom 2)
-	bool techno = false; // genraId is a GENRA TECHNO: its map (TECHNO()), else GENRA's (PRESET())
+	int64_t loopId = -1;   // the looper SCHLEIFE (Launchpad Custom 2)
+	int64_t ablaufId = -1; // GENRA TECHNO ABLAUF (old patches)
+	int64_t schlagId = -1; // SCHLAG (MPK mini's knobs)
+	int64_t drawId = -1;   // SCHLAG DRAW (Launchpad Custom 4)
+	bool techno = false;   // genraId is a GENRA TECHNO: its map (TECHNO())
+	bool chop = false;     // genraId is a GENRA CHOP: its map (CHOPMAP())
 	/** The param of an entry on its module (ABLAUF's: on GENRA TECHNO's page SONG). */
 	static int targetParam(const PEntry& e) { return e.target == T_ABLAUF ? X_SONG + e.param : e.param; }
 	/** The module an entry of the ready-made map goes to (-1: not in the rack; T_FOLLOW: no parameter handle). */
 	int64_t targetId(int target) const {
-		return target == T_LOOP ? loopId : target == T_ABLAUF ? (techno ? genraId : -1) : target == T_FOLLOW ? -1 : genraId;
+		switch (target) {
+			case T_LOOP: return loopId;
+			case T_ABLAUF: return techno ? genraId : -1;
+			case T_FOLLOW: return -1;
+			case T_SCHLAG: return schlagId;
+			default: return genraId;
+		}
 	}
-	bool chop = false; // genraId is a GENRA CHOP (the package GENRA CHOP: its map, CHOPMAP())
 	const std::vector<PEntry>& table() const { return chop ? CHOPMAP() : techno ? TECHNO() : PRESET(); }
 
-	bool presetHas(int type) const {
-		return (type == D_MIX && (preset == P_BOTH || preset == P_MIX || preset == P_MIXLPX)) ||
-		       (type == D_MPD && (preset == P_BOTH || preset == P_MPD)) || (type == D_LPX && (preset == P_MIXLPX || preset == P_LPX));
-	}
-	/** The input the ready-made map of this controller listens to (-1: none). */
+	/** The place the ready-made map of this controller listens to (-1: none). */
 	int devOfType(int type) {
 		for (int d = 0; d < NDEV; d++)
-			if (devType[d] == type)
+			if (devType[d] == type && midiIn[d].getDeviceId() >= 0)
 				return d;
-		// unknown names: IN 1 is the MIDImix, IN 2 the MPD218 (or the Launchpad)
-		int d = type == D_MIX ? 0 : 1;
-		return (devType[d] == D_OTHER && midiIn[d].getDeviceId() >= 0) ? d : -1;
+		return -1;
 	}
 
 	std::string deviceName(int d) {
@@ -955,6 +1169,12 @@ struct MapX : Module {
 		if (id < 0)
 			return "";
 		return midiIn[d].getDeviceName(id);
+	}
+	/** The ready-made map of a place: chosen, or (AUTO) from the device's name. */
+	int typeOf(int d) {
+		if (profile[d] == PF_AUTO)
+			return devTypeOfName(deviceName(d));
+		return PROFILE_TYPE[clamp(profile[d], 0, NUM_PROFILES - 1)];
 	}
 
 	int findUser(const Src& s) const {
@@ -964,39 +1184,18 @@ struct MapX : Module {
 		return -1;
 	}
 
-	int64_t findGenra() {
-		if (genraId >= 0) {
-			Module* m = APP->engine->getModule(genraId);
-			if (m && m->model && m->model->plugin && m->model->plugin->slug == "Genra" && m->model->slug == "Genra")
-				return genraId;
-		}
-		for (int64_t id : APP->engine->getModuleIds()) {
-			Module* m = APP->engine->getModule(id);
-			if (m && m->model && m->model->plugin && m->model->plugin->slug == "Genra" && m->model->slug == "Genra")
-				return id;
-		}
-		return -1;
-	}
-
 	static bool isChop(Module* m) {
 		return m && m->model && m->model->plugin && m->model->plugin->slug == "GenraChop" && m->model->slug == "GenraChop";
-	}
-	int64_t findChop() {
-		if (genraId >= 0 && isChop(APP->engine->getModule(genraId)))
-			return genraId;
-		for (int64_t id : APP->engine->getModuleIds())
-			if (isChop(APP->engine->getModule(id)))
-				return id;
-		return -1;
 	}
 	static bool isTechno(Module* m) {
 		return m && m->model && m->model->plugin && m->model->plugin->slug == "GenraTechno" && m->model->slug == "GenraTechno";
 	}
-	int64_t findTechno() {
-		if (genraId >= 0 && isTechno(APP->engine->getModule(genraId)))
-			return genraId;
+	template <typename F>
+	int64_t findModule(int64_t was, F is) {
+		if (was >= 0 && is(APP->engine->getModule(was)))
+			return was;
 		for (int64_t id : APP->engine->getModuleIds())
-			if (isTechno(APP->engine->getModule(id)))
+			if (is(APP->engine->getModule(id)))
 				return id;
 		return -1;
 	}
@@ -1032,29 +1231,6 @@ struct MapX : Module {
 		}
 	}
 
-	int64_t findAblauf() {
-		for (int64_t id : APP->engine->getModuleIds()) {
-			Module* m = APP->engine->getModule(id);
-			if (m && m->model && m->model->plugin && m->model->plugin->slug == "GenraTechno" && m->model->slug == "TechnoAblauf")
-				return id;
-		}
-		return -1;
-	}
-
-	int64_t findLoop() {
-		if (loopId >= 0) {
-			Module* m = APP->engine->getModule(loopId);
-			if (m && m->model && m->model->slug == "GenraSchleife")
-				return loopId;
-		}
-		for (int64_t id : APP->engine->getModuleIds()) {
-			Module* m = APP->engine->getModule(id);
-			if (m && m->model && m->model->slug == "GenraSchleife") // (GENRA Test now, maybe another GENRA plugin later)
-				return id;
-		}
-		return -1;
-	}
-
 	/** Binds a handle to (module, param): one already on it, else a free one. -1: none free / taken by another. */
 	int bind(int64_t moduleId, int paramId, bool overwrite, std::vector<bool>& used) {
 		for (int i = 0; i < MAXH; i++)
@@ -1073,16 +1249,17 @@ struct MapX : Module {
 		return -1;
 	}
 
-	/** The Launchpad's output: the one that belongs to its input (Windows "MIDIIN2 (LPX MIDI)" > "MIDIOUT2 (LPX MIDI)",
-	 *  Mac "... In" > "... Out"), else the first output with LPX in its name. */
-	bool lpxOutFor(int d) {
+	// ---------------------------------------------------------------- the controllers' lights
+	/** The output of place d: the one that belongs to its input (Windows "MIDIIN2 (LPX MIDI)" > "MIDIOUT2 (LPX MIDI)",
+	 *  Mac "... In" > "... Out"), else the first output of the same kind of controller. */
+	bool outFor(int d) {
 		int inId = midiIn[d].getDeviceId();
 		if (inId < 0)
 			return false;
 		std::string inName = midiIn[d].getDeviceName(inId);
-		if (lpxOut.getDriverId() != midiIn[d].getDriverId())
-			lpxOut.setDriverId(midiIn[d].getDriverId());
-		if (lpxOut.getDeviceId() >= 0 && lpxOutName == inName)
+		if (outs[d].getDriverId() != midiIn[d].getDriverId())
+			outs[d].setDriverId(midiIn[d].getDriverId());
+		if (outs[d].getDeviceId() >= 0 && outName[d] == inName)
 			return true;
 		auto norm = [](std::string n) {
 			n = string::uppercase(n);
@@ -1093,55 +1270,145 @@ struct MapX : Module {
 			}
 			return n;
 		};
+		int type = devTypeOfName(inName);
 		int best = -1;
-		for (int id : lpxOut.getDeviceIds()) {
-			std::string on = lpxOut.getDeviceName(id);
+		for (int id : outs[d].getDeviceIds()) {
+			std::string on = outs[d].getDeviceName(id);
 			if (norm(on) == norm(inName)) {
 				best = id;
 				break;
 			}
-			if (best < 0 && devTypeOfName(on) == D_LPX)
+			if (best < 0 && type != D_OTHER && devTypeOfName(on) == type)
 				best = id;
 		}
 		if (best < 0)
 			return false;
-		lpxOut.setDeviceId(best);
-		lpxOut.setChannel(-1); // each message keeps its own channel (the custom page)
-		lpxOutName = inName;
-		std::memset(ledSent, 0, sizeof(ledSent));
-		ledFull = 0.0;
+		outs[d].setDeviceId(best);
+		outs[d].setChannel(-1); // each message keeps its own channel
+		outName[d] = inName;
+		std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
+		ledFull[d] = 0.0;
 		return true;
 	}
-	/** UI thread: the main module's states to the Launchpad's pads (only what changed; all again every second). */
+	/** A light: a note on with this status byte (channel) and velocity (colour); sent when it changed or every second. */
+	void led(int d, uint8_t status, uint8_t note, uint8_t vel, bool full) {
+		uint16_t v = (uint16_t) ((status << 8) | vel);
+		int ch = status & 0x0f;
+		if (note > 127 || (!full && ledSent[d][ch][note] == v))
+			return;
+		ledSent[d][ch][note] = v;
+		midi::Message msg;
+		msg.setSize(3);
+		msg.bytes[0] = status;
+		msg.bytes[1] = note;
+		msg.bytes[2] = vel;
+		outs[d].sendMessage(msg);
+	}
+	/** A step of SCHLAG DRAW on the Launchpad's Custom 4: the half (8 steps) the bar plays in. */
+	schlagdraw::SchlagDraw* drawModule() {
+		Module* m = drawId >= 0 ? APP->engine->getModule(drawId) : nullptr;
+		return m && m->model == modelSchlagDraw ? dynamic_cast<schlagdraw::SchlagDraw*>(m) : nullptr;
+	}
+	void stepFollow(schlagdraw::SchlagDraw* dm) {
+		int play = dm->playIdx.load();
+		if (play >= 0)
+			stepBase = (play / 8) * 8;
+		int len = dm->len();
+		if (stepBase >= len)
+			stepBase = 0;
+	}
+	/** UI thread: the pads pressed on Custom 4 to SCHLAG DRAW. */
+	void stepTapStep() {
+		uint64_t t = stepTaps.exchange(0);
+		if (!t)
+			return;
+		schlagdraw::SchlagDraw* dm = drawModule();
+		if (!dm)
+			return;
+		stepFollow(dm);
+		for (int i = 0; i < 64; i++)
+			if (t & (1ull << i)) {
+				int row = i / 8, col = i % 8;
+				dm->tap(7 - row, (stepBase + col) % dm->len());
+			}
+	}
+	/** UI thread: the main module's states (and SCHLAG DRAW's steps) to the controllers' pads. */
 	void ledStep() {
-		if (!ledsOn || !genraFound || !presetHas(D_LPX) || (!chop && !techno))
-			return;
-		int d = devOfType(D_LPX);
-		if (d < 0 || devType[d] != D_LPX || !lpxOutFor(d))
-			return;
 		Module* g = genraId >= 0 ? APP->engine->getModule(genraId) : nullptr;
-		if (!g)
-			return;
-		const std::vector<Led>& L = chop ? chopLeds() : technoLeds();
 		double now = system::getTime();
-		bool full = now - ledFull > 1.0;
-		if (full)
-			ledFull = now;
-		for (const Led& e : L) {
-			if (e.light < 0 || e.light >= (int) g->lights.size())
+		for (int d = 0; d < NDEV; d++) {
+			int ty = devType[d];
+			if (!lightOn[d] || midiIn[d].getDeviceId() < 0 || (ty != D_LPX && ty != D_APC && ty != D_MIX))
 				continue;
-			float v = g->lights[e.light].getBrightness();
-			uint8_t col = v > 0.75f ? e.on : v > 0.25f ? e.half : e.off;
-			int note = 36 + 8 * e.row + e.col;
-			if (!full && ledSent[(int) e.ch][note] == col)
+			if (!outFor(d))
 				continue;
-			ledSent[(int) e.ch][note] = col;
-			midi::Message msg;
-			msg.setSize(3);
-			msg.bytes[0] = (uint8_t) (0x90 | e.ch);
-			msg.bytes[1] = (uint8_t) note;
-			msg.bytes[2] = col;
-			lpxOut.sendMessage(msg);
+			bool full = now - ledFull[d] > 1.0;
+			if (full)
+				ledFull[d] = now;
+			if (ty == D_LPX)
+				ledsLpx(d, g, full);
+			else if (ty == D_APC)
+				ledsApc(d, g, full);
+			else
+				ledsMix(d, g, full);
+		}
+	}
+	uint8_t stateCol(Module* g, const Led& e) {
+		if (!g || e.light < 0 || e.light >= (int) g->lights.size())
+			return e.off;
+		float v = g->lights[e.light].getBrightness();
+		return v > 0.75f ? e.on : v > 0.25f ? e.half : e.off;
+	}
+	const std::vector<Led>* ledTable() const { return chop ? &chopLeds() : techno ? &technoLeds() : nullptr; }
+	void ledsLpx(int d, Module* g, bool full) {
+		if (const std::vector<Led>* L = ledTable())
+			if (g)
+				for (const Led& e : *L)
+					led(d, (uint8_t) (0x90 | e.ch), (uint8_t) (36 + 8 * e.row + e.col), stateCol(g, e), full);
+		// Custom 4: SCHLAG DRAW's steps, the half that plays, the step playing brighter
+		schlagdraw::SchlagDraw* dm = drawModule();
+		if (!dm)
+			return;
+		stepFollow(dm);
+		int play = dm->playIdx.load(), len = dm->len();
+		for (int r = 0; r < 8; r++)
+			for (int c = 0; c < 8; c++) {
+				int s = (stepBase + c) % len;
+				int lk = dm->look(7 - r, s);
+				uint8_t col = s == play ? STEP_COL_PLAY[lk] : STEP_COL[lk];
+				led(d, (uint8_t) (0x90 | STEP_CH), (uint8_t) (36 + 8 * r + c), col, full);
+			}
+	}
+	void ledsApc(int d, Module* g, bool full) {
+		// every pad of the map: its colour (the APC keeps none); the states as on the Launchpad (on 100 %, off 10 %)
+		uint8_t want[64][2];
+		std::memset(want, 0, sizeof(want));
+		for (const PEntry& e : table())
+			if (e.dev == D_APC && e.kind == K_NOTE && e.num < 64 && e.param != G_FREE) {
+				want[e.num][0] = 0x96;
+				want[e.num][1] = apcColour(e.name);
+			}
+		if (const std::vector<Led>* L = ledTable())
+			for (const Led& e : *L) {
+				if (e.ch != 0)
+					continue;
+				int n = 8 * e.row + e.col;
+				float v = g && e.light >= 0 && e.light < (int) g->lights.size() ? g->lights[e.light].getBrightness() : 0.f;
+				want[n][0] = v > 0.75f ? 0x96 : v > 0.25f ? 0x93 : 0x90;
+				want[n][1] = e.on;
+			}
+		for (int n = 0; n < 64; n++)
+			led(d, want[n][0] ? want[n][0] : 0x90, (uint8_t) n, want[n][1], full);
+	}
+	void ledsMix(int d, Module* g, bool full) {
+		// GENRA TECHNO: the MUTE buttons light with the tracks' MUTE (GENRA CHOP's MUTE buttons are NEW: no light)
+		if (!techno || !g)
+			return;
+		for (int c = 0; c < 5; c++) {
+			int k = X_ORDER[c];
+			int l = TL_MUTE + k;
+			bool on = l < (int) g->lights.size() && g->lights[l].getBrightness() > 0.5f;
+			led(d, 0x90, (uint8_t) (1 + 3 * c), on ? 127 : 0, full);
 		}
 	}
 
@@ -1149,22 +1416,25 @@ struct MapX : Module {
 	void rebuild() {
 		dirty = false;
 		for (int d = 0; d < NDEV; d++) {
-			devType[d] = devTypeOfName(deviceName(d));
+			devType[d] = typeOf(d);
 			isLpx[d].store(devType[d] == D_LPX);
 		}
-		// the main module: GENRA or GENRA TECHNO (automatic: GENRA if there is one, else GENRA TECHNO)
 		// the main module (Umbau 2026): the package's own first (GENRA CHOP in MAP-X CHOP, GENRA TECHNO in MAP-X TECHNO),
-		// else the other one, each with its own ready-made map; then GENRA (old patches)
-		int64_t gc = engineSel == E_TECHNO ? -1 : findChop(), gt = engineSel == E_GENRA ? -1 : findTechno();
+		// else the other one, each with its own ready-made map
+		int64_t gc = engineSel == E_TECHNO ? -1 : findModule(genraId, isChop);
+		int64_t gt = engineSel == E_GENRA ? -1 : findModule(genraId, isTechno);
 		int64_t gid = GENRA_LOOK == 1 ? (gc >= 0 ? gc : gt) : (gt >= 0 ? gt : gc);
 		chop = gid >= 0 && gid == gc;
 		techno = gid >= 0 && gid == gt;
 		genraId = gid;
 		genraFound = genraId >= 0;
-		loopId = findLoop();
-		ablaufId = findAblauf();
+		loopId = findModule(loopId, [](Module* m) { return m && m->model && m->model->slug == "GenraSchleife"; });
+		ablaufId = findModule(ablaufId, [](Module* m) {
+			return m && m->model && m->model->plugin && m->model->plugin->slug == "GenraTechno" && m->model->slug == "TechnoAblauf";
+		});
+		schlagId = findModule(schlagId, [](Module* m) { return schlag_link::isSchlag(m); });
+		drawId = findModule(drawId, [](Module* m) { return m && m->model == modelSchlagDraw; });
 		int64_t pk[5] = {-1, -1, -1, -1, -1};
-		int mixDev = devOfType(D_MIX), mpdDev = devOfType(D_MPD), lpxDev = devOfType(D_LPX);
 
 		struct Want {
 			Src src;
@@ -1172,7 +1442,8 @@ struct MapX : Module {
 			int paramId;
 			int8_t mode, dir;
 			bool user;
-			int row;
+			int row; // -1: LINK's own (BPM, PLAY, STOP)
+			int link;
 		};
 		std::vector<Want> want;
 		std::vector<Row> nr;
@@ -1181,9 +1452,7 @@ struct MapX : Module {
 		const std::vector<PEntry>& T = table();
 		for (int pi = 0; pi < (int) T.size(); pi++) {
 			const PEntry& e = T[pi];
-			if (!presetHas(e.dev))
-				continue;
-			int d = e.dev == D_MIX ? mixDev : e.dev == D_LPX ? lpxDev : mpdDev;
+			int d = devOfType(e.dev);
 			if (d < 0)
 				continue;
 			Row r;
@@ -1210,7 +1479,7 @@ struct MapX : Module {
 						r.to += " ·";
 				}
 				else if (tid >= 0)
-					want.push_back({r.src, tid, targetParam(e), e.mode, e.dir, false, (int) nr.size()});
+					want.push_back({r.src, tid, targetParam(e), e.mode, e.dir, false, (int) nr.size(), 0});
 				else
 					r.to += " ·";
 			}
@@ -1243,7 +1512,14 @@ struct MapX : Module {
 			r.to = m ? shortParamName(pq) : "(MODULE GONE)";
 			r.mode = MODE_NAME[um.mode];
 			if (m)
-				want.push_back({r.src, um.moduleId, um.paramId, um.mode, um.dir, true, i});
+				want.push_back({r.src, um.moduleId, um.paramId, um.mode, um.dir, true, i, 0});
+		}
+		// LINK: the main module's BPM, PLAY and STOP (handles of their own, or the ones the map has on them)
+		if (linkOn && genraFound) {
+			int bp = chop ? C_BPM : X_BPM, pl = chop ? C_BTN + CB_PLAY : X_BTN + XB_PLAY, sp = chop ? C_BTN + CB_STOP : X_BTN + XB_STOP;
+			want.push_back({Src(), genraId, bp, M_DIRECT, 1, false, -1, 1});
+			want.push_back({Src(), genraId, pl, M_HOLD, 1, false, -1, 2});
+			want.push_back({Src(), genraId, sp, M_HOLD, 1, false, -1, 3});
 		}
 
 		// handles: keep what is wanted, free the rest, then bind (own mappings first: they may take a parameter over)
@@ -1258,9 +1534,16 @@ struct MapX : Module {
 		}
 		int nxt = 1 - cur.load();
 		int n = 0;
+		int ls[4] = {-1, -1, -1, -1};
 		for (int pass = 0; pass < 2; pass++)
 			for (const Want& w : want) {
-				if (w.user != (pass == 0) || n >= MAXA)
+				if (w.user != (pass == 0))
+					continue;
+				if (w.link) {
+					ls[w.link] = bind(w.moduleId, w.paramId, false, used);
+					continue;
+				}
+				if (n >= MAXA)
 					continue;
 				int slot = bind(w.moduleId, w.paramId, w.user, used);
 				if (slot < 0) {
@@ -1275,6 +1558,10 @@ struct MapX : Module {
 			}
 		actN[nxt] = n;
 		cur.store(nxt);
+		slotBpm.store(ls[1]);
+		slotPlay.store(ls[2]);
+		slotStop.store(ls[3]);
+		runLight.store(chop ? (int) CL_RUN : techno ? (int) TL_RUN : -1);
 		for (int k = 0; k < 5; k++)
 			presetKey[k].store(pk[k]);
 		rows = nr;
@@ -1365,58 +1652,220 @@ struct MapX : Module {
 		return -1;
 	}
 
-	/** On a new module: IN 1 the MIDImix, IN 2 the MPD218, if they are connected. Without an MPD218 a Launchpad X goes
-	 * to IN 2 (its MIDI port, the one Custom Modes send on: not the DAW port; on Windows the second one, MIDIIN2) and
-	 * the map becomes MIDI MIX+LAUNCHPAD X (or LAUNCHPAD X without a MIDImix). */
+	/** On a new module: every known controller that is connected gets a place (MIDImix, Launchpad X, MPK mini, APC mini,
+	 *  in this order). The Launchpad's MIDI port is the one its Custom Modes send on (not the DAW port; on Windows the
+	 *  second one, MIDIIN2); the APC's is its first one (not MIDIIN2 / "Notes"). */
 	void autoPick() {
 		autoPicked = true;
-		int lpxDrv = -1, lpxId = -1, lpxScore = -1;
-		bool mix = false, mpd = false;
-		for (int driverId : midi::getDriverIds()) {
-			midi::Driver* drv = midi::getDriver(driverId);
-			if (!drv)
+		static const int ORDER[4] = {D_MIX, D_LPX, D_MPK, D_APC};
+		for (int type : ORDER) {
+			bool have = false;
+			for (int d = 0; d < NDEV; d++)
+				if (midiIn[d].getDeviceId() >= 0 && devTypeOfName(deviceName(d)) == type)
+					have = true;
+			if (have)
 				continue;
-			for (int id : drv->getInputDeviceIds()) {
-				std::string name = drv->getInputDeviceName(id);
-				int t = devTypeOfName(name);
-				if (t == D_LPX) {
-					std::string u = upperNoSpace(name);
-					int score = u.find("DAW") != std::string::npos ? 0 : u.find("MIDIIN2") != std::string::npos ? 2 : 1;
-					if (score > lpxScore) {
-						lpxScore = score;
-						lpxDrv = driverId;
-						lpxId = id;
-					}
+			int bestDrv = -1, bestId = -1, bestScore = -1;
+			for (int driverId : midi::getDriverIds()) {
+				midi::Driver* drv = midi::getDriver(driverId);
+				if (!drv)
 					continue;
-				}
-				mix |= t == D_MIX;
-				mpd |= t == D_MPD;
-				int d = t == D_MIX ? 0 : t == D_MPD ? 1 : -1;
-				if (d >= 0 && midiIn[d].getDeviceId() < 0) {
-					midiIn[d].setDriverId(driverId);
-					midiIn[d].setDeviceId(id);
-					midiIn[d].setChannel(-1);
+				for (int id : drv->getInputDeviceIds()) {
+					std::string name = drv->getInputDeviceName(id);
+					if (devTypeOfName(name) != type)
+						continue;
+					std::string u = upperNoSpace(name);
+					bool second = u.find("MIDIIN2") != std::string::npos;
+					int score = 1;
+					if (type == D_LPX)
+						score = u.find("DAW") != std::string::npos ? 0 : second ? 2 : 1;
+					if (type == D_APC)
+						score = (second || u.find("NOTES") != std::string::npos) ? 0 : 1;
+					if (score > bestScore)
+						bestScore = score, bestDrv = driverId, bestId = id;
 				}
 			}
-		}
-		if (!mpd && lpxId >= 0 && midiIn[1].getDeviceId() < 0) {
-			midiIn[1].setDriverId(lpxDrv);
-			midiIn[1].setDeviceId(lpxId);
-			midiIn[1].setChannel(-1);
-			preset = mix ? P_MIXLPX : P_LPX;
+			if (bestId < 0)
+				continue;
+			for (int d = 0; d < NDEV; d++)
+				if (midiIn[d].getDeviceId() < 0) {
+					midiIn[d].setDriverId(bestDrv);
+					midiIn[d].setDeviceId(bestId);
+					midiIn[d].setChannel(-1);
+					break;
+				}
 		}
 		dirty = true;
+	}
+
+	/** SYNC: every place's device closed and opened again (as unplugging and plugging in), the lights sent again. */
+	void resync() {
+		for (int d = 0; d < NDEV; d++) {
+			int drv = midiIn[d].getDriverId(), id = midiIn[d].getDeviceId();
+			if (id < 0)
+				continue;
+			midiIn[d].setDeviceId(-1);
+			midiIn[d].setDriverId(drv);
+			midiIn[d].setDeviceId(id);
+			midiIn[d].setChannel(-1);
+			outs[d].setDeviceId(-1);
+			outName[d].clear();
+		}
+		dirty = true;
+	}
+
+	/** LINK on / off (UI thread). The session is made the first time and then kept (Link's threads idle when off). */
+	void setLink(bool on) {
+		linkOn = on;
+		if (on && !linkS) {
+			float bpm = 120.f;
+			if (Module* g = genraId >= 0 ? APP->engine->getModule(genraId) : nullptr) {
+				int bp = chop ? C_BPM : X_BPM;
+				if (bp < (int) g->params.size())
+					bpm = g->params[bp].getValue();
+			}
+			linkS = mapxlink::create(bpm);
+		}
+		if (linkS) {
+			mapxlink::startStopSync(linkS, linkSS);
+			mapxlink::enable(linkS, on);
+		}
+		bpmSet = -1.f;
+		linkA.store(on ? linkS : nullptr, std::memory_order_release);
+		dirty = true;
+	}
+	void setStartStop(bool on) {
+		linkSS = on;
+		if (linkS)
+			mapxlink::startStopSync(linkS, on);
+	}
+
+	// ---------------------------------------------------------------- SAVE / LOAD the own mappings (any patch)
+	/** The own mappings as a file: each with its controller (kind and place) and its target by plugin, module and
+	 *  parameter (the module ids are only good in this patch). */
+	json_t* mapsToJson() {
+		json_t* arr = json_array();
+		for (const UserMap& u : users) {
+			json_t* o = json_object();
+			json_object_set_new(o, "place", json_integer(u.src.dev));
+			int dt = u.src.dev >= 0 && u.src.dev < NDEV ? devType[u.src.dev] : D_OTHER;
+			json_object_set_new(o, "controller", json_string(TYPE_SHORT[dt]));
+			json_object_set_new(o, "kind", json_integer(u.src.kind));
+			json_object_set_new(o, "num", json_integer(u.src.num));
+			json_object_set_new(o, "mode", json_integer(u.mode));
+			json_object_set_new(o, "dir", json_integer(u.dir));
+			json_object_set_new(o, "off", json_boolean(u.off));
+			Module* m = u.off ? nullptr : APP->engine->getModule(u.moduleId);
+			if (m && m->model && m->model->plugin) {
+				json_object_set_new(o, "plugin", json_string(m->model->plugin->slug.c_str()));
+				json_object_set_new(o, "model", json_string(m->model->slug.c_str()));
+				json_object_set_new(o, "paramId", json_integer(u.paramId));
+			}
+			json_array_append_new(arr, o);
+		}
+		json_t* root = json_object();
+		json_object_set_new(root, "genraMapX", json_integer(1));
+		json_object_set_new(root, "maps", arr);
+		return root;
+	}
+	/** Loads them: the place with the same kind of controller (else the same place), the first module of that plugin and
+	 *  model in the rack. Returns how many could be placed. */
+	int mapsFromJson(json_t* root) {
+		json_t* arr = json_object_get(root, "maps");
+		if (!arr)
+			return -1;
+		pushUndo();
+		users.clear();
+		int ok = 0;
+		size_t i;
+		json_t* o;
+		json_array_foreach(arr, i, o) {
+			UserMap u;
+			int place = (int) json_integer_value(json_object_get(o, "place"));
+			const char* ctl = json_string_value(json_object_get(o, "controller"));
+			u.src.dev = (int8_t) clamp(place, 0, NDEV - 1);
+			if (ctl && *ctl)
+				for (int d = 0; d < NDEV; d++)
+					if (std::string(TYPE_SHORT[devType[d]]) == ctl) {
+						u.src.dev = (int8_t) d;
+						break;
+					}
+			u.src.kind = (int8_t) json_integer_value(json_object_get(o, "kind"));
+			u.src.num = (int32_t) json_integer_value(json_object_get(o, "num"));
+			u.mode = (int8_t) json_integer_value(json_object_get(o, "mode"));
+			json_t* dj = json_object_get(o, "dir");
+			u.dir = dj ? (int8_t) json_integer_value(dj) : 1;
+			u.off = json_is_true(json_object_get(o, "off"));
+			if (!u.off) {
+				const char* pl = json_string_value(json_object_get(o, "plugin"));
+				const char* mo = json_string_value(json_object_get(o, "model"));
+				if (!pl || !mo)
+					continue;
+				u.paramId = (int) json_integer_value(json_object_get(o, "paramId"));
+				std::string P = pl, M = mo;
+				u.moduleId = findModule(-1, [&](Module* m) {
+					return m && m->model && m->model->plugin && m->model->plugin->slug == P && m->model->slug == M;
+				});
+				if (u.moduleId < 0)
+					continue;
+			}
+			if (u.src.valid()) {
+				users.push_back(u);
+				ok++;
+			}
+		}
+		dirty = true;
+		return ok;
+	}
+	void saveMaps() {
+		std::string dir = system::join(asset::user(""), "Genra");
+		system::createDirectories(dir);
+		osdialog_filters* f = osdialog_filters_parse("MAP-X maps:mapx.json,json");
+		char* path = osdialog_file(OSDIALOG_SAVE, dir.c_str(), "my-maps.mapx.json", f);
+		osdialog_filters_free(f);
+		if (!path)
+			return;
+		std::string p = path;
+		std::free(path);
+		if (p.find(".json") == std::string::npos)
+			p += ".mapx.json";
+		json_t* root = mapsToJson();
+		json_dump_file(root, p.c_str(), JSON_INDENT(2));
+		json_decref(root);
+	}
+	void loadMaps() {
+		std::string dir = system::join(asset::user(""), "Genra");
+		osdialog_filters* f = osdialog_filters_parse("MAP-X maps:mapx.json,json");
+		char* path = osdialog_file(OSDIALOG_OPEN, dir.c_str(), nullptr, f);
+		osdialog_filters_free(f);
+		if (!path)
+			return;
+		json_error_t err;
+		json_t* root = json_load_file(path, 0, &err);
+		std::free(path);
+		if (!root)
+			return;
+		mapsFromJson(root);
+		json_decref(root);
 	}
 
 	// ---------------------------------------------------------------- saving
 	json_t* dataToJson() override {
 		json_t* root = json_object();
-		json_object_set_new(root, "preset", json_integer(preset));
 		json_object_set_new(root, "engine", json_integer(engineSel));
-		json_object_set_new(root, "leds", json_boolean(ledsOn));
 		json_object_set_new(root, "autoPicked", json_boolean(true));
-		for (int d = 0; d < NDEV; d++)
-			json_object_set_new(root, string::f("midi%d", d).c_str(), midiIn[d].toJson());
+		json_t* pl = json_array();
+		for (int d = 0; d < NDEV; d++) {
+			json_t* o = json_object();
+			json_object_set_new(o, "midi", midiIn[d].toJson());
+			json_object_set_new(o, "map", json_integer(profile[d]));
+			json_object_set_new(o, "light", json_boolean(lightOn[d]));
+			json_array_append_new(pl, o);
+		}
+		json_object_set_new(root, "places", pl);
+		json_object_set_new(root, "link", json_boolean(linkOn));
+		json_object_set_new(root, "linkStartStop", json_boolean(linkSS));
+		json_object_set_new(root, "linkQuantum", json_integer(quantum));
 		json_t* arr = json_array();
 		for (const UserMap& u : users) {
 			json_t* o = json_object();
@@ -1435,15 +1884,31 @@ struct MapX : Module {
 	}
 
 	void dataFromJson(json_t* root) override {
-		if (json_t* j = json_object_get(root, "preset"))
-			preset = clamp((int) json_integer_value(j), 0, NUM_PRESETS - 1);
-		ledsOn = !json_is_false(json_object_get(root, "leds"));
 		if (json_t* j = json_object_get(root, "engine"))
 			engineSel = clamp((int) json_integer_value(j), 0, NUM_ENGINES - 1);
 		autoPicked = true;
+		if (json_t* pl = json_object_get(root, "places")) {
+			for (int d = 0; d < NDEV && d < (int) json_array_size(pl); d++) {
+				json_t* o = json_array_get(pl, d);
+				if (json_t* m = json_object_get(o, "midi"))
+					midiIn[d].fromJson(m);
+				profile[d] = clamp((int) json_integer_value(json_object_get(o, "map")), 0, NUM_PROFILES - 1);
+				lightOn[d] = !json_is_false(json_object_get(o, "light"));
+			}
+		} else { // before 5 Dec 2026: IN 1, IN 2 (the map from the device's name)
+			bool leds = !json_is_false(json_object_get(root, "leds"));
+			for (int d = 0; d < 2; d++)
+				if (json_t* j = json_object_get(root, string::f("midi%d", d).c_str()))
+					midiIn[d].fromJson(j);
+			for (int d = 0; d < NDEV; d++)
+				profile[d] = PF_AUTO, lightOn[d] = leds;
+		}
 		for (int d = 0; d < NDEV; d++)
-			if (json_t* j = json_object_get(root, string::f("midi%d", d).c_str()))
-				midiIn[d].fromJson(j);
+			midiIn[d].setChannel(-1);
+		linkSS = !json_is_false(json_object_get(root, "linkStartStop"));
+		if (json_t* j = json_object_get(root, "linkQuantum"))
+			quantum = clamp((int) json_integer_value(j), 1, 8);
+		bool lo = json_is_true(json_object_get(root, "link"));
 		users.clear();
 		if (json_t* arr = json_object_get(root, "maps")) {
 			size_t i;
@@ -1459,13 +1924,15 @@ struct MapX : Module {
 				json_t* dj = json_object_get(o, "dir");
 				u.dir = dj ? (int8_t) json_integer_value(dj) : 1;
 				u.off = json_is_true(json_object_get(o, "off"));
-				if (u.src.valid())
+				if (u.src.valid() && u.src.dev < NDEV)
 					users.push_back(u);
 			}
 		}
 		undo.clear();
 		dirty = true;
+		linkWanted = lo; // switched on by the widget (UI thread), once the main module is known
 	}
+	bool linkWanted = false;
 };
 
 // ---------------------------------------------------------------- widgets
@@ -1477,23 +1944,31 @@ struct Field : OpaqueWidget {
 	std::function<std::vector<std::string>()> names;
 	std::function<int()> current;
 	std::function<void(int)> choose;
-	std::function<std::string()> text; // what it shows (default: the current name)
+	std::function<std::string()> text;     // what it shows (default: the current name)
+	std::function<void(Menu*)> menu;       // a menu of its own (instead of the list)
+	std::function<NVGcolor()> dot;         // a lamp at its left (a = 0: none)
+	std::function<NVGcolor()> color;       // the text's colour (default: TXT)
 	void onButton(const ButtonEvent& e) override {
 		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
-			Menu* menu = createMenu();
-			menu->addChild(createMenuLabel(label));
-			std::vector<std::string> ns = names();
-			auto cur = current;
-			auto ch = choose;
-			for (int k = 0; k < (int) ns.size(); k++)
-				menu->addChild(createCheckMenuItem(ns[k], "", [=]() { return cur() == k; }, [=]() { ch(k); }));
+			Menu* m = createMenu();
+			if (!label.empty())
+				m->addChild(createMenuLabel(label));
+			if (menu)
+				menu(m);
+			else {
+				std::vector<std::string> ns = names();
+				auto cur = current;
+				auto ch = choose;
+				for (int k = 0; k < (int) ns.size(); k++)
+					m->addChild(createCheckMenuItem(ns[k], "", [=]() { return cur() == k; }, [=]() { ch(k); }));
+			}
 			e.consume(this);
 			return;
 		}
 		OpaqueWidget::onButton(e);
 	}
 	void onHoverScroll(const HoverScrollEvent& e) override {
-		if (e.scrollDelta.y != 0.f) {
+		if (!menu && names && e.scrollDelta.y != 0.f) {
 			int n = std::max(1, (int) names().size());
 			choose(((current() + (e.scrollDelta.y < 0.f ? 1 : -1)) % n + n) % n);
 			e.consume(this);
@@ -1507,21 +1982,34 @@ struct Field : OpaqueWidget {
 			auto f = genra_ui::boldFont();
 			float y = box.size.y / 2 + 2.7f;
 			std::string s = text ? text() : "";
-			if (!text) {
+			if (!text && names) {
 				std::vector<std::string> ns = names();
 				int i = current();
 				s = (i >= 0 && i < (int) ns.size()) ? ns[i] : "";
 			}
-			genra_ui::text(args.vg, f, box.size.x - mm2px(6.f), y - 0.3f, label, 5.6f, genra_ui::DIM, NVG_ALIGN_RIGHT, 0.7f);
-			float lw = 0.f;
-			if (f && f->handle >= 0) {
-				float b[4];
-				nvgFontFaceId(args.vg, f->handle);
-				nvgFontSize(args.vg, 5.6f);
-				nvgTextLetterSpacing(args.vg, 0.7f);
-				lw = nvgTextBounds(args.vg, 0, 0, label.c_str(), nullptr, b);
+			float x0 = mm2px(2.f);
+			if (dot) {
+				NVGcolor c = dot();
+				if (c.a > 0.f) {
+					nvgBeginPath(args.vg);
+					nvgCircle(args.vg, mm2px(2.4f), box.size.y / 2, 2.6f);
+					nvgFillColor(args.vg, c);
+					nvgFill(args.vg);
+				}
+				x0 = mm2px(4.2f);
 			}
-			float room = box.size.x - mm2px(2.f) - mm2px(6.f) - lw - 6.f;
+			float lw = 0.f;
+			if (!label.empty()) {
+				genra_ui::text(args.vg, f, box.size.x - mm2px(6.f), y - 0.3f, label, 5.6f, genra_ui::DIM, NVG_ALIGN_RIGHT, 0.7f);
+				if (f && f->handle >= 0) {
+					float b[4];
+					nvgFontFaceId(args.vg, f->handle);
+					nvgFontSize(args.vg, 5.6f);
+					nvgTextLetterSpacing(args.vg, 0.7f);
+					lw = nvgTextBounds(args.vg, 0, 0, label.c_str(), nullptr, b) + 6.f;
+				}
+			}
+			float room = box.size.x - x0 - mm2px(6.f) - lw;
 			if (f && f->handle >= 0)
 				while (s.size() > 1) {
 					float bounds[4];
@@ -1532,7 +2020,7 @@ struct Field : OpaqueWidget {
 						break;
 					s.pop_back();
 				}
-			genra_ui::text(args.vg, f, mm2px(2.f), y, s, 7.6f, genra_ui::TXT, NVG_ALIGN_LEFT, 0.9f);
+			genra_ui::text(args.vg, f, x0, y, s, 7.6f, color ? color() : genra_ui::TXT, NVG_ALIGN_LEFT, 0.9f);
 		}
 		OpaqueWidget::drawLayer(args, layer);
 	}
@@ -1579,6 +2067,36 @@ struct ModeLamps : OpaqueWidget {
 			}
 		}
 		OpaqueWidget::drawLayer(args, layer);
+	}
+};
+
+/** LINK's little screen: the others, the tempo, where in the bar (a box per beat of the quantum), playing or not. */
+struct LinkScreen : TransparentWidget {
+	MapX* m = nullptr;
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer != 1)
+			return;
+		auto f = genra_ui::boldFont();
+		NVGcontext* vg = args.vg;
+		float W = box.size.x;
+		bool on = !m || m->linkOn;
+		int peers = m ? mapxlink::peers(m->linkS) : 2;
+		float tempo = m ? m->linkTempo.load() : 92.f;
+		std::string top = !on ? "LINK OFF" : string::f("%d PEER%s · %.1f", peers, peers == 1 ? "" : "S", tempo);
+		genra_ui::text(vg, f, 4.f, 8.5f, top, 6.2f, on ? palette::SCREEN_TXT : palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.4f);
+		int q = m ? m->quantum : 4;
+		float ph = m ? m->linkPhase.load() : 1.4f;
+		bool playing = m ? m->linkPlaying.load() : true;
+		float bw = std::min(9.f, (W - 30.f) / q - 2.f);
+		for (int i = 0; i < q; i++) {
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, 4.f + i * (bw + 2.f), 12.f, bw, 4.f, 1.f);
+			nvgFillColor(vg, on && (int) ph == i ? ACC : palette::SCREEN_LINE);
+			nvgFill(vg);
+		}
+		if (on)
+			genra_ui::text(vg, f, W - 4.f, 16.f, playing ? "PLAY" : "STOP", 5.4f, playing ? ACC : palette::SCREEN_DIM,
+			               NVG_ALIGN_RIGHT, 0.3f);
 	}
 };
 
@@ -1633,15 +2151,15 @@ struct MapXDisplay : OpaqueWidget {
 		nvgSave(vg);
 		nvgScissor(vg, 0, 0, W, box.size.y);
 		if (!m) {
-			genra_ui::text(vg, f, 6, 12, "IN  MPD · NOTE 36 · CH10", 7.f, ACC, NVG_ALIGN_LEFT, 0.6f);
-			genra_ui::text(vg, f, 6, HEAD + 9, "MIDI MAPPER", 6.4f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.5f);
+			genra_ui::text(vg, f, 6, 12, "IN  APC · NOTE 56 · CH1", 7.f, ACC, NVG_ALIGN_LEFT, 0.6f);
+			genra_ui::text(vg, f, 6, HEAD + 9, "MIDI MAPPER · 4 CONTROLLERS · LINK", 6.4f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.5f);
 		} else {
 			genra_ui::text(vg, f, 6, 12, headLine(), 7.f, ACC, NVG_ALIGN_LEFT, 0.6f);
 			int n = (int) m->rows.size(), v = visible();
 			scroll = clamp(scroll, 0, std::max(0, n - v));
 			if (n == 0)
-				genra_ui::text(vg, f, 6, HEAD + 9, m->preset == P_OFF ? "NO MAPPINGS · LEARN" : "NO CONTROLLER · PICK IN 1 / IN 2",
-				               6.2f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.4f);
+				genra_ui::text(vg, f, 6, HEAD + 9, "NO CONTROLLER · PICK ONE IN CONTROLLER", 6.2f, palette::SCREEN_DIM,
+				               NVG_ALIGN_LEFT, 0.4f);
 			for (int k = 0; k < v && scroll + k < n; k++) {
 				const MapX::Row& r = m->rows[scroll + k];
 				float y = HEAD + 8.f + k * ROW;
@@ -1655,10 +2173,12 @@ struct MapXDisplay : OpaqueWidget {
 					nvgFill(vg);
 				}
 				NVGcolor toC = r.free || r.off ? palette::SCREEN_DIM : (r.taken ? palette::onScreenWarm(nvgRGB(0xff, 0x6a, 0x6a)) : (s ? ACC : palette::SCREEN_TXT));
-				genra_ui::text(vg, f, 6, y, r.from, 6.2f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.4f);
+				int dt = r.src.dev >= 0 && r.src.dev < NDEV ? m->devType[r.src.dev] : D_OTHER;
+				std::string from = (dt != D_OTHER ? std::string(TYPE_SHORT[dt]) + " " : string::f("%d ", r.src.dev + 1)) + r.from;
+				genra_ui::text(vg, f, 6, y, from, 6.2f, palette::SCREEN_DIM, NVG_ALIGN_LEFT, 0.4f);
 				std::string to = r.to;
-				if (to.size() > 11)
-					to = to.substr(0, 11);
+				if (to.size() > 14)
+					to = to.substr(0, 14);
 				genra_ui::text(vg, f, W * 0.40f, y, to + (r.user && !r.off ? "*" : ""), 6.2f, toC, NVG_ALIGN_LEFT, 0.4f);
 				genra_ui::text(vg, f, W - 5, y, r.taken ? "TAKEN" : r.mode, 5.6f, palette::SCREEN_DIM, NVG_ALIGN_RIGHT, 0.3f);
 			}
@@ -1683,9 +2203,8 @@ std::string MapXDisplay::headLine() {
 		return "LEARN · CONTROL + PARAMETER";
 	int d = m->lastDev.load();
 	if (d < 0)
-		return m->genraFound || m->preset == P_OFF ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
-	static const char* DN[4] = {"MIX", "MPD", "", "LPX"};
-	std::string dn = d < NDEV && m->devType[d] != D_OTHER ? DN[m->devType[d]] : string::f("IN%d", d + 1);
+		return m->genraFound ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
+	std::string dn = d < NDEV && m->devType[d] != D_OTHER ? TYPE_SHORT[m->devType[d]] : string::f("PLACE %d", d + 1);
 	int k = m->lastKind.load(), num = m->lastNum.load() % 128, ch = m->lastCh.load(); // (Launchpad: num carries the channel)
 	switch (k) {
 		case K_NOTE: return string::f("IN  %s · NOTE %d · CH%d", dn.c_str(), num, ch + 1);
@@ -1695,6 +2214,8 @@ std::string MapXDisplay::headLine() {
 		default: return "";
 	}
 }
+
+#include "MapXShow.hpp"
 
 struct MapXWidget : ModuleWidget {
 	MapXDisplay* disp = nullptr;
@@ -1717,41 +2238,27 @@ struct MapXWidget : ModuleWidget {
 		disp->box = jiant::area(L::DISPLAY).grow(Vec(-1, -1));
 		addChild(disp);
 
-		// MAP: the ready-made map
-		Field* pf = createWidget<Field>(Vec(L::PRESETF[0], L::PRESETF[1]));
-		pf->box.size = Vec(L::PRESETF[2], L::PRESETF[3]);
-		pf->label = "MAP";
-		pf->names = []() { return std::vector<std::string>(PRESET_NAME, PRESET_NAME + NUM_PRESETS); };
-		pf->current = [=]() { return module ? module->preset : (int) P_BOTH; };
-		pf->choose = [=](int i) {
-			if (module) {
-				module->preset = clamp(i, 0, NUM_PRESETS - 1);
-				module->dirty = true;
-			}
+		// CONTROLLER: per place DEVICE (all MIDI inputs of all drivers), MAP, LIGHT
+		struct Dev {
+			int driver, id;
 		};
-		addChild(pf);
-
-		// IN 1, IN 2: the controllers (all MIDI inputs of all drivers)
-		const float* df[NDEV] = {L::DEV0F, L::DEV1F};
+		auto list = []() {
+			std::vector<std::pair<Dev, std::string>> l;
+			l.push_back({{-1, -1}, "NONE"});
+			for (int driverId : midi::getDriverIds()) {
+				midi::Driver* drv = midi::getDriver(driverId);
+				if (!drv)
+					continue;
+				for (int id : drv->getInputDeviceIds())
+					l.push_back({{driverId, id}, drv->getInputDeviceName(id)});
+			}
+			return l;
+		};
+		static const char* DEMO_DEV[NDEV] = {"MIDI MIX", "LPX MIDI", "MPK MINI 3", "APC MINI MK2"};
 		for (int d = 0; d < NDEV; d++) {
-			Field* f = createWidget<Field>(Vec(df[d][0], df[d][1]));
-			f->box.size = Vec(df[d][2], df[d][3]);
-			f->label = string::f("IN %d", d + 1);
-			struct Dev {
-				int driver, id;
-			};
-			auto list = []() {
-				std::vector<std::pair<Dev, std::string>> l;
-				l.push_back({{-1, -1}, "NONE"});
-				for (int driverId : midi::getDriverIds()) {
-					midi::Driver* drv = midi::getDriver(driverId);
-					if (!drv)
-						continue;
-					for (int id : drv->getInputDeviceIds())
-						l.push_back({{driverId, id}, drv->getInputDeviceName(id)});
-				}
-				return l;
-			};
+			Field* f = createWidget<Field>(Vec(L::DEVF[d][0], L::DEVF[d][1]));
+			f->box.size = Vec(L::DEVF[d][2], L::DEVF[d][3]);
+			f->label = string::f("%d", d + 1);
 			f->names = [=]() {
 				std::vector<std::string> ns;
 				for (auto& e : list())
@@ -1778,16 +2285,99 @@ struct MapXWidget : ModuleWidget {
 					module->midiIn[d].setDeviceId(l[k].first.id);
 					module->midiIn[d].setChannel(-1);
 				}
+				module->outs[d].setDeviceId(-1);
+				module->outName[d].clear();
 				module->dirty = true;
 			};
 			f->text = [=]() -> std::string {
 				if (!module)
-					return d == 0 ? "MIDI MIX" : "MPD 218";
+					return DEMO_DEV[d];
 				std::string n = module->deviceName(d);
 				return n.empty() ? "NONE" : string::uppercase(n);
 			};
+			f->dot = [=]() -> NVGcolor {
+				if (!module)
+					return d == 2 ? genra_ui::LAMP : nvgRGB(0x3c, 0xc8, 0x6a);
+				return module->midiIn[d].getDeviceId() >= 0 ? nvgRGB(0x3c, 0xc8, 0x6a) : genra_ui::LAMP;
+			};
 			addChild(f);
+
+			Field* mf = createWidget<Field>(Vec(L::MAPF[d][0], L::MAPF[d][1]));
+			mf->box.size = Vec(L::MAPF[d][2], L::MAPF[d][3]);
+			mf->label = "";
+			mf->names = []() { return std::vector<std::string>(PROFILE_NAME, PROFILE_NAME + NUM_PROFILES); };
+			mf->current = [=]() { return module ? module->profile[d] : (int) PF_AUTO; };
+			mf->choose = [=](int i) {
+				if (module) {
+					module->profile[d] = clamp(i, 0, NUM_PROFILES - 1);
+					module->dirty = true;
+				}
+			};
+			static const char* DEMO_MAP[NDEV] = {"MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
+			mf->text = [=]() -> std::string {
+				if (!module)
+					return DEMO_MAP[d];
+				return TYPE_NAME[module->devType[d]];
+			};
+			mf->color = [=]() -> NVGcolor {
+				return module && module->devType[d] == D_OTHER ? genra_ui::DIM : genra_ui::TXT;
+			};
+			addChild(mf);
+
+			Field* lf = createWidget<Field>(Vec(L::LITF[d][0], L::LITF[d][1]));
+			lf->box.size = Vec(L::LITF[d][2], L::LITF[d][3]);
+			lf->label = "";
+			lf->names = []() { return std::vector<std::string>{"LIGHT OFF", "LIGHT ON"}; };
+			lf->current = [=]() { return module && !module->lightOn[d] ? 0 : 1; };
+			lf->choose = [=](int i) {
+				if (module) {
+					module->lightOn[d] = i == 1;
+					std::memset(module->ledSent[d], 0xff, sizeof(module->ledSent[d]));
+				}
+			};
+			auto hasLight = [=]() {
+				if (!module)
+					return d != 2;
+				int t = module->devType[d];
+				return t == D_LPX || t == D_APC || t == D_MIX;
+			};
+			lf->text = [=]() -> std::string {
+				if (!hasLight())
+					return "-";
+				return module && !module->lightOn[d] ? "OFF" : "LIGHT";
+			};
+			lf->color = [=]() -> NVGcolor {
+				if (!hasLight() || (module && !module->lightOn[d]))
+					return genra_ui::DIM;
+				return nvgRGB(0x3c, 0xc8, 0x6a);
+			};
+			addChild(lf);
 		}
+
+		// SAVE / LOAD the own mappings, SYNC
+		Field* sv = createWidget<Field>(Vec(L::SAVEF[0], L::SAVEF[1]));
+		sv->box.size = Vec(L::SAVEF[2], L::SAVEF[3]);
+		sv->label = "MAPS";
+		sv->text = []() -> std::string { return "SAVE / LOAD"; };
+		sv->menu = [=](Menu* menu) {
+			if (!module)
+				return;
+			menu->addChild(createMenuItem("Save own mappings as …", "", [=]() { module->saveMaps(); }, module->users.empty()));
+			menu->addChild(createMenuItem("Load own mappings …", "", [=]() { module->loadMaps(); }));
+			menu->addChild(createMenuLabel("(the ready-made maps need no saving)"));
+		};
+		addChild(sv);
+		Field* sy = createWidget<Field>(Vec(L::SYNCF[0], L::SYNCF[1]));
+		sy->box.size = Vec(L::SYNCF[2], L::SYNCF[3]);
+		sy->label = "RECONNECT";
+		sy->text = []() -> std::string { return "SYNC"; };
+		sy->menu = [=](Menu* menu) {
+			if (!module)
+				return;
+			menu->addChild(createMenuItem("Reconnect all controllers (as unplugging and plugging in)", "",
+			                              [=]() { module->resync(); }));
+		};
+		addChild(sy);
 
 		addParam(createLightParamCentered<VCVLightBezel<MapXLight>>(jiant::at(L::LEARN), module,
 		                                                                                        MapX::LEARN_PARAM, MapX::LEARN_LIGHT));
@@ -1811,6 +2401,44 @@ struct MapXWidget : ModuleWidget {
 				module->setMode(module->rows[sel], i);
 		};
 		addChild(ml);
+
+		// LINK
+		LinkScreen* ls = new LinkScreen;
+		ls->m = module;
+		ls->box = jiant::area(L::LINKSCR);
+		addChild(ls);
+		Field* lk = createWidget<Field>(Vec(L::LINKF[0], L::LINKF[1]));
+		lk->box.size = Vec(L::LINKF[2], L::LINKF[3]);
+		lk->names = []() { return std::vector<std::string>{"LINK OFF", "LINK ON"}; };
+		lk->current = [=]() { return module && module->linkOn ? 1 : 0; };
+		lk->choose = [=](int i) {
+			if (module)
+				module->setLink(i == 1);
+		};
+		lk->color = [=]() -> NVGcolor { return module && module->linkOn ? nvgRGB(0x3c, 0xc8, 0x6a) : genra_ui::TXT; };
+		addChild(lk);
+		Field* ss = createWidget<Field>(Vec(L::SSF[0], L::SSF[1]));
+		ss->box.size = Vec(L::SSF[2], L::SSF[3]);
+		ss->names = []() { return std::vector<std::string>{"START OFF", "START ON"}; };
+		ss->current = [=]() { return module && !module->linkSS ? 0 : 1; };
+		ss->choose = [=](int i) {
+			if (module)
+				module->setStartStop(i == 1);
+		};
+		addChild(ss);
+		Field* qf = createWidget<Field>(Vec(L::QUANTF[0], L::QUANTF[1]));
+		qf->box.size = Vec(L::QUANTF[2], L::QUANTF[3]);
+		static const int QV[4] = {1, 2, 4, 8};
+		qf->names = []() { return std::vector<std::string>{"BAR = 1", "BAR = 2", "BAR = 4", "BAR = 8"}; };
+		qf->current = [=]() {
+			int q = module ? module->quantum : 4;
+			return q >= 8 ? 3 : q >= 4 ? 2 : q >= 2 ? 1 : 0;
+		};
+		qf->choose = [=](int i) {
+			if (module)
+				module->quantum = QV[clamp(i, 0, 3)];
+		};
+		addChild(qf);
 	}
 
 	void selectSrc(const Src& s) {
@@ -1830,8 +2458,14 @@ struct MapXWidget : ModuleWidget {
 			return;
 		if (!m->autoPicked)
 			m->autoPick();
+		if (m->linkWanted) {
+			m->linkWanted = false;
+			m->rebuild();
+			m->setLink(true);
+		}
 		m->presetStep();
-		m->ledStep(); // 2.12.0: the Launchpad's lights
+		m->stepTapStep();
+		m->ledStep();
 
 		// the buttons (here, on the UI thread: they change the own mappings)
 		bool btn[3];
@@ -1913,6 +2547,7 @@ struct MapXWidget : ModuleWidget {
 		if (!m)
 			return;
 		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuItem("Show map", "", [=]() { mapxshow::open(m); }));
 		menu->addChild(createMenuItem("Remove all own mappings", "", [=]() {
 			m->pushUndo();
 			m->users.clear();
@@ -1925,11 +2560,9 @@ struct MapXWidget : ModuleWidget {
 			    m->dirty = true;
 		    }));
 		menu->addChild(createMenuLabel(m->genraFound ? (m->chop ? "Now: GENRA CHOP" : "Now: GENRA TECHNO") : "Now: none in the rack"));
-		menu->addChild(createMenuLabel("The ready-made map expects the factory settings"));
-		menu->addChild(createMenuLabel("(MIDImix: as delivered, MPD218: preset 1)"));
-		menu->addChild(createMenuLabel("GENRA CHOP: MPD218 bank B SCHLEIFE, bank C the SONG pads"));
-		menu->addChild(createMenuLabel("Launchpad X (both packages, same pads): Custom 1 = channel 1, Custom 2 = channel 2"));
-		menu->addChild(createBoolPtrMenuItem("Launchpad X: light the pads with the states (MUTE, LOCK, PLAY …)", "", &m->ledsOn));
+		menu->addChild(createMenuLabel("MIDImix: factory settings. Launchpad X: Custom 1-4 on channels 1-4"));
+		menu->addChild(createMenuLabel("(Custom 4: SCHLAG DRAW's steps). MPK mini: knobs CC 70-77 = SCHLAG RANDOM."));
+		menu->addChild(createMenuLabel("APC mini mk2: in its normal (session) mode, not Note or Drum."));
 	}
 };
 

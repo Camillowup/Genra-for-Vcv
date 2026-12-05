@@ -24,7 +24,7 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s with a polyphonic solo section |
-| **MAP-X CHOP** | MIDI mapper: pick a controller and get a ready-made map (Akai MIDImix, MPD218) |
+| **MAP-X CHOP** | MIDI mapper for 4 controllers (MIDImix, Launchpad X, MPK mini, APC mini), LEARN, Ableton Link |
 | **BLANK CHOP** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 
 GRID, FX, BREAK, KRATZ, SCHLEIFE and the instruments connect to GENRA CHOP without cables (automatically to the only
@@ -199,8 +199,8 @@ no file dialog, into the MIDI folder shared by all GENRA modules), MIDI input, c
 - **Rack's MIDI-MAP:** every knob, button and field of all modules can be learned with Rack's own MIDI-MAP module
   (click the control while MIDI-MAP learns, then move the controller). A knob mapped to a field steps through the list
   and takes the entry after 0.3 s of rest; the pads and the song row of the page SONG can be learned too.
-- **MAP-X CHOP:** pick a controller and get a ready-made map for GENRA CHOP (Akai MIDImix; MPD218 bank A = pads,
-  B = SCHLEIFE, C = SONG pads). MAP-X CHOP also works with GENRA TECHNO (its own package first).
+- **MAP-X CHOP:** up to four controllers with ready-made maps for GENRA CHOP (Akai MIDImix, Launchpad X, MPK mini,
+  APC mini), LEARN for any other, Ableton Link. MAP-X CHOP also works with GENRA TECHNO (its own package first).
 - **MIDI learn of its own** (GENRA CHOP): right-click the module › *MIDI control* › Controller 1–3, then right-click a
   control › *MIDI learn*. Absolute CC or endless encoders (auto-detected); stored per controller on this computer
   (`<Rack user folder>/Genra/chop-midi-map.json`); *Mappings*, *Export mappings*, *Import mappings…* in the menu. A note
@@ -467,7 +467,7 @@ A scratch module with one record: scratch with the mouse on the platter or with 
 ![SCHLEIFE](../docs/readme/chop/schleife.jpg)
 
 A four-track looper in step with the clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR and the length in bars per
-track, tempo and start from GENRA CHOP. MAP-X CHOP puts it on bank B of the MPD218.
+track, tempo and start from GENRA CHOP.
 
 ## SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ: the instruments
 
@@ -497,8 +497,27 @@ look: drums blue-violet, bass green, melody turquoise, pads pink.
 
 ![MAP-X](../docs/readme/chop/mapx.jpg)
 
-MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix and MPD218 (bank A pads, bank B SCHLEIFE,
-bank C the SONG pads). It finds GENRA CHOP and GENRA TECHNO (its own package first, each with its map).
+MIDI mapper for up to **four controllers at once** (16 HP). Each place has DEVICE (any MIDI input), MAP (AUTO from the
+device's name, FREE, or a ready-made map) and LIGHT (sends the states back to the pads). Ready-made maps for GENRA CHOP
+and GENRA TECHNO (it finds both, its own package first):
+- **Akai MIDImix** (factory settings).
+- **Novation Launchpad X**, Custom modes on channels 1–4: Custom 1 tracks, Custom 2 song, Custom 3 faders (free),
+  **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
+  the bar; the pads light with the hits and a running light).
+- **Akai MPK mini MK3:** knobs CC 70–77 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
+- **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the 9
+  faders, the 8 buttons below and the 8 on the right are free for LEARN.
+
+Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
+CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own
+mappings in a file for other patches; **SYNC** reconnects all controllers. Right-click › **Show map**: a window with a
+tab per place, the controller as a picture with what each control does (own mappings live, the control pressed lights
+up, the CHOP or TECHNO map), and SAVE PICTURE (SVG).
+
+**LINK** (at the bottom): Ableton Link. LINK ON joins Live and other Link apps on the network; the main module's BPM
+follows (and turning BPM in the rack changes it for all), START ON also starts and stops together, BAR = 1/2/4/8 is the
+quantum. The little screen shows the peers, the tempo and the beat. No cables. Ableton Link is GPL-2.0-or-later
+(see `licenses/`).
 
 ## BLANK CHOP
 

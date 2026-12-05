@@ -137,6 +137,39 @@ struct SchlagDraw : Module {
 	void clearAll() {
 		g = Grid();
 	}
+	/** A pad of a controller (MAP-X, Launchpad Custom 4; 5 Dec 2026), UI thread: a drawn hit goes, GENRA's hit
+	 *  switched off comes back, GENRA's hit is switched off, an empty step gets a hit with the knobs' values. */
+	void tap(int t, int s) {
+		if (t < 0 || t >= DT || s < 0 || s >= DS)
+			return;
+		Cell& c = g.c[t][s];
+		if (c.on)
+			c.on = 0;
+		else if (c.genOff)
+			c.genOff = 0;
+		else if (!g.only[t] && seen(t, s))
+			c.genOff = 1, c.own = 0;
+		else {
+			c.vel = params[VEL_PARAM].getValue();
+			c.chance = params[CHANCE_PARAM].getValue();
+			c.tune = params[TUNE_PARAM].getValue();
+			c.decay = params[DECAY_PARAM].getValue();
+			c.rep = (uint8_t) clamp((int) std::round(params[REP_PARAM].getValue()), 1, 4);
+			c.on = 1;
+		}
+	}
+	/** What a pad shows for step s of row t: 0 nothing, 1 GENRA's hit, 2 GENRA's hit switched off, 3 a drawn hit,
+	 *  4 a drawn hit of a muted row. */
+	int look(int t, int s) const {
+		if (t < 0 || t >= DT || s < 0 || s >= DS)
+			return 0;
+		const Cell& c = g.c[t][s];
+		if (c.on)
+			return g.mute[t] ? 4 : 3;
+		if (g.only[t] || !seen(t, s))
+			return 0;
+		return c.genOff ? 2 : 1;
+	}
 
 	void process(const ProcessArgs& args) override {
 		Module* l = leftExpander.module;

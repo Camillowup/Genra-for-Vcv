@@ -42,7 +42,7 @@ jobs:
           msystem: MINGW64
           update: false
           install: >-
-            make zip tar zstd sed
+            make zip tar zstd sed git
             mingw-w64-x86_64-gcc
 
       - name: Engine test (before the build)

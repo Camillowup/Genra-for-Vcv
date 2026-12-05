@@ -230,6 +230,8 @@ def build(spec):
     while True:
         W = hp * 5.08
         jr = jack_rows(spec, W)
+        if not jr:  # a panel without jacks (MAP-X)
+            break
         last = jr[-1]
         lw = sum(len(g[1]) * (11.0 if g[0] == "out" else SLOT) for g in last) + 2.3 * (len(last) - 1)
         if len(jr) <= spec.get("jackrows", 2) and lw <= W - 23:
@@ -269,7 +271,7 @@ def build(spec):
     # the display: a picture on the left (SCREEN) when the module has one, the rest INFO. Its height is what the
     # sections and the jacks leave: the sections always sit 2 mm above the jacks, flush on every panel.
     dy = 10.5
-    jtop = H - 0.7 - len(jr) * 11.9
+    jtop = H - 0.7 - len(jr) * 11.9 if jr else H - 2.5
     secs = sum(max(sec_size(s)[1] for s in r) for r in rows) + 2 * (len(rows) - 1)
     lanes_h = 24.5 if spec.get("lanes") else 0
     dh = jtop - 2.0 - secs - lanes_h - 2.0 - dy
@@ -346,9 +348,14 @@ def draw_section(p, s, x, y, w, h):
         p.field(f[0], x + 3, y + 6.5, w - 6, *f[1:])
         cy += 7.5
     for fr in s.get("fields", []):
-        fw = (w - 6 - 2 * (len(fr) - 1)) / len(fr)
-        for i, f in enumerate(fr):
-            p.field(f[0], x + 3 + i * (fw + 2), cy - 1.7, fw, *f[1:])
+        # a field may end in a number: its share of the row's width (MAP-X 5 Dec 2026); else all are as wide
+        ws = [f[3] if len(f) > 3 else 1.0 for f in fr]
+        avail = w - 6 - 2 * (len(fr) - 1)
+        fx = x + 3
+        for f, wt in zip(fr, ws):
+            fw = avail * wt / sum(ws)
+            p.field(f[0], fx, cy - 1.7, fw, *f[1:3])
+            fx += fw + 2
         cy += 7.5
     cols = s.get("cols", [])
     if cols:
@@ -388,6 +395,8 @@ def draw_section(p, s, x, y, w, h):
 
 
 def draw_jacks(p, rows, W):
+    if not rows:  # no jacks (MAP-X)
+        return
     n = len(rows)
     top = H - 0.7 - n * 11.9
     p.e(f'<rect x="3" y="{top:.2f}" width="{W - 6:.2f}" height="{n * 11.9 + 0.2:.2f}" rx="1.2" fill="{PLATE}"/>')

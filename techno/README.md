@@ -23,7 +23,7 @@ its own.
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Lead voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s for the atmo track |
-| **MAP-X TECHNO** | MIDI mapper with ready-made maps (Akai MIDImix, MPD218, Novation Launchpad X) |
+| **MAP-X TECHNO** | MIDI mapper for 4 controllers (MIDImix, Launchpad X, MPK mini, APC mini), LEARN, Ableton Link |
 | **BLANK TECHNO** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 
 GRID, FX and MOD connect to GENRA TECHNO without cables (automatically to the first one in the patch; right-click ›
@@ -205,8 +205,27 @@ They follow GENRA TECHNO without cables (right-click › Follow › the track).
 
 ![MAP-X](../docs/readme/techno/mapx.jpg)
 
-MIDI mapper: pick a controller and get a ready-made map – Akai MIDImix, MPD218 and Novation Launchpad X (its arranger
-keys play the page SONG). It finds GENRA TECHNO and GENRA CHOP (its own package first, each with its map).
+MIDI mapper for up to **four controllers at once** (16 HP). Each place has DEVICE (any MIDI input), MAP (AUTO from the
+device's name, FREE, or a ready-made map) and LIGHT (sends the states back to the pads). Ready-made maps for GENRA CHOP
+and GENRA TECHNO (it finds both, its own package first):
+- **Akai MIDImix** (factory settings).
+- **Novation Launchpad X**, Custom modes on channels 1–4: Custom 1 tracks, Custom 2 song, Custom 3 faders (free),
+  **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
+  the bar; the pads light with the hits and a running light).
+- **Akai MPK mini MK3:** knobs CC 70–77 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
+- **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the 9
+  faders, the 8 buttons below and the 8 on the right are free for LEARN.
+
+Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
+CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own
+mappings in a file for other patches; **SYNC** reconnects all controllers. Right-click › **Show map**: a window with a
+tab per place, the controller as a picture with what each control does (own mappings live, the control pressed lights
+up, the CHOP or TECHNO map), and SAVE PICTURE (SVG).
+
+**LINK** (at the bottom): Ableton Link. LINK ON joins Live and other Link apps on the network; the main module's BPM
+follows (and turning BPM in the rack changes it for all), START ON also starts and stops together, BAR = 1/2/4/8 is the
+quantum. The little screen shows the peers, the tempo and the beat. No cables. Ableton Link is GPL-2.0-or-later
+(see `licenses/`).
 
 ## BLANK TECHNO
 
