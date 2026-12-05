@@ -13,6 +13,11 @@ on:
       - ".github/workflows/build-chop.yml"
       - ".github/workflows/unix.yml"
   workflow_dispatch:
+    inputs:
+      linux:
+        description: "Linux too (for a release)"
+        type: boolean
+        default: false
 
 jobs:
   windows:
@@ -84,6 +89,7 @@ jobs:
   unix:
     uses: ./.github/workflows/unix.yml
     with:
+      linux: ${{ inputs.linux == true }}
       dir: chop
       slug: GenraChop
       name: chop

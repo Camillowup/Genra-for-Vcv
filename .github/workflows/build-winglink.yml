@@ -13,6 +13,11 @@ on:
       - ".github/workflows/build-winglink.yml"
       - ".github/workflows/unix.yml"
   workflow_dispatch:
+    inputs:
+      linux:
+        description: "Linux too (for a release)"
+        type: boolean
+        default: false
 
 jobs:
   windows:
@@ -78,6 +83,7 @@ jobs:
   unix:
     uses: ./.github/workflows/unix.yml
     with:
+      linux: ${{ inputs.linux == true }}
       dir: winglink
       slug: WingLink
       name: winglink

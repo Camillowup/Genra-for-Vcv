@@ -15,9 +15,14 @@ on:
       name:
         type: string
         required: true
+      linux:
+        type: boolean
+        default: false
 
 jobs:
+  # 5.12.2026 (Bastian): a test build makes Windows and Mac only; Linux only for a release (Actions › Run workflow › linux).
   linux:
+    if: ${{ inputs.linux }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
