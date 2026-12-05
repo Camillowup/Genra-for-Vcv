@@ -555,6 +555,8 @@ static void addMpk(std::vector<PEntry>& t) {
 	                            "SCHLAG RND RIM", "SCHLAG RND TOM", "SCHLAG RND PERC"};
 	for (int i = 0; i < 8; i++)
 		t.push_back({D_MPK, K_CC, (int16_t) (70 + i), (int16_t) (SCHLAG_RAND + i), M_DIRECT, 1, RN[i], T_SCHLAG});
+	for (int i = 0; i < 8; i++) // (newer MPK mini 3: CC 21-28)
+		t.push_back({D_MPK, K_CC, (int16_t) (21 + i), (int16_t) (SCHLAG_RAND + i), M_DIRECT, 1, RN[i], T_SCHLAG});
 }
 
 /** Akai APC mini mk2 (5 Dec 2026): a copy of the Launchpad's Custom 1 (same pads, same functions) for another place in
@@ -779,6 +781,9 @@ struct MapX : Module {
 	// channel and note (status byte and velocity), when all were sent last (again every second: the page may have changed)
 	midi::Output outs[NDEV];
 	std::string outName[NDEV];
+	std::string outPick[NDEV]; // the output chosen by hand in LIGHT (saved; empty: found from the input)
+	bool outOk[NDEV] = {};     // the place's lights have an output (for LIGHT: NO OUT)
+	double noDrawTime = -10.0; // a Custom 4 pad came but no SCHLAG DRAW of this package is in the rack
 	uint16_t ledSent[NDEV][16][128];
 	double ledFull[NDEV] = {};
 	std::atomic<bool> isLpx[NDEV]; // the place is a Launchpad X: its messages carry the channel (set on the UI thread)
@@ -1252,43 +1257,69 @@ struct MapX : Module {
 	// ---------------------------------------------------------------- the controllers' lights
 	/** The output of place d: the one that belongs to its input (Windows "MIDIIN2 (LPX MIDI)" > "MIDIOUT2 (LPX MIDI)",
 	 *  Mac "... In" > "... Out"), else the first output of the same kind of controller. */
+	/** A name without what tells inputs from outputs and without the number Rack adds on Windows ("... 2"). */
+	static std::string normPort(std::string n) {
+		n = string::uppercase(n);
+		while (!n.empty() && (std::isdigit((unsigned char) n.back()) || n.back() == ' ')) {
+			size_t sp = n.find_last_of(' ');
+			if (sp == std::string::npos)
+				break;
+			bool num = true;
+			for (size_t i = sp + 1; i < n.size(); i++)
+				num &= std::isdigit((unsigned char) n[i]) != 0;
+			if (!num)
+				break;
+			n.erase(sp);
+		}
+		for (const char* w : {"MIDIIN", "MIDIOUT", " IN", " OUT", "INPUT", "OUTPUT"}) {
+			size_t p;
+			while ((p = n.find(w)) != std::string::npos)
+				n.erase(p, strlen(w));
+		}
+		return n;
+	}
 	bool outFor(int d) {
+		outOk[d] = false;
 		int inId = midiIn[d].getDeviceId();
 		if (inId < 0)
 			return false;
 		std::string inName = midiIn[d].getDeviceName(inId);
+		std::string key = inName + "|" + outPick[d];
 		if (outs[d].getDriverId() != midiIn[d].getDriverId())
 			outs[d].setDriverId(midiIn[d].getDriverId());
-		if (outs[d].getDeviceId() >= 0 && outName[d] == inName)
-			return true;
-		auto norm = [](std::string n) {
-			n = string::uppercase(n);
-			for (const char* w : {"MIDIIN", "MIDIOUT", " IN", " OUT", "INPUT", "OUTPUT"}) {
-				size_t p;
-				while ((p = n.find(w)) != std::string::npos)
-					n.erase(p, strlen(w));
-			}
-			return n;
-		};
+		if (outs[d].getDeviceId() >= 0 && outName[d] == key)
+			return outOk[d] = true;
 		int type = devTypeOfName(inName);
-		int best = -1;
+		int best = -1, bestScore = -1;
 		for (int id : outs[d].getDeviceIds()) {
 			std::string on = outs[d].getDeviceName(id);
-			if (norm(on) == norm(inName)) {
-				best = id;
-				break;
+			int score = -1;
+			if (!outPick[d].empty())
+				score = on == outPick[d] ? 9 : -1;
+			else if (normPort(on) == normPort(inName))
+				score = 5;
+			else if (type != D_OTHER && devTypeOfName(on) == type) {
+				std::string u = upperNoSpace(on);
+				bool second = u.find("MIDIOUT2") != std::string::npos;
+				bool daw = u.find("DAW") != std::string::npos;
+				score = type == D_LPX ? (second ? 4 : daw ? 1 : 2) : (second ? 1 : 2);
 			}
-			if (best < 0 && type != D_OTHER && devTypeOfName(on) == type)
-				best = id;
+			if (score > bestScore)
+				bestScore = score, best = id;
 		}
 		if (best < 0)
 			return false;
 		outs[d].setDeviceId(best);
 		outs[d].setChannel(-1); // each message keeps its own channel
-		outName[d] = inName;
+		outName[d] = key;
 		std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
 		ledFull[d] = 0.0;
-		return true;
+		return outOk[d] = outs[d].getDeviceId() >= 0;
+	}
+	/** The name of the output the place's lights go to ("" none). */
+	std::string outInUse(int d) {
+		int id = outs[d].getDeviceId();
+		return outOk[d] && id >= 0 ? outs[d].getDeviceName(id) : "";
 	}
 	/** A light: a note on with this status byte (channel) and velocity (colour); sent when it changed or every second. */
 	void led(int d, uint8_t status, uint8_t note, uint8_t vel, bool full) {
@@ -1323,8 +1354,10 @@ struct MapX : Module {
 		if (!t)
 			return;
 		schlagdraw::SchlagDraw* dm = drawModule();
-		if (!dm)
+		if (!dm) {
+			noDrawTime = system::getTime();
 			return;
+		}
 		stepFollow(dm);
 		for (int i = 0; i < 64; i++)
 			if (t & (1ull << i)) {
@@ -1860,6 +1893,8 @@ struct MapX : Module {
 			json_object_set_new(o, "midi", midiIn[d].toJson());
 			json_object_set_new(o, "map", json_integer(profile[d]));
 			json_object_set_new(o, "light", json_boolean(lightOn[d]));
+			if (!outPick[d].empty())
+				json_object_set_new(o, "lightOut", json_string(outPick[d].c_str()));
 			json_array_append_new(pl, o);
 		}
 		json_object_set_new(root, "places", pl);
@@ -1894,6 +1929,8 @@ struct MapX : Module {
 					midiIn[d].fromJson(m);
 				profile[d] = clamp((int) json_integer_value(json_object_get(o, "map")), 0, NUM_PROFILES - 1);
 				lightOn[d] = !json_is_false(json_object_get(o, "light"));
+				const char* lo = json_string_value(json_object_get(o, "lightOut"));
+				outPick[d] = lo ? lo : "";
 			}
 		} else { // before 5 Dec 2026: IN 1, IN 2 (the map from the device's name)
 			bool leds = !json_is_false(json_object_get(root, "leds"));
@@ -2201,6 +2238,8 @@ struct MapXDisplay : OpaqueWidget {
 std::string MapXDisplay::headLine() {
 	if (m->learnOn)
 		return "LEARN · CONTROL + PARAMETER";
+	if (system::getTime() - m->noDrawTime < 3.0)
+		return "NO SCHLAG DRAW (SAME PACKAGE AS MAP-X)";
 	int d = m->lastDev.load();
 	if (d < 0)
 		return m->genraFound ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
@@ -2335,6 +2374,30 @@ struct MapXWidget : ModuleWidget {
 					std::memset(module->ledSent[d], 0xff, sizeof(module->ledSent[d]));
 				}
 			};
+			lf->menu = [=](Menu* menu) {
+				if (!module)
+					return;
+				menu->addChild(createCheckMenuItem("Light on", "", [=]() { return module->lightOn[d]; }, [=]() {
+					module->lightOn[d] = !module->lightOn[d];
+					std::memset(module->ledSent[d], 0xff, sizeof(module->ledSent[d]));
+				}));
+				menu->addChild(new MenuSeparator);
+				std::string use = module->outInUse(d);
+				menu->addChild(createMenuLabel(use.empty() ? "Lights go to: NO OUTPUT" : "Lights go to: " + use));
+				menu->addChild(createCheckMenuItem("Find the output (automatic)", "", [=]() { return module->outPick[d].empty(); },
+				                                   [=]() {
+					                                   module->outPick[d].clear();
+					                                   module->outName[d].clear();
+				                                   }));
+				midi::Output& o = module->outs[d];
+				for (int id : o.getDeviceIds()) {
+					std::string n = o.getDeviceName(id);
+					menu->addChild(createCheckMenuItem(n, "", [=]() { return module->outPick[d] == n; }, [=]() {
+						module->outPick[d] = n;
+						module->outName[d].clear();
+					}));
+				}
+			};
 			auto hasLight = [=]() {
 				if (!module)
 					return d != 2;
@@ -2344,7 +2407,11 @@ struct MapXWidget : ModuleWidget {
 			lf->text = [=]() -> std::string {
 				if (!hasLight())
 					return "-";
-				return module && !module->lightOn[d] ? "OFF" : "LIGHT";
+				if (module && !module->lightOn[d])
+					return "OFF";
+				if (module && module->midiIn[d].getDeviceId() >= 0 && !module->outOk[d])
+					return "NO OUT";
+				return "LIGHT";
 			};
 			lf->color = [=]() -> NVGcolor {
 				if (!hasLight() || (module && !module->lightOn[d]))

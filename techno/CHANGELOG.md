@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.1 (5 Dec 2026, test build, no release)
+
+- **MAP-X:** the Launchpad's lights go to the right output again (Rack adds a number to each MIDI name on Windows; MAP-X
+  found no match and took the DAW port). LIGHT has a menu: the output in use, or choose one yourself; NO OUT when there
+  is none. MPK mini: knobs CC 21-28 work too (newer MPK mini 3). The display says NO SCHLAG DRAW when a Custom 4 pad
+  comes but no SCHLAG DRAW of the same package is in the rack.
+
 ## 2.6.0 (5 Dec 2026, test build, no release)
 
 - **MAP-X rebuilt (16 HP):** four places at once, each with DEVICE, MAP (AUTO, FREE or ready-made) and LIGHT;
