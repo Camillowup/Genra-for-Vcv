@@ -31,7 +31,8 @@ jobs:
           - { key: neon, dir: neon, wf: build-neon.yml }
           - { key: winglink, dir: winglink, wf: build-winglink.yml }
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 6.12.2026: GitHub refused the release with the GITHUB_TOKEN (403); Bastian's own key, kept as the secret RELEASE_TOKEN
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
