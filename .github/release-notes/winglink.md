@@ -1,10 +1,7 @@
-WING-LINK connects VCV Rack with the Behringer WING.
+WING-LINK 2.12.0 connects VCV Rack with the Behringer WING.
 
-- **16 tracks** on the main module. **WING-LINK X** (8 tracks each) is chainable: up to 4, so up to 48 channels.
-- **MIRROR** (WING › RACK) takes everything from the WING, routing included. Channels on the WING's own inputs keep their
-  source. WING-LINK X has a MIRROR of its own.
-- **Stereo pairs (ST):** two tracks become one stereo channel on the WING with one fader (e.g. USB 9/10). In Rack there
-  are AUDIO L and AUDIO R, and all controls are linked. SYNC sets up the WING to match.
-- The track display shows the source (“CH 3 · USB 3”, “CH 13 · LCL 1”).
-- Everything can be learned with Rack's MIDI-MAP. WING-REC follows GENRA TECHNO and GENRA CHOP.
-- **Old patches:** learn WING-LINK's MIDI-MAP mappings again (the parameters have moved).
+- **WING-LINK X has a SYNC of its own** (only its 8 tracks: names, colours, icons, USB routing, stereo pairs).
+- **Fixed:** an added WING-LINK X no longer pulls the WING's faders to its 0 dB; new tracks take the WING's values.
+- **WING-EQ:** drag the points in the display (FREQ / GAIN, wheel Q, double-click 0 dB); LOW and HIGH are shelves.
+- **WING-EQ and WING-DYN** follow the channel selected on the WING when added.
+- Still: 16 tracks, WING-LINK X chainable up to 48 channels, MIRROR, stereo pairs, everything MIDI-MAP learnable.

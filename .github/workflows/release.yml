@@ -38,7 +38,7 @@ jobs:
       - name: Newest successful build on umbau
         id: run
         run: |
-          RUN=$(gh api "repos/${{ github.repository }}/actions/workflows/${{ matrix.wf }}/runs?branch=umbau&status=success&per_page=1" -q '.workflow_runs[0].id')
+          RUN=$(gh api "repos/${{ github.repository }}/actions/workflows/${{ matrix.wf }}/runs?branch=umbau&per_page=30" -q '[.workflow_runs[]|select(.conclusion=="success")][0].id')
           SHA=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN" -q .head_sha)
           echo "run=$RUN" >> $GITHUB_OUTPUT
           echo "sha=$SHA" >> $GITHUB_OUTPUT

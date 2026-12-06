@@ -1,5 +1,5 @@
-GENRA Neon Punk: WELLE, NEBEL, WOGE, PULS, GLAS, FLUT and, new, **KEHLE**.
+GENRA Neon Punk 2.3.2: WELLE, NEBEL, WOGE, PULS, GLAS, FLUT and KEHLE.
 
-- **KEHLE** (vocoder) is part of the plugin now; the separate plugin GENRA Kehle is gone.
-- GLANZ was removed.
-- **Follow** works with GENRA CHOP and GENRA TECHNO.
+- **WELLE: crash fixed** when presets were changed quickly (mouse wheel): Rack could crash.
+- The Follow menu has the same name in all packages: **Follow GENRA CHOP / TECHNO**.
+- **KEHLE** (vocoder) is part of the plugin; GLANZ was removed.

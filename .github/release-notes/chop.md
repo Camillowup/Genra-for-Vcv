@@ -1,9 +1,11 @@
-GENRA CHOP is now a complete package with everything for hip-hop beats in VCV Rack.
+GENRA CHOP 2.18.1 – what is new since 2.9.2:
 
-- **Page SONG in the main module**: the former module ABLAUF is part of the main module now, with pattern pads, song
-  list, VARIATION and new jacks (ROW CV, PAD CV, NEXT, PREV, END, ROW).
-- **GRID** with a RATCHET lane, SOLO, NEW TRACK, lock, ACCENT, SLIDE and SAVE TO PAD.
-- **FX** with HALL and ECHO; SCHLAG's sends go to the buses without cables.
-- **New in the package (retro look):** SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ, KRATZ, SCHLEIFE and **MAP-X CHOP**
-  with ready-made maps (MIDImix, MPD218).
-- Every button and field can be learned with Rack's MIDI-MAP.
+- **MAP-X CHOP rebuilt (16 HP):** up to four controllers at once (DEVICE, MAP, LIGHT per place) with ready-made maps for
+  Akai MIDImix, Novation Launchpad X (Custom 1–4; Custom 4 is a step sequencer for SCHLAG DRAW), Akai MPK mini MK3
+  (knobs = SCHLAG RANDOM) and Akai APC mini mk2 (Custom 1 with colours). LEARN for any other controller, MAPS SAVE /
+  LOAD, SYNC, right-click › Show map. The MPD218 map is gone (learn it on a FREE place).
+- **MAP-X LINK:** Ableton Link – tempo both ways, start/stop, quantum; peers and beat on a little screen.
+- **New module SCHLAG DRAW:** draw your own hits on SCHLAG's 8 tracks, with GENRA CHOP's pattern or instead of it.
+- **New module BLANK CHOP:** a blank panel, 2–4 HP, with a name and a colour that blinks with its track.
+- **MOTIV** in the melody; **MUTE and LOCK** per track; **BARS** (1, 2 or 4 bars); new transient detection; new bass
+  kinds, drum grooves and pad kinds; track lanes and the song in the display; the Launchpad X lights up.
