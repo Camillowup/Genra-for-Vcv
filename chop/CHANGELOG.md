@@ -3,6 +3,17 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.21.0 (6 Dec 2026, test build, no release)
+- **8 new styles, ERA LEFTFIELD:** Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill 'n' Bass, Breakcore,
+  Ambient Techno.
+- **BREAK builds up:** the kick stays on the one, open hats and claps come in, then a snare roll that gets denser and
+  louder (trap styles: a hat roll), the last beat silent before the next part. BRIDGE stays the calm half-time part.
+- **Page SONG:** a track made anew while a part pad or a song row plays (NEW, NEW ALL, a track's kind, the style, GRID)
+  goes onto that pad, shaped as its part – before, the page sent the old pattern again at the next bar. UNDO on the
+  page takes it back.
+- **MAP-X, APC mini mk2:** TAPE STOP in MAKE SONG's place (all eight FX DJ pads in the square).
+- Test builds make only the Windows file; Linux and Mac come with a release.
+
 ### GENRA CHOP 2.20.0 (6 Dec 2026, test build, no release)
 - **FX: the effect on every channel's own out.** A source set to bus 1 or 2 now comes out of its own jack with that
   bus's effect (the kick with the effect at KICK): every source gets the bus's effect of its own, with the bus's

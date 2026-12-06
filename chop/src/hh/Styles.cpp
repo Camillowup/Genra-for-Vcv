@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The 29 styles of GENRA CHOP, by decade. One bar of drums per voice (Kick, Snare, Clap, Rim, CH, OH, Tom, Perc):
+// The 37 styles of GENRA CHOP, by decade (and LEFTFIELD). One bar of drums per voice (Kick, Snare, Clap, Rim, CH, OH, Tom, Perc):
 // X strong, x normal, o ghost (DENS brings it), . nothing. Halftime styles (Memphis, Dirty South, Trap …) put the
 // snare on step 9 (beat 3) at their double-time BPM.
 #include "Core.hpp"
 
 namespace hh {
 
-const char* const ERA_NAMES[NUM_ERAS] = {"80s", "90s", "2000s", "2010s", "2020s"};
+const char* const ERA_NAMES[NUM_ERAS] = {"80s", "90s", "2000s", "2010s", "2020s", "LEFTFIELD"};
 
 #define D(k, s, c, r, ch, oh, t, p) {k, s, c, r, ch, oh, t, p}
 const Style STYLES[NUM_STYLES] = {
@@ -131,6 +131,39 @@ const Style STYLES[NUM_STYLES] = {
 	 D("X.....X.X.....X.", "....X.......X...", "....X.......X...", "................", "x.x.x.x.x.x.x.x.",
 	   "................", "................", "x..x..x...x.x..x"),
 	 0.1f, 0.01f, 0.f, SC_PHRYGIAN, 0, "1 1 2 1", BM_808, MM_BELL, PM_STAB, 76, 0.2f, 0.4f, 0, 0.15f, 0.4f, 0.f},
+	// ------------------------------------------------------------ LEFTFIELD (6 Dec 2026: trip-hop, Burial, Aphex Twin)
+	{"Trip-Hop", "Trip-Hop", E_LEFT, 85, 0.56f,
+	 D("X......x..X.....", "....X.......X..o", "................", "................", "x.x.x.x.x.x.x.x.",
+	   "..............x.", "................", "......o........."),
+	 0.f, 0.06f, 0.08f, SC_MINOR, 1, "1 1 6 7", BM_SUB, MM_LEAD, PM_SWELL, 72, 0.7f, 0.2f, 0, 0.15f, 0.1f, 0.05f},
+	{"Future Garage", "Future Garage", E_LEFT, 132, 0.58f,
+	 D("X......x..X..x..", "....X.......X...", "................", "...o......o.....", "..x...x...x...xx",
+	   "..............x.", "................", ".o.....o....o..."),
+	 0.f, 0.05f, 0.04f, SC_MINOR, 2, "1 6 4 4", BM_SUB, MM_BELL, PM_SWELL, 76, 0.4f, 0.6f, 5, 0.3f, 0.2f, 0.1f},
+	{"Glitch-Hop", "Glitch-Hop", E_LEFT, 95, 0.52f,
+	 D("X..x....X.x..x..", "....X..o....X..x", "................", "..........x.....", "x.xxx.x.x.xxx.xx",
+	   "................", "................", "..x..x....x..x.x"),
+	 0.4f, 0.02f, 0.05f, SC_MINOR, 0, "1 1 4 5", BM_FUNK, MM_RIFF, PM_STAB, 74, 0.2f, 0.4f, 0, 0.25f, 0.7f, 0.1f},
+	{"Chillstep", "Chillstep", E_LEFT, 140, 0.50f,
+	 D("X.........X.....", "........X.......", "................", "................", "x...x...x...x.x.",
+	   "......x.......x.", "................", "................"),
+	 0.1f, 0.02f, 0.f, SC_MINOR, 2, "6 4 1 5", BM_SUB, MM_LEAD, PM_SWELL, 79, 0.5f, 0.3f, 0, 0.2f, 0.15f, 0.f},
+	{"Braindance", "Braindance", E_LEFT, 125, 0.50f,
+	 D("X.....x...x..x..", "....X.......X.o.", "................", "..x.....x.....x.", "xxx.xx.xxx.xx.xx",
+	   "................", "..........o.....", ".o..o..o.o..o..."),
+	 0.2f, 0.01f, 0.f, SC_PHRYGIAN, 0, "1 2 1 7", BM_ROLLING, MM_BELL, PM_STAB, 79, 0.1f, 0.5f, 0, 0.2f, 0.5f, 0.f},
+	{"Drill 'n' Bass", "Drill n Bass", E_LEFT, 170, 0.50f,
+	 D("X.x.....X.x..x..", "....X..x.x..X.xo", "................", "................", "x.xxx.xxx.xxx.xx",
+	   "................", ".............xx.", "...x......x....."),
+	 0.6f, 0.01f, 0.f, SC_MINOR, 1, "1 1 6 5", BM_ROLLING, MM_RIFF, PM_STAB, 76, 0.1f, 0.4f, 0, 0.3f, 0.9f, 0.f},
+	{"Breakcore", "Breakcore", E_LEFT, 180, 0.50f,
+	 D("X.x...xX..x.x...", "....X.xx.xX.X.XX", "................", "................", "xxxxxxxxxxxxxxxx",
+	   "x.......x.......", "..........xx..xx", "................"),
+	 0.8f, 0.01f, 0.f, SC_HARMMINOR, 0, "1 1 2 1", BM_OCTAVE, MM_RIFF, PM_STAB, 74, 0.1f, 0.5f, 0, 0.4f, 1.f, 0.f},
+	{"Ambient Techno", "Ambient Techno", E_LEFT, 120, 0.52f,
+	 D("X...X...X...X...", "................", "....o.......o...", "................", "..x...x...x...x.",
+	   "..o...o...o...o.", "................", "......o.......o."),
+	 0.f, 0.02f, 0.f, SC_DORIAN, 2, "1 4 1 6", BM_SUB, MM_BELL, PM_SWELL, 79, 0.6f, 0.2f, 0, 0.1f, 0.05f, 0.f},
 };
 #undef D
 

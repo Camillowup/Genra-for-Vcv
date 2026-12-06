@@ -1,7 +1,7 @@
 # GENRA CHOP
 
 A hip-hop beat generator for VCV Rack 2, styled after a classic production center (beige case, grey pads, red, green
-LCD): 29 styles from the 80s to the 2020s, a sample chopped onto 16 playable pads, chords and key found from the
+LCD): 37 styles from the 80s to the 2020s and LEFTFIELD, a sample chopped onto 16 playable pads, chords and key found from the
 sample, and a whole song around it. Plugin **GENRA CHOP** (slug `GenraChop`, version **2.9.2**), brand **Genra**, part
 of the repo [Genra-for-Vcv](https://github.com/Camillowup/Genra-for-Vcv). The package is complete on its own: song,
 editor, effects, drums, three voices and a MIDI mapper.
@@ -75,12 +75,13 @@ not: NEW). Along the bottom the **song** of the page SONG; click a part to jump 
 the phrase with its fill) or **4 bars**. Click = list, mouse wheel, MIDI-MAP. A track's own loop length (GRID, LEN) wins
 over it (polymeter); nothing is cut, switch back to 4 and all four bars are there again.
 
-**ERA / STYLE / KEY:** click = list, mouse wheel = scroll. 29 styles by decade:
+**ERA / STYLE / KEY:** click = list, mouse wheel = scroll. 37 styles by decade:
 - **80s:** Electro Rap, Old School Boom Bap, Golden Age, Miami Bass, New Jack Swing
 - **90s:** East Coast Boom Bap, Jazz Rap, Dark NY, G-Funk, West Coast Funk, Memphis, Dirty South
 - **2000s:** Soul Chop, Dilla Wonky, Neptunes Timbaland, Crunk, Abstract, Snap
 - **2010s:** Trap, Chicago Drill, UK Drill, Cloud Rap, Lo-Fi Hip-Hop, Ratchet, Grimy Revival
 - **2020s:** Drumless, Rage, Plugg Pluggnb, Drift Phonk
+- **LEFTFIELD:** Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill 'n' Bass, Breakcore, Ambient Techno
 
 A new style sets BPM and swing to its own values and re-rolls everything (UNDO takes it back). **KEY Auto** takes the
 key from the sample; setting a key by hand re-rolls chords, bass, melody and pads.
@@ -537,7 +538,7 @@ Hide name, Blink with its track, Width. Copy name and colour to another BLANK wi
 ## Technical notes
 
 - `src/hh/Core.*`: the generator (four bars of 16 steps, five tracks; DENS and MIDI chop are computed live from the
-  base), `src/hh/Styles.cpp`: the 29 styles, `src/hh/Chop.*`: WAV read/write, slicing (spectral flux),
+  base), `src/hh/Styles.cpp`: the 37 styles, `src/hh/Chop.*`: WAV read/write, slicing (spectral flux),
   12-tone fingerprint per chop, chords (template matching), key (Krumhansl profiles). Testable without Rack:
   `test/hh_test.cpp` (runs as part of the build).
 - `src/hh/Song.*`: parts, song forms, progression across the row and transitions (also in the test).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.1 (6 Dec 2026, test build, no release)
+
+- **MAP-X, APC mini mk2:** TAPE STOP in MAKE SONG's place (all eight FX DJ pads in the square).
+
 ## 2.8.0 (6 Dec 2026, test build, no release)
 
 - **FX: the effect on every channel's own out.** A source set to bus 1 or 2 now comes out of its own jack with that

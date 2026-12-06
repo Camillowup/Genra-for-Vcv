@@ -577,7 +577,7 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 		t.push_back(e);
 	}
 	// 6 Dec 2026 (sketch Project-2501 entwuerfe/mapx/apc_teile_fx.png): the square top right (columns 5-8, rows 5-8):
-	// the six parts on top (the page SONG's part keys), the FX DJ pads below (held), MAKE SONG bottom right
+	// the six parts on top (the page SONG's part keys)
 	static const char* PC[6] = {"INTRO", "VERSE", "HOOK", "BRIDGE", "BREAK", "OUTRO"};
 	static const char* PT[6] = {"INTRO", "GROOVE", "BUILD", "DROP", "BREAK", "OUTRO"};
 	static const int PROW[6] = {7, 7, 7, 7, 6, 6}, PCOL[6] = {4, 5, 6, 7, 4, 5};
@@ -586,13 +586,12 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 		t.push_back({D_APC, K_NOTE, (int16_t) apc(PROW[i], PCOL[i]), par, M_HOLD, 1,
 		             strdup(string::f("PART %s", chop ? PC[i] : PT[i]).c_str()), (int8_t) (chop ? T_GENRA : T_ABLAUF)});
 	}
-	static const int DJ[7] = {0, 1, 2, 3, 5, 6, 7}; // (DJ 5, TAPE STOP, left out: Bastian 6 Dec 2026)
-	static const char* DJN[7] = {"FX ECHO OUT", "FX STUTTER 1/4", "FX STUTTER 1/8", "FX STUTTER 1/16", "FX BACKSPIN",
-	                             "FX LOW CUT", "FX HIGH CUT"};
-	for (int i = 0; i < 7; i++)
+	// the FX DJ pads below (held); 6 Dec 2026 (Bastian): TAPE STOP in MAKE SONG's place, MAKE SONG off the APC
+	static const int DJ[8] = {0, 1, 2, 3, 5, 6, 7, 4};
+	static const char* DJN[8] = {"FX ECHO OUT", "FX STUTTER 1/4", "FX STUTTER 1/8", "FX STUTTER 1/16", "FX BACKSPIN",
+	                             "FX LOW CUT", "FX HIGH CUT", "FX TAPE STOP"};
+	for (int i = 0; i < 8; i++)
 		t.push_back({D_APC, K_NOTE, (int16_t) apc(i < 4 ? 5 : 4, 4 + i % 4), (int16_t) (FX_DJ + DJ[i]), M_HOLD, 1, DJN[i], T_FX});
-	t.push_back({D_APC, K_NOTE, (int16_t) apc(4, 7), chop ? (int16_t) (C_SBTN + CS_MAKE) : (int16_t) (A_BTN + AB_MAKE), M_HOLD, 1,
-	             "MAKE SONG", (int8_t) (chop ? T_GENRA : T_ABLAUF)});
 	for (int c = 0; c < 9; c++)
 		t.push_back({D_APC, K_CC, (int16_t) (48 + c), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
 	for (int c = 0; c < 8; c++) {

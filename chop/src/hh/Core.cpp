@@ -919,6 +919,7 @@ static int familyOf(int style) {
 		F_SOUL, F_DILLA, F_FUNK, F_ELECTRO, F_JAZZ, F_ELECTRO,   // 2000s: Soul Chop, Dilla, Neptunes, Crunk, Abstract, Snap
 		F_TRAP, F_DRILL, F_DRILL, F_TRAP, F_LOFI, F_ELECTRO, F_BOOMBAP, // 2010s: Trap, Chicago Drill, UK Drill, Cloud, Lo-Fi, Ratchet, Grimy
 		F_LOFI, F_TRAP, F_TRAP, F_TRAP,                          // 2020s: Drumless, Rage, Plugg, Drift Phonk
+		F_LOFI, F_DILLA, F_DILLA, F_TRAP, F_ELECTRO, F_DRILL, F_DRILL, F_ELECTRO, // LEFTFIELD (6 Dec 2026)
 	};
 	return FAM[std::max(0, std::min(NUM_STYLES - 1, style))];
 }

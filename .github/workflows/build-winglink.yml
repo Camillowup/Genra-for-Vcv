@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       linux:
-        description: "Linux too (for a release)"
+        description: "Linux and Mac too (for a release)"
         type: boolean
         default: false
 

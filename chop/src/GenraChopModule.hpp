@@ -1001,9 +1001,35 @@ struct GenraChop : Module {
 	genralink::SongPub songPub;          // the song position for SCHLAG (link hub, Umbau 2026); pos every sample
 	/** UI thread (CHOP GRID): hand an edited pattern to the module. */
 	void putFromGrid(const Pattern& p) {
-		std::lock_guard<std::mutex> lk(shareM);
-		shared = p;
-		gridIn = true;
+		{
+			std::lock_guard<std::mutex> lk(shareM);
+			shared = p;
+			gridIn = true;
+		}
+		markEdit(p, 0x1f | EDIT_RAW); // (the SONG page takes it onto the pad that plays)
+	}
+
+	// ---- 6 Dec 2026: a track made anew (NEW, NEW ALL, a track's kind, the style, GRID) while the SONG page plays a pad:
+	// the page takes the new tracks onto that pad (else it sends the pad's pattern again at the next bar)
+	enum { EDIT_CHORDS = 1 << 7, EDIT_RAW = 1 << 8 }; // bits 0..4: the tracks
+	std::mutex editM;
+	Pattern editPat;                     // under editM: the pattern after the edit
+	std::atomic<uint32_t> editMask{0};   // what was made anew since the page looked
+	std::atomic<uint32_t> editSeq{0};
+	void markEdit(const Pattern& p, uint32_t mask) {
+		if (!editM.try_lock())
+			return;
+		editPat = p;
+		editM.unlock();
+		editMask.fetch_or(mask);
+		editSeq++;
+	}
+	uint32_t unlockedMask() {
+		uint32_t mk = 0;
+		for (int t = 0; t < NUM_TRACKS; t++)
+			if (!locked(t))
+				mk |= 1u << t;
+		return mk;
 	}
 
 	static int trackOf(int kind) { return kind == 0 ? T_DRUMS : kind == 1 ? T_BASS : kind == 2 ? T_MEL : kind == 3 ? T_PAD : T_CHOP; }
@@ -1366,6 +1392,7 @@ struct GenraChop : Module {
 			keepLocked(before);
 			dirty = true;
 			newAllCount++;
+			markEdit(pat, unlockedMask() | (lockChords ? 0 : EDIT_CHORDS));
 		}
 		int rq = reqNew.exchange(0);
 		if (newTrig.process(inputs[NEW_INPUT].getVoltage(), 0.1f, 1.f)) {
@@ -1395,6 +1422,12 @@ struct GenraChop : Module {
 			for (int t = 0; t < NUM_TRACKS; t++)
 				if (rq & (1 << t))
 					newTrack(t);
+		if (rq & 0x7f) {
+			uint32_t mk = (rq & (1 << 5)) ? unlockedMask() | (lockChords ? 0 : EDIT_CHORDS)
+			                              : (rq & (1 << 6)) ? (uint32_t) ((1 << T_BASS) | (1 << T_MEL) | (1 << T_PAD) | EDIT_CHORDS)
+			                                                : (uint32_t) (rq & 0x1f);
+			markEdit(pat, mk);
+		}
 		if (reqMotivTurn.exchange(false) && !locked(T_MEL) && !(rq & ((1 << 5) | (1 << T_MEL)))) {
 			// VARY / RANGE / OCT turned: the same motif (seed) made again with the knobs
 			pushUndo();

@@ -64,7 +64,7 @@ void keyName(const Key& k, char* buf, int len); // "F#m", "Eb"
 int scaleStep(int scale, int d);
 
 // ---------------------------------------------------------------- the styles (28 + 1, by decade)
-enum Era { E_80, E_90, E_00, E_10, E_20, NUM_ERAS };
+enum Era { E_80, E_90, E_00, E_10, E_20, E_LEFT, NUM_ERAS }; // E_LEFT: LEFTFIELD (6 Dec 2026)
 extern const char* const ERA_NAMES[NUM_ERAS];
 enum BassMode { BM_ROOTS, BM_808, BM_WALK, BM_FUNK, BM_ROLLING, BM_DRILL, BM_SUB, BM_OCTAVE }; // the last four: 2.17.0
 enum MelMode { MM_STAB, MM_LEAD, MM_BELL, MM_JAZZ, MM_RIFF };
@@ -89,7 +89,7 @@ struct Style {
 	int chopUp;        // semitones all chops go up (Soul Chop: the chipmunk)
 	float chopRev, chopStutter, chopOff;
 };
-static const int NUM_STYLES = 29;
+static const int NUM_STYLES = 37; // 29 + 8 LEFTFIELD (6 Dec 2026, appended: saved style numbers stay)
 extern const Style STYLES[NUM_STYLES];
 int styleIndexInEra(int style);
 int stylesInEra(int era, int* out, int max);

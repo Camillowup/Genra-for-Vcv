@@ -606,6 +606,59 @@ struct ChopAblauf : Module {
 		return "";
 	}
 	/** MAKE SONG: the form from the selected family: variations that are there, the missing ones made. */
+	/** UI thread (6 Dec 2026): tracks made anew in GENRA CHOP while a pad plays go onto that pad (shaped as its part),
+	 *  so the page does not send the old ones again at the next bar. UNDO on this page takes it back. */
+	uint32_t editSeen = 0;
+	void syncEdits() {
+		GenraChop* c = uiHost();
+		if (!c)
+			return;
+		uint32_t q = c->editSeq.load();
+		if (q == editSeen)
+			return;
+		editSeen = q;
+		uint32_t mask = c->editMask.exchange(0);
+		int ps = playSlot.load();
+		if (ps < 0 || ps >= SLOTS || !slots[ps].used || (!songMode.load() && slots[ps].part < 0) || !(mask & 0x9f))
+			return;
+		Pattern ed;
+		{
+			std::lock_guard<std::mutex> lk(c->editM);
+			ed = c->editPat;
+		}
+		auto copy = [](Pattern& d, const Pattern& s, uint32_t mk) {
+			for (int i = 0; i < LEN; i++) {
+				if (mk & (1u << T_DRUMS))
+					for (int v = 0; v < DRUMS; v++)
+						d.drum[v][i] = s.drum[v][i];
+				if (mk & (1u << T_BASS))
+					d.bass[i] = s.bass[i];
+				if (mk & (1u << T_MEL))
+					d.mel[i] = s.mel[i];
+				if (mk & (1u << T_PAD))
+					d.pad[i] = s.pad[i];
+				if (mk & (1u << T_CHOP))
+					d.chop[i] = s.chop[i];
+			}
+			if (mk & GenraChop::EDIT_CHORDS)
+				for (int b = 0; b < BARS; b++)
+					d.bar[b] = s.bar[b];
+		};
+		snapshot();
+		std::lock_guard<std::mutex> lk(dataM);
+		Slot& sl = slots[ps];
+		Pattern src = sl.pat;
+		copy(src, ed, mask);
+		if (sl.part >= 0 && !(mask & GenraChop::EDIT_RAW)) { // the new tracks shaped as the part (the rest stays)
+			const ChopSet* cs = c->uiChops.load();
+			Pattern out;
+			makePart(out, src, sl.part, 0, c->set, cs ? cs->info : SampleInfo(), c->pads, random::u32(), c->bpmNow());
+			copy(sl.pat, out, mask);
+		}
+		else
+			sl.pat = src;
+	}
+
 	std::string makeSong() {
 		GenraChop* c = uiHost();
 		int fam = workFamily();
@@ -1541,6 +1594,11 @@ struct SongLcd : widget::Widget {
 	GenraChop* host = nullptr;
 	std::string* msg = nullptr;
 	float* msgTime = nullptr;
+	void step() override {
+		Widget::step();
+		if (m)
+			m->syncEdits(); // (6 Dec 2026)
+	}
 	void draw(const DrawArgs& args) override {
 		NVGcontext* vg = args.vg;
 		nvgBeginPath(vg);

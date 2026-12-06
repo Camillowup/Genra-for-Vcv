@@ -5,7 +5,7 @@ name: Release (all five plugins)
 # plugin on the branch umbau (Windows, Linux, Mac Intel, Mac Apple chip) and makes one GitHub release per plugin
 # (tag <slug>-v<version>) with its four .vcvplugin files and the notes in .github/release-notes/ (in English, like
 # everything on GitHub). A release that exists already only gets its notes updated.
-# 5.12.2026: test builds make no Linux file. Before a release, run each plugin's build by hand with "linux" on
+# 6.12.2026: test builds make only the Windows file. Before a release, run each plugin's build by hand with "linux" on
 # (gh workflow run build-<name>.yml -r umbau -f linux=true), then start this.
 
 on:

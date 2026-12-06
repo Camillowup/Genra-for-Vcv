@@ -20,7 +20,7 @@ on:
         default: false
 
 jobs:
-  # 5.12.2026 (Bastian): a test build makes Windows and Mac only; Linux only for a release (Actions › Run workflow › linux).
+  # 6.12.2026 (Bastian): a test build makes Windows only; Linux and Mac only for a release (run by hand with "linux").
   linux:
     if: ${{ inputs.linux }}
     runs-on: ubuntu-22.04
@@ -53,6 +53,7 @@ jobs:
           path: ${{ inputs.dir }}/dist/*.vcvplugin
 
   mac:
+    if: ${{ inputs.linux }}
     runs-on: macos-latest
     strategy:
       fail-fast: false

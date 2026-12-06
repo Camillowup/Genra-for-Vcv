@@ -29,6 +29,7 @@ int autoForm(int style) {
 		0, 6, 2, 3, 6, 3,    // 2000s: Soul Chop, Dilla, Neptunes, Crunk, Abstract, Snap
 		4, 4, 4, 4, 6, 2, 0, // 2010s: Trap, Chicago Drill, UK Drill, Cloud, Lo-Fi, Ratchet, Grimy Revival
 		6, 5, 5, 5,          // 2020s: Drumless, Rage, Plugg, Drift Phonk
+		6, 4, 6, 4, 1, 1, 1, 6, // LEFTFIELD: Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill n Bass, Breakcore, Ambient Techno
 	};
 	return F[std::max(0, std::min(NUM_STYLES - 1, style))];
 }
@@ -216,21 +217,27 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 			break;
 		}
 		case P_BREAK: {
-			// the drums out but for soft hats on 8ths (they leave the first half of the row too, shapeBar), the
-			// sample carries; the bass changes each press: long roots, thinned, or out
+			// 6 Dec 2026 (Bastian: BREAK and BRIDGE were both just quiet): a break that builds up again. Here the
+			// ground: the kick on the one, hats on 8ths, the rest of the drums out; the build over the row is
+			// shapeBar's. The bass changes each press: long roots or thinned; MOTIV in fragments, the pads up.
 			for (int v = 0; v < DRUMS; v++)
-				if (v != CH)
+				if (v != CH && v != KICK)
 					clearDrum(out, v, 0, LEN);
 			for (int s = 0; s < LEN; s++) {
+				if (s % STEPS)
+					out.drum[KICK][s] = Hit();
+				else
+					setHit(out, KICK, s, 0.9f);
 				if (s % 2)
 					out.drum[CH][s] = Hit();
+				else if (out.drum[CH][s].vel <= 0.f)
+					setHit(out, CH, s, 0.45f);
 				out.drum[CH][s].ratchet = 1;
 			}
-			velDrum(out, CH, 0.5f);
-			int kind = rng.below(3);
-			if (kind == 0)
+			velDrum(out, CH, 0.6f);
+			if (rng.below(2) == 0)
 				longRoots(out, 0.7f);
-			else if (kind == 1) {
+			else
 				for (int s = 0; s < LEN; s++) {
 					Note& n = out.bass[s];
 					if (n.pitch < 0)
@@ -240,9 +247,6 @@ void makePart(Pattern& out, const Pattern& src, int part, int renewMask, const S
 					else
 						n.len *= 0.6f, n.vel *= 0.7f;
 				}
-			}
-			else
-				clearNotes(out.bass, 0, LEN);
 			// MOTIV in fragments: the first note of each bar, held to the bar's end
 			for (int b = 0; b < BARS; b++) {
 				bool firstInBar = true;
@@ -307,14 +311,40 @@ void shapeBar(Pattern& p, int part, int barInRow, int rowBars, bool fill, int ne
 		}
 	}
 	else if (part == P_BREAK) {
-		if (pos < 0.5f)
-			clearDrum(p, CH, a, b);
-		if (last) {
-			// the pickup back in
-			setHit(p, SNARE, a + 13, 0.5f);
-			setHit(p, SNARE, a + 14, 0.65f);
-			setHit(p, SNARE, a + 15, 0.8f);
+		// 6 Dec 2026: break, then build-up (sketch Project-2501 entwuerfe/ablauf/break_neu.png). First half: the
+		// ground (shapePart), from the second quarter open hats, claps on 2 and 4; second half: the kick on every
+		// beat, the hats on 16ths, a snare roll that gets denser and louder (trap styles: a hat roll); the last beat
+		// of the row silent, the next part comes in at full power.
+		bool trap = trapStyle(style);
+		float build = std::min(1.f, std::max(0.f, (pos - 0.5f) / 0.5f)); // 0 .. 1 over the second half
+		if (pos >= 0.25f)
+			for (int i = 2; i < STEPS; i += 4)
+				setHit(p, OH, a + i, 0.4f + 0.2f * build);
+		if (pos >= 0.25f && pos < 0.5f) {
+			setHit(p, CLAP, a + 4, 0.6f);
+			setHit(p, CLAP, a + 12, 0.65f);
 		}
+		if (pos >= 0.5f) {
+			for (int i = 0; i < STEPS; i += 4)
+				setHit(p, KICK, a + i, 0.85f);
+			for (int i = 0; i < STEPS; i++)
+				setHit(p, CH, a + i, 0.35f + 0.35f * build * i / STEPS, trap && build > 0.5f ? (uint8_t) (2 + (i >= 8)) : 1);
+			if (!trap) {
+				int every = build < 0.5f ? 4 : (last ? 1 : 2); // quarters, then 8ths, the last bar 16ths
+				for (int i = 0; i < STEPS; i += every) {
+					float t = (barInRow + (float) i / STEPS - rowBars * 0.5f) / std::max(1.f, rowBars * 0.5f);
+					setHit(p, SNARE, a + i, std::min(0.95f, std::max(0.3f, 0.45f + 0.5f * t)));
+				}
+			}
+		}
+		if (last) {
+			// the last beat: silence (the drop comes with the next part)
+			for (int v = 0; v < DRUMS; v++)
+				clearDrum(p, v, a + 12, b);
+			clearNotes(p.bass, a + 12, b);
+			clearChops(p, a + 12, b);
+		}
+		return; // no fill after the break: the build is its own
 	}
 	else if (part == P_OUTRO) {
 		if (pos > 0.25f)

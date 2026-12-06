@@ -239,13 +239,29 @@ int main() {
 					}
 				}
 			}
-		// a BREAK has no kick; an INTRO's first bar of a long row has no bass
+		// a BREAK (6 Dec 2026): the kick only on the one, no snare; over a 4-bar row it builds up (the last bar
+		// fuller than the first) and its last beat is silent. An INTRO's first bar of a long row has no bass
 		Pattern br;
 		makePart(br, src, P_BREAK, 0, set, cs.info, pads, 4, STYLES[st].bpm);
-		int kicks = 0;
+		int kicks = 0, snares = 0;
 		for (int s = 0; s < LEN; s++)
-			kicks += br.drum[KICK][s].vel > 0.f;
-		CHECK(kicks == 0, "break with %d kicks (style %d)", kicks, st);
+			kicks += br.drum[KICK][s].vel > 0.f, snares += br.drum[SNARE][s].vel > 0.f;
+		CHECK(kicks == BARS && snares == 0, "break with %d kicks, %d snares (style %d)", kicks, snares, st);
+		{
+			int first = 0, lastBar = 0, tail = 0;
+			Pattern b0 = br, b3 = br;
+			shapeBar(b0, P_BREAK, 0, 4, false, P_HOOK, st, 1);
+			shapeBar(b3, P_BREAK, 3, 4, false, P_HOOK, st, 1);
+			for (int v = 0; v < DRUMS; v++)
+				for (int s = 0; s < STEPS; s++) {
+					first += b0.drum[v][s].vel > 0.f;
+					lastBar += b3.drum[v][3 * STEPS + s].vel > 0.f;
+					if (s >= 12)
+						tail += b3.drum[v][3 * STEPS + s].vel > 0.f;
+				}
+			CHECK(lastBar > first && tail == 0, "break build: bar 1 %d hits, bar 4 %d, last beat %d (style %d)", first,
+			      lastBar, tail, st);
+		}
 		Pattern in;
 		makePart(in, src, P_INTRO, 0, set, cs.info, pads, 4, STYLES[st].bpm);
 		shapeBar(in, P_INTRO, 0, 8, false, P_VERSE, st, 1);
