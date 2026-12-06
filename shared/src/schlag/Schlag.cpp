@@ -16,6 +16,7 @@ using namespace gmdrums; // KICK … PERC: the drum voices, in GENRA's order
 #include "SchlagDsp.hpp"
 #include "SchlagLayout.hpp"
 #include "SchlagLink.hpp"
+#include "../core/MidiCycle.hpp"
 #include "SchlagDraw.hpp"
 #include <atomic>
 #include <osdialog.h>
@@ -518,6 +519,7 @@ struct Schlag : Module, follow::Host {
 	};
 
 	Schlag() {
+		midicycle::add(&midiIn); // (MAP-X SYNC)
 		config(PARAMS_LEN + 1, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		genra_map::configSelect(this, KITSEL_PARAM, "Kit");
 		loadSettings();
@@ -589,6 +591,7 @@ struct Schlag : Module, follow::Host {
 	}
 
 	~Schlag() {
+		midicycle::remove(&midiIn);
 		loader.stop();
 		for (int t = 0; t < NT; t++) {
 			delete bank[t].load();

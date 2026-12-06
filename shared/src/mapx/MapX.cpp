@@ -34,6 +34,7 @@
 #include "LinkGlue.hpp"
 #include "../schlag/SchlagLink.hpp"
 #include "../schlag/SchlagDraw.hpp"
+#include "../core/MidiCycle.hpp"
 #include <osdialog.h>
 #include <algorithm>
 #include <atomic>
@@ -118,10 +119,11 @@ struct PEntry {
 	const char* name; // what it does (the display)
 	int8_t target;    // T_GENRA (0, the default), T_LOOP (SCHLEIFE), T_ABLAUF (GENRA TECHNO ABLAUF), T_SCHLAG
 };
-enum Target { T_GENRA, T_LOOP, T_FOLLOW, T_ABLAUF, T_SCHLAG }; // T_GENRA: the main module (GENRA CHOP or TECHNO); T_FOLLOW:
+enum Target { T_GENRA, T_LOOP, T_FOLLOW, T_ABLAUF, T_SCHLAG, T_FX }; // (T_FX: the package's FX, its DJ pads; 6 Dec 2026) // T_GENRA: the main module (GENRA CHOP or TECHNO); T_FOLLOW:
                                                      // param = a TECHNO track, the preset of the instrument following it
 // SCHLAG's parameter ids (shared/src/schlag/Schlag.cpp: ParamId): SAMPLE x8, then RANDOM x8
 static const int SCHLAG_RAND = 8;
+static const int FX_DJ = 13; // FX (shared/src/fxx/Fx.cpp): BTN_PARAM 11 + 2 (FX ON 1, 2), then DJ 1-8
 
 // SCHLEIFE's parameter ids (src/schleife/Schleife.cpp in GENRA Test; new ones are appended there)
 enum LoopParam { S_REC = 8, S_UNDO = 12, S_CLEAR = 16, S_CLRALL = 21 };
@@ -134,7 +136,7 @@ static void addLoopBank(std::vector<PEntry>& t, int16_t run, int16_t stop, int8_
 static void addLaunchpad(std::vector<PEntry>& t);
 static void addLaunchpadChop(std::vector<PEntry>& t);
 static void addMpk(std::vector<PEntry>& t);
-static void addApc(std::vector<PEntry>& t);
+static void addApc(std::vector<PEntry>& t, bool chop);
 /** Akai APC mini mk2: the 8x8 pads are notes 0-63 from the bottom left, 8 per row (channel 1). */
 static int16_t apc(int row, int col) { return (int16_t) (8 * row + col); }
 
@@ -328,7 +330,7 @@ static std::vector<PEntry> technoTable() {
 	t.push_back({D_MPD, K_NOTE, 83, G_FREE, M_HOLD, 1, nullptr, T_GENRA});
 	addLaunchpad(t);
 	addMpk(t);
-	addApc(t);
+	addApc(t, false);
 	return t;
 }
 
@@ -481,7 +483,7 @@ static std::vector<PEntry> chopTable() {
 	}
 	addLaunchpadChop(t);
 	addMpk(t);
-	addApc(t);
+	addApc(t, true);
 	return t;
 }
 
@@ -561,7 +563,7 @@ static void addMpk(std::vector<PEntry>& t) {
 
 /** Akai APC mini mk2 (5 Dec 2026): a copy of the Launchpad's Custom 1 (same pads, same functions) for another place in
  *  the studio. Its faders, the 8 buttons below and the 8 on the right stay free for LEARN. */
-static void addApc(std::vector<PEntry>& t) {
+static void addApc(std::vector<PEntry>& t, bool chop) {
 	size_t n = t.size();
 	for (size_t i = 0; i < n; i++) {
 		PEntry e = t[i];
@@ -574,6 +576,23 @@ static void addApc(std::vector<PEntry>& t) {
 		e.num = apc((note - 36) / 8, (note - 36) % 8);
 		t.push_back(e);
 	}
+	// 6 Dec 2026 (sketch Project-2501 entwuerfe/mapx/apc_teile_fx.png): the square top right (columns 5-8, rows 5-8):
+	// the six parts on top (the page SONG's part keys), the FX DJ pads below (held), MAKE SONG bottom right
+	static const char* PC[6] = {"INTRO", "VERSE", "HOOK", "BRIDGE", "BREAK", "OUTRO"};
+	static const char* PT[6] = {"INTRO", "GROOVE", "BUILD", "DROP", "BREAK", "OUTRO"};
+	static const int PROW[6] = {7, 7, 7, 7, 6, 6}, PCOL[6] = {4, 5, 6, 7, 4, 5};
+	for (int i = 0; i < 6; i++) {
+		int16_t par = chop ? (int16_t) (C_SBTN + CS_PART + i) : (int16_t) (A_BTN + AB_VAR + i);
+		t.push_back({D_APC, K_NOTE, (int16_t) apc(PROW[i], PCOL[i]), par, M_HOLD, 1,
+		             strdup(string::f("PART %s", chop ? PC[i] : PT[i]).c_str()), (int8_t) (chop ? T_GENRA : T_ABLAUF)});
+	}
+	static const int DJ[7] = {0, 1, 2, 3, 5, 6, 7}; // (DJ 5, TAPE STOP, left out: Bastian 6 Dec 2026)
+	static const char* DJN[7] = {"FX ECHO OUT", "FX STUTTER 1/4", "FX STUTTER 1/8", "FX STUTTER 1/16", "FX BACKSPIN",
+	                             "FX LOW CUT", "FX HIGH CUT"};
+	for (int i = 0; i < 7; i++)
+		t.push_back({D_APC, K_NOTE, (int16_t) apc(i < 4 ? 5 : 4, 4 + i % 4), (int16_t) (FX_DJ + DJ[i]), M_HOLD, 1, DJN[i], T_FX});
+	t.push_back({D_APC, K_NOTE, (int16_t) apc(4, 7), chop ? (int16_t) (C_SBTN + CS_MAKE) : (int16_t) (A_BTN + AB_MAKE), M_HOLD, 1,
+	             "MAKE SONG", (int8_t) (chop ? T_GENRA : T_ABLAUF)});
 	for (int c = 0; c < 9; c++)
 		t.push_back({D_APC, K_CC, (int16_t) (48 + c), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
 	for (int c = 0; c < 8; c++) {
@@ -648,6 +667,12 @@ static uint8_t apcColour(const char* name) {
 		return 0;
 	std::string n = name;
 	auto has = [&](const char* w) { return n.find(w) != std::string::npos; };
+	if (has("MAKE SONG"))
+		return 9;   // orange
+	if (has("PART"))
+		return 13;  // yellow
+	if (has("FX "))
+		return 49;  // purple
 	if (has("NEW"))
 		return 9;   // orange
 	if (has("WARP") || has("LOOP") || has("BUILD") || has("DROP") || has("BREAK") || has("FILL"))
@@ -849,6 +874,7 @@ struct MapX : Module {
 		for (int d = 0; d < NDEV; d++) {
 			midiIn[d].setChannel(-1);
 			isLpx[d].store(false);
+			midicycle::add(&midiIn[d]);
 		}
 		std::memset(ledSent, 0xff, sizeof(ledSent));
 		for (int k = 0; k < 5; k++) {
@@ -861,6 +887,8 @@ struct MapX : Module {
 	static int64_t packSrc(const Src& s) { return ((int64_t) s.dev << 40) | ((int64_t) s.kind << 32) | (uint32_t) s.num; }
 
 	~MapX() {
+		for (int d = 0; d < NDEV; d++)
+			midicycle::remove(&midiIn[d]);
 		linkA.store(nullptr);
 		mapxlink::destroy(linkS);
 		for (int i = 0; i < MAXH; i++)
@@ -1145,6 +1173,7 @@ struct MapX : Module {
 	int64_t ablaufId = -1; // GENRA TECHNO ABLAUF (old patches)
 	int64_t schlagId = -1; // SCHLAG (MPK mini's knobs)
 	int64_t drawId = -1;   // SCHLAG DRAW (Launchpad Custom 4)
+	int64_t fxId = -1;     // FX of this package (APC: its DJ pads)
 	bool techno = false;   // genraId is a GENRA TECHNO: its map (TECHNO())
 	bool chop = false;     // genraId is a GENRA CHOP: its map (CHOPMAP())
 	/** The param of an entry on its module (ABLAUF's: on GENRA TECHNO's page SONG). */
@@ -1156,6 +1185,7 @@ struct MapX : Module {
 			case T_ABLAUF: return techno ? genraId : -1;
 			case T_FOLLOW: return -1;
 			case T_SCHLAG: return schlagId;
+			case T_FX: return fxId;
 			default: return genraId;
 		}
 	}
@@ -1467,6 +1497,10 @@ struct MapX : Module {
 		});
 		schlagId = findModule(schlagId, [](Module* m) { return schlag_link::isSchlag(m); });
 		drawId = findModule(drawId, [](Module* m) { return m && m->model == modelSchlagDraw; });
+		fxId = findModule(fxId, [](Module* m) {
+			return m && m->model && m->model->plugin == pluginInstance &&
+			       (m->model->slug == "GenraChopFx" || m->model->slug == "TechnoFx");
+		});
 		int64_t pk[5] = {-1, -1, -1, -1, -1};
 
 		struct Want {
@@ -1733,14 +1767,9 @@ struct MapX : Module {
 
 	/** SYNC: every place's device closed and opened again (as unplugging and plugging in), the lights sent again. */
 	void resync() {
+		// every MIDI input of the package at once (MAP-X, SCHLAG, GRID): Rack only closes a device when no one listens
+		midicycle::cycle();
 		for (int d = 0; d < NDEV; d++) {
-			int drv = midiIn[d].getDriverId(), id = midiIn[d].getDeviceId();
-			if (id < 0)
-				continue;
-			midiIn[d].setDeviceId(-1);
-			midiIn[d].setDriverId(drv);
-			midiIn[d].setDeviceId(id);
-			midiIn[d].setChannel(-1);
 			outs[d].setDeviceId(-1);
 			outName[d].clear();
 		}

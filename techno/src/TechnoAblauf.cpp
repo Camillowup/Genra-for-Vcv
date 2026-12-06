@@ -2,8 +2,9 @@
 // GENRA TECHNO ABLAUF: patterns on 64 pads (4 banks of 16) and a song list of rows (pad, bars, part, build). In SONG
 // mode it hands GENRA TECHNO a script (rows plus the pads' patterns, SongScript); GENRA TECHNO plays it in time and
 // tells back where it is. In PATT mode GENRA TECHNO plays its own LIVE song and a pad tap loads a pattern into it.
-// The variation keys make a variant of the last pattern for a part (press again: the next one), MAKE SONG builds a
-// song in a club form from the pads (variants made where a part has none).
+// The variation keys (6 Dec 2026): the first press plays the pattern as that part with the same notes, pressed while
+// the part plays a new variant (locked tracks stay). MAKE SONG builds a song in a club form from the pads (pads of the
+// missing parts made without new notes).
 #include "TechnoModule.hpp"
 #include "TechnoUI.hpp"
 #include "TechnoSongLayout.hpp"
@@ -371,7 +372,7 @@ struct SongPage : widget::Widget {
 		return at;
 	}
 	/** A variant of the last pattern for a part, on the next free pad. */
-	int makeVariant(int part, uint32_t seed) {
+	int makeVariant(int part, uint32_t seed, bool fresh = true) {
 		GenraTechno* g = gm();
 		int at = freePad();
 		if (!g || at < 0)
@@ -389,7 +390,7 @@ struct SongPage : widget::Widget {
 		gs.key = base.key;
 		Pattern p = base;
 		auto newTrack = [&](int t, float densAdd) {
-			if (g->lock[t])
+			if (!fresh || g->lock[t]) // (6 Dec 2026: fresh = false: the same notes, the part shapes them as it plays)
 				return; // a locked track stays as it is
 			GenSettings x = gs;
 			x.dens[t] = clamp(x.dens[t] + densAdd, 0.f, 1.f);
@@ -508,7 +509,7 @@ struct SongPage : widget::Widget {
 					found = base;
 				else {
 					mod->lastPad = base;
-					found = makeVariant(part, random::u32());
+					found = makeVariant(part, random::u32(), false); // (6 Dec 2026: no new notes in MAKE SONG)
 					if (found < 0)
 						found = std::max(0, base);
 				}
@@ -579,6 +580,25 @@ struct SongPage : widget::Widget {
 			if (g->running.load() && g->mainMode.load())
 				g->mainReq = true;
 		}
+	}
+
+	/** A part key (6 Dec 2026, Bastian): the first press plays the pattern as that part with the same notes (a pad of the
+	 *  part made without new notes, or the one there is); pressed while that part plays: a new variant (the locked
+	 *  tracks stay). */
+	void partKey(int part) {
+		int have = -1;
+		for (int i = 0; i < 64; i++)
+			if (mod->pads[i].used && mod->pads[i].part == part)
+				have = i;
+		bool partPlays = mod->lastPad >= 0 && mod->pads[mod->lastPad].used && mod->pads[mod->lastPad].part == part;
+		if (have >= 0 && !partPlays) {
+			padTap(have);
+			return;
+		}
+		pushUndo();
+		int at = makeVariant(part, random::u32(), have >= 0);
+		if (at >= 0)
+			padTap(at);
 	}
 
 	bool btnsMapped = false;
@@ -658,10 +678,8 @@ struct SongPage : widget::Widget {
 			v->col = dark(PART_COL[i], 0.55f);
 			v->textCol = WHITE;
 			v->act = [=]() {
-				if (!mod)
-					return;
-				pushUndo();
-				makeVariant(i, random::u32());
+				if (mod)
+					partKey(i);
 			};
 		}
 		TField* fo = place<TField>(this, L::F_FORM);

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.0 (6 Dec 2026, test build, no release)
+
+- **Part keys (page SONG, MAP-X):** the first press plays the pattern as that part with the **same notes** (a pad of the
+  part, shaped only, or the one there is); pressed while the part plays, a new variant (bass, stab, atmo as the part asks),
+  **locked tracks stay**.
+- **MAKE SONG** builds the missing parts without new notes: the song is the pattern you have, shaped part by part.
+- **MAP-X, APC mini mk2:** the square top right – the six part keys, seven FX DJ pads (ECHO OUT, STUTTER 1/4, 1/8, 1/16,
+  BACKSPIN, LOW CUT, HIGH CUT; held) and MAKE SONG.
+- **MAP-X SYNC** reconnects every MIDI input of the package at once (MAP-X, SCHLAG, GRID): Rack keeps a device open
+  while one module still listens, so SCHLAG holding the MPK mini kept SYNC from really reconnecting.
+
 ## 2.6.1 (5 Dec 2026, test build, no release)
 
 - **MAP-X:** the Launchpad's lights go to the right output again (Rack adds a number to each MIDI name on Windows; MAP-X

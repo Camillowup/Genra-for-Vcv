@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.19.0 (6 Dec 2026, test build, no release)
+- **Part keys (page SONG, MAP-X):** the first press plays the pattern as that part with the **same notes** (a pad of the
+  part, shaped only, or the one there is); pressed while the part plays, a new variation – bass, melody and pads anew,
+  **locked tracks stay** (before, LOCK was ignored here).
+- **MAKE SONG** builds the missing parts without new notes: the song is the pattern you have, shaped part by part.
+- **MAP-X, APC mini mk2:** the square top right – the six part keys, seven FX DJ pads (ECHO OUT, STUTTER 1/4, 1/8, 1/16,
+  BACKSPIN, LOW CUT, HIGH CUT; held) and MAKE SONG.
+- **MAP-X SYNC** reconnects every MIDI input of the package at once (MAP-X, SCHLAG, GRID): Rack keeps a device open
+  while one module still listens, so SCHLAG holding the MPK mini kept SYNC from really reconnecting.
+
 ### GENRA CHOP 2.18.1 (5 Dec 2026, test build, no release)
 - **MAP-X:** the Launchpad's lights go to the right output again (Rack adds a number to each MIDI name on Windows; MAP-X
   found no match and took the DAW port). LIGHT has a menu: the output in use, or choose one yourself; NO OUT when there

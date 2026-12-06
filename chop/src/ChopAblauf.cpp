@@ -3,7 +3,8 @@
 // the page SONG of GENRA CHOP (songNew … buildSongPage at the end of this file).
 //
 // PATTERNS: 64 places (banks A-D, 4 x 4 pads). An empty pad stores what GENRA CHOP plays ("GENRA 1", a new family);
-// a part button (INTRO, VERSE, HOOK, BRIDGE, BREAK, OUTRO) makes a variation of the family's original on the next free
+// a part button (INTRO, VERSE, HOOK, BRIDGE, BREAK, OUTRO; 6 Dec 2026): the first press plays the pattern as that part
+// with the same notes, pressed while the part plays a new variation (unlocked bass, melody, pads); before: a variation of the family's original on the next free
 // pad ("HOOK 1", "HOOK 2" …) and plays it; every press makes a new one (as in GENRA's ABLAUF): bass, melody and pads
 // get new notes, drums and the chop track stay the original's (shaped by the part), the chords stay.
 // CLEAR, then a pad: that pad is empty. CLEAR ALL twice: all 64 pads are empty (the song list stays). UNDO brings them back.
@@ -531,7 +532,30 @@ struct ChopAblauf : Module {
 			return slots[p].family;
 		return -1;
 	}
-	/** A part button: a variation of the family's original on the next free pad (stored first if there is none). */
+	/** A pad to the player: PATT plays it from the end of the pattern (now when stopped); selected in either mode. */
+	void playPad(int s) {
+		GenraChop* c = uiHost();
+		bank = s / 16;
+		selSlot = s;
+		if (!songMode.load() && c) {
+			if (c->running.load())
+				queuedSlot = s;
+			else
+				loadNow = true;
+		}
+	}
+	/** What a part button rolls anew: bass, melody, pads, without the locked ones (6 Dec 2026). */
+	int renewMask() {
+		GenraChop* c = uiHost();
+		int m = RENEW;
+		for (int t = 0; t < NUM_TRACKS; t++)
+			if (c && c->locked(t))
+				m &= ~(1 << t);
+		return m;
+	}
+	/** A part button (6 Dec 2026, Bastian): the first press plays the pattern as that part with the same notes (a pad
+	 *  of the part, shaped only, or the one there is); pressed while that part plays: a new variation (bass, melody and
+	 *  pads anew, the locked tracks stay). */
 	std::string makeVariation(int part) {
 		GenraChop* c = uiHost();
 		if (!c)
@@ -546,13 +570,28 @@ struct ChopAblauf : Module {
 			if (!e.empty())
 				return e;
 			orig = f;
+			fam = slots[f].family;
+		}
+		int ps = songMode.load() ? -1 : playSlot.load();
+		int qs = queuedSlot.load();
+		bool partPlays = (ps >= 0 && partOf(ps) == part && slots[ps].family == fam) ||
+		                 (qs >= 0 && partOf(qs) == part && slots[qs].family == fam) ||
+		                 (selSlot.load() >= 0 && partOf(selSlot.load()) == part && slots[selSlot.load()].family == fam);
+		int have = -1; // the last pad of the part in this family
+		for (int i = 0; i < SLOTS; i++)
+			if (slots[i].used && slots[i].family == fam && slots[i].part == part)
+				have = i;
+		if (have >= 0 && !partPlays) {
+			playPad(have);
+			return "";
 		}
 		int dst = freeSlot(bank * 16);
 		if (dst < 0)
 			return "All 64 pads are full";
 		const ChopSet* cs = c->uiChops.load();
 		Pattern out;
-		makePart(out, slots[orig].pat, part, RENEW, c->set, cs ? cs->info : SampleInfo(), c->pads, random::u32(), c->bpmNow());
+		makePart(out, slots[orig].pat, part, have >= 0 ? renewMask() : 0, c->set, cs ? cs->info : SampleInfo(), c->pads,
+		         random::u32(), c->bpmNow());
 		snapshot();
 		{
 			std::lock_guard<std::mutex> lk(dataM);
@@ -563,14 +602,7 @@ struct ChopAblauf : Module {
 			s.family = slots[orig].family;
 			s.name = string::f("%s %d", PART_NAMES[part], countPart(s.family, part));
 		}
-		bank = dst / 16;
-		selSlot = dst;
-		if (!songMode.load()) {
-			if (c->running.load())
-				queuedSlot = dst;
-			else
-				loadNow = true;
-		}
+		playPad(dst);
 		return "";
 	}
 	/** MAKE SONG: the form from the selected family: variations that are there, the missing ones made. */
@@ -620,7 +652,8 @@ struct ChopAblauf : Module {
 				else {
 					const ChopSet* cs = c->uiChops.load();
 					Pattern out;
-					makePart(out, slots[orig].pat, part, RENEW, c->set, cs ? cs->info : SampleInfo(), c->pads, random::u32(),
+					// (6 Dec 2026: the same notes, the part only shapes them; new notes come from a part button)
+					makePart(out, slots[orig].pat, part, 0, c->set, cs ? cs->info : SampleInfo(), c->pads, random::u32(),
 					         c->bpmNow());
 					std::lock_guard<std::mutex> lk(dataM);
 					Slot& s = slots[dst];

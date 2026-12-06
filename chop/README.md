@@ -505,12 +505,13 @@ and GENRA TECHNO (it finds both, its own package first):
   **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
   the bar; the pads light with the hits and a running light).
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
-- **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the 9
-  faders, the 8 buttons below and the 8 on the right are free for LEARN.
+- **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the
+  square top right holds the six part keys, seven FX DJ pads and MAKE SONG. The 9 faders, the 8 buttons below and the
+  8 on the right are free for LEARN.
 
 Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
 CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own
-mappings in a file for other patches; **SYNC** reconnects all controllers. Right-click › **Show map**: a window with a
+mappings in a file for other patches; **SYNC** reconnects all controllers (and SCHLAG's and GRID's MIDI inputs). Right-click › **Show map**: a window with a
 tab per place, the controller as a picture with what each control does (own mappings live, the control pressed lights
 up, the CHOP or TECHNO map), and SAVE PICTURE (SVG).
 

@@ -10,6 +10,7 @@
 // the UI thread and hands it back with push(). With a density (GENRA CHOP) the first edit of a track "bakes" it: what
 // DENS shows becomes fixed notes (prio 0), the rest goes; an edited track is fixed (the lock: NEW TRACK leaves it).
 #include "GridX.hpp"
+#include "../core/MidiCycle.hpp"
 #include "../ui/ChopUI.hpp"
 #include "../ui/MidiLearn.hpp"
 #include "GridLayout.hpp"
@@ -451,7 +452,13 @@ struct GxGrid : Module {
 	RecEv recBuf[REC_N];
 	std::atomic<uint32_t> recHead{0}, recTail{0};
 
+	~GxGrid() {
+		midicycle::remove(&midiIn);
+		midicycle::remove(&midiAuto);
+	}
 	GxGrid() {
+		midicycle::add(&midiIn); // (MAP-X SYNC)
+		midicycle::add(&midiAuto);
 		for (int t = 0; t < NUM_TRACKS; t++)
 			pitchBase[t] = gx::pack().pitchBase[t];
 		config(MAP_END, 0, 0, 0);
