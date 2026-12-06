@@ -164,10 +164,10 @@ def plate(x0, n, y, col=RED, top=8.0):
     rect(x0 - J / 2 + 1.0, y - top, w - 2.0, 0.5, col, 0.2)
 
 
-SRC = (("IN", 2), ("KICK", 1), ("SNR", 1), ("CH", 1), ("OH", 1), ("BASS", 1), ("LEAD" if TECHNO else "MEL", 2), ("ATMO" if TECHNO else "PADS", 2))
+SRC = (("IN", 2), ("KICK", 1), ("SNR", 1), ("CH", 1), ("OH", 1), ("BASS", 2), ("LEAD" if TECHNO else "MEL", 2), ("ATMO" if TECHNO else "PADS", 2))
 x = 9.0
-plate(x, 11, Y0, RED if TECHNO else YELLOW, 11.4)  # (TECHNO: red, as in the sketch)
-plate(x, 11, Y1, RED, 7.4)
+plate(x, 12, Y0, RED if TECHNO else YELLOW, 11.4)  # (TECHNO: red, as in the sketch)
+plate(x, 12, Y1, RED, 7.4)  # (6 Dec 2026: BASS L / R)
 for name, n in SRC:
     comp(f"SEL_{name}", x - J / 2 + 1.0, Y0 - 10.8, n * J - 2.0, 3.2)
     if n == 1:
@@ -181,7 +181,7 @@ for name, n in SRC:
     x += n * J
 comp("LINK_AUDIO", 9.0 - 4.0, Y0 - 12.6, J + 8.0, 0.9)
 # row 1 right: clock and the buses' ON and FX
-xc = 9.0 + 11 * J + 3.0
+xc = 9.0 + 12 * J + 3.0
 jack("CLK_IN", xc, Y0, "CLK")
 jack("RST_IN", xc + J, Y0, "RST")
 for b in range(NB):
@@ -190,7 +190,7 @@ for b in range(NB):
     jack(f"B{b}_ON_IN", xb, Y0, f"{b + 1}:ON")
     jack(f"B{b}_FX_IN", xb + J, Y0, f"{b + 1}:FX")
 # row 2 right: the returns, the mix
-xr = 9.0 + 11 * J + 3.0
+xr = 9.0 + 12 * J + 3.0
 plate(xr, 4, Y1, RED, 7.4)
 for i in range(4):
     jack(f"RET{i}_OUT", xr + i * J, Y1, f"RET{i // 2 + 1} {'LR'[i % 2]}")

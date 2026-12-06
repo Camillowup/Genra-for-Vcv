@@ -66,7 +66,7 @@ static const int QUICKS = 8, DJS = 8, SOURCES = 8, GROUPS = 10;
 static const int QUICK_DEFAULT[QUICKS] = {FILTDRIVE, RESONATOR, DELAY, ISOLATOR, LOOPER, STOPPER, VINYL, REVERB};
 enum Src { S_IN, S_KICK, S_SNR, S_CH, S_OH, S_BASS, S_MEL, S_PADS };
 #define SRC_NAMES fxh::SRC_NAMES
-static const bool SRC_STEREO[SOURCES] = {true, false, false, false, false, false, true, true};
+static const bool SRC_STEREO[SOURCES] = {true, false, false, false, false, true, true, true}; // (BASS stereo: 6 Dec 2026)
 enum Sel { SEL_DRY, SEL_1, SEL_2, SEL_12, NUM_SELS };
 static const char* const SEL_NAMES[NUM_SELS] = {"DRY", "1", "2", "1+2"};
 
@@ -128,6 +128,7 @@ struct ChopFx : Module {
 		ENUMS(CV_INPUT, 6), // bus * 3 + k
 		ENUMS(ON_INPUT, 2),
 		ENUMS(FXCV_INPUT, 2),
+		BASSR_INPUT, // 6 Dec 2026: BASS in stereo (appended: old patches keep their cables)
 		NUM_INPUTS
 	};
 	enum OutputId {
@@ -135,6 +136,7 @@ struct ChopFx : Module {
 		PADSL_OUTPUT, PADSR_OUTPUT,
 		ENUMS(RET_OUTPUT, 4), // RET1 L/R, RET2 L/R
 		MIXL_OUTPUT, MIXR_OUTPUT,
+		BASSR_OUTPUT, // 6 Dec 2026
 		NUM_OUTPUTS
 	};
 	// a source's first jack (in and out are in the same order); stereo sources have R right after
@@ -142,6 +144,9 @@ struct ChopFx : Module {
 		static const int J[SOURCES] = {0, 2, 3, 4, 5, 6, 7, 9};
 		return J[s];
 	}
+	// a stereo source's right jack (BASS's came later, at the end)
+	static int srcInR(int s) { return s == S_BASS ? BASSR_INPUT : srcJack(s) + 1; }
+	static int srcOutR(int s) { return s == S_BASS ? BASSR_OUTPUT : srcJack(s) + 1; }
 
 	// where the sound (at IN) and the clock come from (saved): the cables, or the main module (GENRA CHOP / GENRA TECHNO) without cables
 	enum Source { SRC_CABLES = 0 }; // 1 …: the main module's sound (fxh::audioKinds)
@@ -164,6 +169,9 @@ struct ChopFx : Module {
 	}
 
 	Bus bus[2];
+	// 6 Dec 2026 (Bastian): every source on a bus gets that bus's effect of its own, so its own out carries the effect
+	Bus sbus[SOURCES][2] = {{Bus(18), Bus(18)}, {Bus(18), Bus(18)}, {Bus(18), Bus(18)}, {Bus(18), Bus(18)},
+	                        {Bus(18), Bus(18)}, {Bus(18), Bus(18)}, {Bus(18), Bus(18)}, {Bus(18), Bus(18)}};
 	Bus dj[GROUPS] = {Bus(17), Bus(17), Bus(17), Bus(17), Bus(17), Bus(17), Bus(17), Bus(17), Bus(17), Bus(17)};
 	SVF djf[GROUPS][2];
 	std::atomic<bool> latch[2];
@@ -217,6 +225,9 @@ struct ChopFx : Module {
 		configParam(E_WIDTH_PARAM, 0.f, 1.5f, 1.f, "ECHO width", "%", 0.f, 100.f);
 		for (Bus& b : bus)
 			b.det = &detail;
+		for (int s = 0; s < SOURCES; s++)
+			for (int b = 0; b < 2; b++)
+				sbus[s][b].det = &detail;
 		configMapCtls(this, BTN_PARAM, 26, FLD_PARAM, 4);
 		configParam(IN_PARAM, 0.f, 2.f, 1.f, "Input level", "%", 0.f, 100.f);
 		configParam(OUT_PARAM, 0.f, 2.f, 1.f, "Output level", "%", 0.f, 100.f);
@@ -239,13 +250,13 @@ struct ChopFx : Module {
 			int j = srcJack(s);
 			if (SRC_STEREO[s]) {
 				configInput(j, string::f("%s left (mono: both)", SRC_NAMES[s]));
-				configInput(j + 1, string::f("%s right", SRC_NAMES[s]));
-				configOutput(j, string::f("%s left (dry, or through the bus while its effect replaces the sound)", SRC_NAMES[s]));
-				configOutput(j + 1, string::f("%s right", SRC_NAMES[s]));
+				configInput(srcInR(s), string::f("%s right", SRC_NAMES[s]));
+				configOutput(j, string::f("%s left (with the effect of its bus)", SRC_NAMES[s]));
+				configOutput(srcOutR(s), string::f("%s right", SRC_NAMES[s]));
 			}
 			else {
 				configInput(j, SRC_NAMES[s]);
-				configOutput(j, string::f("%s (dry, or through the bus while its effect replaces the sound)", SRC_NAMES[s]));
+				configOutput(j, string::f("%s (with the effect of its bus)", SRC_NAMES[s]));
 			}
 			sel[s] = s == S_IN ? SEL_1 : SEL_DRY;
 		}
@@ -319,7 +330,7 @@ struct ChopFx : Module {
 			}
 		}
 		L = inputs[j].getVoltage() / 5.f;
-		R = SRC_STEREO[s] && inputs[j + 1].isConnected() ? inputs[j + 1].getVoltage() / 5.f : L;
+		R = SRC_STEREO[s] && inputs[srcInR(s)].isConnected() ? inputs[srcInR(s)].getVoltage() / 5.f : L;
 	}
 	bool wlNow[3] = {false, false, false};
 	/** The clock and reset: the jack, or (no cable, chosen) the main module's. */
@@ -417,8 +428,17 @@ struct ChopFx : Module {
 			bool on = latch[b].load() || (gate.isConnected() && gate.getVoltage() >= 1.f);
 			bus[b].on = on;
 			busOn[b] = on;
-			if (retrig[b].exchange(false))
+			if (retrig[b].exchange(false)) {
 				bus[b].retrigger = true;
+				for (int s = 0; s < SOURCES; s++)
+					sbus[s][b].retrigger = true;
+			}
+			for (int s = 0; s < SOURCES; s++) {
+				sbus[s][b].want = bus[b].want;
+				sbus[s][b].on = on;
+				for (int k = 0; k < 3; k++)
+					sbus[s][b].c[k] = bus[b].c[k];
+			}
 		}
 		// the DJ pads: one effect on every group of outputs while a pad is held
 		int held = djHeld.load();
@@ -463,6 +483,9 @@ struct ChopFx : Module {
 				b.setSampleRate(sr);
 			for (Bus& b : dj)
 				b.setSampleRate(sr);
+			for (int s = 0; s < SOURCES; s++)
+				for (int b = 0; b < 2; b++)
+					sbus[s][b].setSampleRate(sr);
 			filtSeen = -1.f;
 		}
 		stepTempo(sr);
@@ -531,7 +554,10 @@ struct ChopFx : Module {
 			ret[first][1] = ra[1] * keep[second];
 		}
 		// ---- the groups of outputs: the sources (dry, or what is left while an effect replaces them), the returns
+		// (6 Dec 2026: each source through its own copy of its bus's effect, routed as the buses are; the MIX and the
+		// returns stay as they were)
 		float g[GROUPS][2];
+		float mixDry[SOURCES][2];
 		for (int s = 0; s < SOURCES; s++) {
 			int x = sl[s];
 			float k = 1.f;
@@ -541,8 +567,43 @@ struct ChopFx : Module {
 				int b = x == SEL_12 ? first : (x == SEL_1 ? 0 : 1);
 				k = keep[b];
 			}
-			g[s][0] = src[s][0] * k;
-			g[s][1] = src[s][1] * k;
+			mixDry[s][0] = src[s][0] * k;
+			mixDry[s][1] = src[s][1] * k;
+			float sL = src[s][0], sR = SRC_STEREO[s] ? src[s][1] : src[s][0];
+			if (x == SEL_DRY) {
+				g[s][0] = sL, g[s][1] = sR;
+				continue;
+			}
+			bool to[2] = {x == SEL_1 || x == SEL_12, x == SEL_2 || x == SEL_12};
+			if (!serial) {
+				float oL = 0.f, oR = 0.f, kk = 1.f;
+				for (int b = 0; b < 2; b++)
+					if (to[b]) {
+						float L = sL, R = sR;
+						sbus[s][b].process(L, R, tempo);
+						float kb = sbus[s][b].keep();
+						oL += L - sL * kb, oR += R - sR * kb; // the effect's part
+						kk *= kb;
+					}
+				g[s][0] = oL + sL * kk, g[s][1] = oR + sR * kk;
+			}
+			else {
+				bool viaFirst = x == SEL_12 || (x == SEL_1 ? 0 : 1) == first;
+				if (viaFirst) { // the first bus, then what it made through the second
+					float L = sL, R = sR;
+					sbus[s][first].process(L, R, tempo);
+					float kf = sbus[s][first].keep();
+					float wL = L - sL * kf, wR = R - sR * kf;
+					float L2 = wL, R2 = wR;
+					sbus[s][second].process(L2, R2, tempo);
+					g[s][0] = sL * kf + L2, g[s][1] = sR * kf + R2;
+				}
+				else {
+					float L = sL, R = sR;
+					sbus[s][second].process(L, R, tempo);
+					g[s][0] = L, g[s][1] = R;
+				}
+			}
 		}
 		for (int b = 0; b < 2; b++)
 			g[SOURCES + b][0] = ret[b][0], g[SOURCES + b][1] = ret[b][1];
@@ -569,10 +630,13 @@ struct ChopFx : Module {
 		float mixL = 0.f, mixR = 0.f;
 		for (int s = 0; s < SOURCES; s++) {
 			int j = srcJack(s);
-			outputs[j].setVoltage(ceil(g[s][0] * gout));
+			float oL = g[s][0], oR = g[s][1];
+			if (s == S_BASS && !outputs[BASSR_OUTPUT].isConnected())
+				oL = 0.5f * (oL + oR); // only BASS L: mono as before
+			outputs[j].setVoltage(ceil(oL * gout));
 			if (SRC_STEREO[s])
-				outputs[j + 1].setVoltage(ceil(g[s][1] * gout));
-			mixL += g[s][0], mixR += g[s][1];
+				outputs[srcOutR(s)].setVoltage(ceil(oR * gout));
+			mixL += mixDry[s][0], mixR += mixDry[s][1];
 		}
 		for (int b = 0; b < 2; b++) {
 			outputs[RET_OUTPUT + b * 2].setVoltage(ceil(g[SOURCES + b][0] * gout));
@@ -1193,13 +1257,15 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 		auto in = [&](const float* p, int id) { addInput(createInputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
 		auto out = [&](const float* p, int id) { addOutput(createOutputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
 		const float* JIN[11] = {cfx::INL_IN, cfx::INR_IN, cfx::KICK_IN, cfx::SNR_IN, cfx::CH_IN, cfx::OH_IN,
-		                        cfx::BASS_IN, cfx::MELL_IN, cfx::MELR_IN, cfx::PADSL_IN, cfx::PADSR_IN};
+		                        cfx::BASSL_IN, cfx::MELL_IN, cfx::MELR_IN, cfx::PADSL_IN, cfx::PADSR_IN};
 		const float* JOUT[11] = {cfx::INL_OUT, cfx::INR_OUT, cfx::KICK_OUT, cfx::SNR_OUT, cfx::CH_OUT, cfx::OH_OUT,
-		                         cfx::BASS_OUT, cfx::MELL_OUT, cfx::MELR_OUT, cfx::PADSL_OUT, cfx::PADSR_OUT};
+		                         cfx::BASSL_OUT, cfx::MELL_OUT, cfx::MELR_OUT, cfx::PADSL_OUT, cfx::PADSR_OUT};
 		for (int j = 0; j < 11; j++) {
 			in(JIN[j], M::INL_INPUT + j);
 			out(JOUT[j], M::INL_OUTPUT + j);
 		}
+		in(cfx::BASSR_IN, M::BASSR_INPUT); // (6 Dec 2026)
+		out(cfx::BASSR_OUT, M::BASSR_OUTPUT);
 		in(cfx::CLK_IN, M::CLK_INPUT);
 		in(cfx::RST_IN, M::RST_INPUT);
 		{

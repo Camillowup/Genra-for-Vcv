@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.0 (6 Dec 2026, test build, no release)
+
+- **FX: the effect on every channel's own out.** A source set to bus 1 or 2 now comes out of its own jack with that
+  bus's effect (the kick with the effect at KICK): every source gets the bus's effect of its own, with the bus's
+  settings. RETURN and MIX stay as they were. Costs only while an effect runs (about 0.3 % of a core each).
+- **FX: BASS in stereo**, in and out (BASS L / BASS R; the jacks right of it move one place). Only BASS L plugged: mono
+  as before.
+
 ## 2.7.0 (6 Dec 2026, test build, no release)
 
 - **Part keys (page SONG, MAP-X):** the first press plays the pattern as that part with the **same notes** (a pad of the
