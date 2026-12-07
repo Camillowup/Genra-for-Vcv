@@ -58,15 +58,16 @@ jobs:
           NAME=$(jq -r .name ${{ matrix.dir }}/plugin.json)
           VER=$(jq -r .version ${{ matrix.dir }}/plugin.json)
           ls -la files
-          for a in win-x64 lin-x64 mac-x64 mac-arm64; do
-            test -f "files/$SLUG-$VER-$a.vcvplugin" || { echo "missing $SLUG-$VER-$a.vcvplugin"; exit 1; }
-          done
           cat .github/release-notes/${{ matrix.key }}.md .github/release-notes/_common.md > notes.md
           TAG="$SLUG-v$VER"
+          # (7 Dec 2026: checked first – test builds are Windows only, an unchanged plugin needs no new files)
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "$TAG is already released: only its notes are updated"
             gh release edit "$TAG" --notes-file notes.md
             exit 0
           fi
+          for a in win-x64 lin-x64 mac-x64 mac-arm64; do
+            test -f "files/$SLUG-$VER-$a.vcvplugin" || { echo "missing $SLUG-$VER-$a.vcvplugin"; exit 1; }
+          done
           gh release create "$TAG" files/$SLUG-$VER-*.vcvplugin --target "${{ steps.run.outputs.sha }}" \
             --title "$NAME $VER" --notes-file notes.md
