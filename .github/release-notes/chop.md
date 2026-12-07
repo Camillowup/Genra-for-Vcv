@@ -1,11 +1,14 @@
-GENRA CHOP 2.18.1 – what is new since 2.9.2:
+GENRA CHOP 2.21.0 – what is new since 2.18.1:
 
-- **MAP-X CHOP rebuilt (16 HP):** up to four controllers at once (DEVICE, MAP, LIGHT per place) with ready-made maps for
-  Akai MIDImix, Novation Launchpad X (Custom 1–4; Custom 4 is a step sequencer for SCHLAG DRAW), Akai MPK mini MK3
-  (knobs = SCHLAG RANDOM) and Akai APC mini mk2 (Custom 1 with colours). LEARN for any other controller, MAPS SAVE /
-  LOAD, SYNC, right-click › Show map. The MPD218 map is gone (learn it on a FREE place).
-- **MAP-X LINK:** Ableton Link – tempo both ways, start/stop, quantum; peers and beat on a little screen.
-- **New module SCHLAG DRAW:** draw your own hits on SCHLAG's 8 tracks, with GENRA CHOP's pattern or instead of it.
-- **New module BLANK CHOP:** a blank panel, 2–4 HP, with a name and a colour that blinks with its track.
-- **MOTIV** in the melody; **MUTE and LOCK** per track; **BARS** (1, 2 or 4 bars); new transient detection; new bass
-  kinds, drum grooves and pad kinds; track lanes and the song in the display; the Launchpad X lights up.
+- **8 new styles, ERA LEFTFIELD:** Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill 'n' Bass,
+  Breakcore, Ambient Techno.
+- **BREAK builds up:** the kick stays on the one, a snare roll gets denser and louder (trap styles: a hat roll), the
+  last beat is silent before the next part. BRIDGE stays the calm half-time part.
+- **Part keys keep the notes:** the first press plays the pattern as that part with the same notes; pressed while the
+  part plays, a new variation with the **locked tracks kept** (LOCK was ignored here before). MAKE SONG builds the
+  missing parts without new notes.
+- **Edits stay while a part or the song plays:** NEW, NEW ALL, a track's kind, the style or GRID edits go onto the pad
+  that plays.
+- **FX:** each channel's own out carries the effect of its bus; BASS in stereo (in and out).
+- **MAP-X:** APC mini mk2 square top right (part keys and all eight FX DJ pads); SYNC reconnects MAP-X, SCHLAG and GRID
+  together; Launchpad X lights go to the right output; LIGHT has an output menu; MPK mini knobs CC 21-28.
