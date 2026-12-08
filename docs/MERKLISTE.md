@@ -8,6 +8,12 @@ selben Schritt aus dem alten Plugin heraus – sonst steht es in Rack doppelt. G
 Neue Instrumente werden zuerst im Testplugin GENRA Test (Repo testmodulesvcv) gebaut und kommen danach nach `instruments/` (GENRA Instruments), im GENRA-Look nach `docs/DESIGN.md`.
 Quellen sind FM-1-Firmwares, alle unter GPL-3.0 (Liste: thefirmwarehub.com, github.com/cicloid/awesome-fm-1).
 
+## Presets der Bässe nach Bassart statt nach Genre (8. Dez. 2026, Wunsch Bastian)
+
+GRUND, GENRA MONO und K-WASUB: die Werks-Presets nicht mehr nach Genre einteilen, sondern nach Bassart, wie bei BEBEN
+(in Planung): 808 / SUB · REESE · ACID · ANALOG · FINGER · PICK · SLAP · UPRIGHT · FM / K-WASUB · GROWL / WOBBLE ·
+WAVETABLE (nur die Gruppen, die das Instrument hat; GRUND z. B. 808 und FINGER). Erst Liste zeigen, dann bauen.
+
 ## Umgezogen nach GENRA Instruments (2.38.0)
 
 MATH, KURBEL, SWARM, LIED, CANTA, MIAOU, SAURUS, FUMI, KESSEL und KESSEL FX sind getestet (12. Nov. 2026: Look und
