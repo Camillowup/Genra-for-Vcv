@@ -25,6 +25,7 @@ void init(Plugin* p) {
 	p->addModel(modelMapX);
 	p->addModel(modelBlank);
 	p->addModel(modelSchlagDraw);
+	p->addModel(modelSplitter);
 	// only in GENRA CHOP
 	p->addModel(modelKratz);
 	p->addModel(modelSchleife);

@@ -23,6 +23,7 @@ RED, TXT, DIM, TITLE, DARK, LINE = "#ff4a4a", "#d9dbe2", "#8a8d99", "#e6e7ec", "
 # slug, name, subtitle, colour in the dark master, colour in TECHNO
 MODULES = [
     ("Schlag", "SCHLAG", "SAMPLE DRUMS", "#7b6cff", "#7b6cff"),
+    ("Splitter", "SPLITTER", "FRACTAL DRUMS", "#7b6cff", "#7b6cff"),
     ("JiantDrumX", "DRUM-X", "DRUM SYNTH", "#7b6cff", "#7b6cff"),
     ("GenraMono", "MONO", "TAURUS-STYLE BASS", "#b8f23a", "#b8f23a"),
     ("Funke", "FUNKE", "MELODY VOICE", "#3dc9ff", "#5fe0c8"),

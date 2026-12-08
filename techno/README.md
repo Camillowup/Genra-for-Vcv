@@ -19,6 +19,7 @@ its own.
 | **KUGEL** | An XY pad with a ball that follows physics; record its way in sync and loop it |
 | **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
 | **SCHLAG DRAW** | Expander right of SCHLAG: draw your own hits on its 8 tracks, with GENRA TECHNO's pattern |
+| **SPLITTER** | Fractal drums without samples: 8 voices, every sound computed from a fractal; click for a new set |
 | **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Lead voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
@@ -194,6 +195,7 @@ An XY pad with a ball, after the Kaoss Physics of the Korg modwave. Drag the bal
 | | |
 |---|---|
 | ![SCHLAG](../docs/readme/techno/schlag.jpg) | **SCHLAG** – sample drum machine after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step, 4 knobs per track with 18 functions, SEND A/B to FX without cables. |
+| ![SPLITTER](../docs/readme/techno/splitter.jpg) | **SPLITTER** – fractal drums without samples, after the idea of the app Fractal Bits: every sound of its 8 voices is computed from a Julia set, whose picture is on the panel. Click the big fractal for a new set (LOCK keeps a voice; UNDO goes back), a voice's fractal for a new sound for that voice. ROLE keeps every voice in its role, FREE lets anything out. 4 knobs per voice with 13 functions, presets, SAVE WAV writes the set as 8 WAV files (right-click: the folder). |
 | ![DRUM-X](../docs/readme/techno/drumx.jpg) | **DRUM-X** – 8 synthesized drums (from Juan Jiant's JIANT FM firmware) with A/B morph and 9 kits. |
 | ![GENRA MONO](../docs/readme/techno/mono.jpg) | **GENRA MONO** – monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models, two ADSRs, LFO. |
 | ![FUNKE](../docs/readme/techno/funke.jpg) | **FUNKE** – lead voice: 8 models, glide, vibrato, lo-fi, echo, reverb. |

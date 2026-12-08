@@ -32,6 +32,7 @@ D_TITLE, D_RING, D_TRAY = "#e6e7ec", "#4a4c57", "#141519"
 # slug, name, subtitle, accent in the dark look, accent in RETRO (GENRA CHOP GRID's muted track colours)
 MODULES = [
     ("Schlag", "SCHLAG", "SAMPLE DRUMS", "#7b6cff", "#8a8fb8"),
+    ("Splitter", "SPLITTER", "FRACTAL DRUMS", "#7b6cff", "#8a8fb8"),
     ("JiantDrumX", "DRUM-X", "DRUM SYNTH", "#7b6cff", "#8a8fb8"),
     ("GenraMono", "MONO", "TAURUS-STYLE BASS", "#b8f23a", "#9fbf5a"),
     ("Funke", "FUNKE", "MELODY VOICE", "#3dc9ff", "#5fb7b0"),

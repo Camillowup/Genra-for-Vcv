@@ -1,7 +1,7 @@
 {
   "slug": "GenraTechno",
   "name": "GENRA TECHNO",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -145,6 +145,17 @@
         "Drum",
         "Sequencer",
         "Expander"
+      ]
+    },
+    {
+      "slug": "Splitter",
+      "name": "SPLITTER Fractal Drums",
+      "description": "Fractal drums without samples: eight voices in GENRA's order, every sound computed from a Julia set (its picture on the panel). Click the big fractal for a new set, a voice's fractal for a new sound; LOCK keeps a voice, UNDO goes back. ROLE keeps every voice in its role, FREE lets anything out. Four knobs per voice with a function each (level, tune, decay, snap, noise, morph, cutoff, drive, bits, crush, pan, spread, chance), CV per knob row, presets, SAVE WAV writes the set as eight WAV files; plays GENRA TECHNO's drums without cables, TRIG jacks, V/OCT + GATE; single outs, poly out, stereo out",
+      "tags": [
+        "Drum",
+        "Synth Voice",
+        "Random",
+        "Polyphonic"
       ]
     }
   ]

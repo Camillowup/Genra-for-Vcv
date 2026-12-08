@@ -36,3 +36,4 @@ extern Model* modelSchlag;
 extern Model* modelMapX;
 extern Model* modelBlank; // the blank panel (GENRA CHOP and GENRA TECHNO, 1 Dec 2026)
 extern Model* modelSchlagDraw; // SCHLAG DRAW, the expander right of SCHLAG (2 Dec 2026)
+extern Model* modelSplitter; // SPLITTER, the fractal drums (GENRA CHOP and GENRA TECHNO, 8 Dec 2026)

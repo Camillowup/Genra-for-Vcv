@@ -20,6 +20,7 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **SCHLEIFE** | A four-track looper in step with the clock (after the Boss RC-505) |
 | **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
 | **SCHLAG DRAW** | Expander right of SCHLAG: draw your own hits on its 8 tracks, with GENRA CHOP's pattern |
+| **SPLITTER** | Fractal drums without samples: 8 voices, every sound computed from a fractal; click for a new set |
 | **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
@@ -475,6 +476,7 @@ track, tempo and start from GENRA CHOP.
 | | |
 |---|---|
 | ![SCHLAG](../docs/readme/chop/schlag.jpg) | **SCHLAG** – sample drum machine after the Polyend Play: 8 tracks with a WAV folder each, RANDOM rolls a sample per step, 4 knobs per track with 18 functions, SEND A/B to FX without cables. |
+| ![SPLITTER](../docs/readme/chop/splitter.jpg) | **SPLITTER** – fractal drums without samples, after the idea of the app Fractal Bits: every sound of its 8 voices is computed from a Julia set, whose picture is on the panel. Click the big fractal for a new set (LOCK keeps a voice; UNDO goes back), a voice's fractal for a new sound for that voice. ROLE keeps every voice in its role, FREE lets anything out. 4 knobs per voice with 13 functions, presets, SAVE WAV writes the set as 8 WAV files (right-click: the folder). |
 
 **SCHLAG DRAW** (expander, put it right next to SCHLAG, on its right; no cables): a grid of SCHLAG's 8 tracks ×
 16 steps (LEN 1, 2 or 4 bars; BAR 1–4 shows a bar, FOLLOW goes with the bar playing) to draw hits of your own that

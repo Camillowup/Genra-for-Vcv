@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.23.0 (8 Dec 2026, test build, no release)
+- **New module SPLITTER (fractal drums).** Eight voices in GENRA's order without samples: every sound is computed from
+  a Julia set, whose picture is on the panel. A click on the big fractal grows a new set (the voices with LOCK stay), a
+  click on a voice's small fractal a new sound for that voice (right-click: lock, save this sound as WAV); UNDO goes
+  back. ROLE / FREE (key in MIX): every voice keeps its role, or anything goes. Four knobs per voice with a function each
+  (dropdown or mouse wheel: LEVEL, TUNE, DECAY, SNAP, NOISE, MORPH, CUTOFF, DRIVE, BITS, CRUSH, PAN, SPREAD, CHANCE), CV 1–4
+  per knob row, LEVEL, ACCENT, SWING. Presets in the header (factory sets by style, user presets), **SAVE WAV** writes
+  the set as eight WAV files into a folder of its own (the folder once by the Windows window, right-click: another).
+  Plays GENRA CHOP's drums without cables (Follow), TRIG jacks, V/OCT + GATE; single outs, POLY out, stereo out.
+
 ### GENRA CHOP 2.22.0 (8 Dec 2026, test build, no release)
 - **BREAK: LOOP FIX.** Makes a clean loop from an inexact break when it is loaded: it starts on the first strong hit,
   ends after 1 / 2 / 4 / 8 bars (field BARS) by the break's tempo, the rest is cut away, ~10 ms crossfade at the seam.

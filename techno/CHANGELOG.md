@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.10.0 (8 Dec 2026, test build, no release)
+
+- **New module SPLITTER (fractal drums).** Eight voices in GENRA's order without samples: every sound is computed from
+  a Julia set, whose picture is on the panel. A click on the big fractal grows a new set (the voices with LOCK stay), a
+  click on a voice's small fractal a new sound for that voice (right-click: lock, save this sound as WAV); UNDO goes
+  back. ROLE / FREE (key in MIX): every voice keeps its role, or anything goes. Four knobs per voice with a function each
+  (dropdown or mouse wheel: LEVEL, TUNE, DECAY, SNAP, NOISE, MORPH, CUTOFF, DRIVE, BITS, CRUSH, PAN, SPREAD, CHANCE), CV 1–4
+  per knob row, LEVEL, ACCENT, SWING. Presets in the header (factory sets by style, user presets), **SAVE WAV** writes
+  the set as eight WAV files into a folder of its own (the folder once by the Windows window, right-click: another).
+  Plays GENRA TECHNO's drums without cables (Follow), TRIG jacks, V/OCT + GATE; single outs, POLY out, stereo out.
+
 ## 2.9.0 (8 Dec 2026, test build, no release)
 
 - **Page SONG, for MIDI-MAP (APC mini mk2):** **UNDO PART** takes back the pad the last part key made (up to 6 steps;

@@ -77,7 +77,7 @@ jobs:
         run: |
           ls -la techno/dist/GenraTechno techno/dist/GenraTechno/res
           test -f techno/dist/GenraTechno/plugin.dll
-          for f in GenraTechno TechnoGrid TechnoFx TechnoMod TechnoKugel Schlag JiantDrumX GenraMono Funke Schmelz MapX knob/medium knob/small knob/large; do
+          for f in GenraTechno TechnoGrid TechnoFx TechnoMod TechnoKugel Schlag Splitter JiantDrumX GenraMono Funke Schmelz MapX knob/medium knob/small knob/large; do
             test -f techno/dist/GenraTechno/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }
           done
           test -f techno/dist/GenraTechno/res/drumcore.dll || { echo "missing res/drumcore.dll"; exit 1; }

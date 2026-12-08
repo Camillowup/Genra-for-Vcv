@@ -24,4 +24,5 @@ void init(Plugin* p) {
 	p->addModel(modelMapX);
 	p->addModel(modelBlank);
 	p->addModel(modelSchlagDraw);
+	p->addModel(modelSplitter);
 }
