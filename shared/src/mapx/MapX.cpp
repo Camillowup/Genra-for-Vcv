@@ -586,6 +586,10 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 		t.push_back({D_APC, K_NOTE, (int16_t) apc(PROW[i], PCOL[i]), par, M_HOLD, 1,
 		             strdup(string::f("PART %s", chop ? PC[i] : PT[i]).c_str()), (int8_t) (chop ? T_GENRA : T_ABLAUF)});
 	}
+	// 8 Dec 2026 (Bastian, sketch Project-2501 entwuerfe/mapx/apc_clear_undo.png): beside OUTRO UNDO PART, right
+	// outside CLEAR SONG (GENRA CHOP 2.22.0: params 111/112; GENRA TECHNO 2.9.0: 95/96; no keys on the panels)
+	t.push_back({D_APC, K_NOTE, (int16_t) apc(6, 6), (int16_t) (chop ? 111 : 95), M_HOLD, 1, "UNDO PART", T_GENRA});
+	t.push_back({D_APC, K_NOTE, (int16_t) apc(6, 7), (int16_t) (chop ? 112 : 96), M_HOLD, 1, "CLEAR SONG", T_GENRA});
 	// the FX DJ pads below (held); 6 Dec 2026 (Bastian): TAPE STOP in MAKE SONG's place, MAKE SONG off the APC
 	static const int DJ[8] = {0, 1, 2, 3, 5, 6, 7, 4};
 	static const char* DJN[8] = {"FX ECHO OUT", "FX STUTTER 1/4", "FX STUTTER 1/8", "FX STUTTER 1/16", "FX BACKSPIN",
@@ -668,6 +672,10 @@ static uint8_t apcColour(const char* name) {
 	auto has = [&](const char* w) { return n.find(w) != std::string::npos; };
 	if (has("MAKE SONG"))
 		return 9;   // orange
+	if (has("UNDO PART"))
+		return 45;  // blue (8 Dec 2026)
+	if (has("CLEAR SONG"))
+		return 5;   // red
 	if (has("PART"))
 		return 13;  // yellow
 	if (has("FX "))

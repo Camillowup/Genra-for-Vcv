@@ -42,6 +42,9 @@ static const MapCtl MAP_FLDS[] = {
     {cbl::CMODE, "CHOP MODE"},
 };
 static const int NUM_MAP_FLDS = 3;
+// 2.22.0: LOOP FIX's button and BARS field (params after the others: LFIX_BTN_PARAM, LBARS_FLD_PARAM)
+static const MapCtl FIX_BTNS[] = {{cbl::LOOPFIX, "LOOP FIX"}};
+static const MapCtl FIX_FLDS[] = {{cbl::LBARS, "LOOP FIX BARS"}};
 
 // the voices on the panel: GENRA CHOP's order of the drum jacks (DRUM_AT), their colours
 static const char* const VNAME[DRUMS] = {"KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
@@ -63,14 +66,16 @@ struct BrkClip {
 };
 
 /** Its own break, cut and analysed (worker thread), WARP if asked. */
-static void startOwn(std::shared_ptr<Loader> L, int mode, int count, WarpCfg w, bool keepPattern) {
+static void startOwn(std::shared_ptr<Loader> L, int mode, int count, WarpCfg w, bool keepPattern, bool fixOn = false,
+                     LoopFix lf = LoopFix()) {
 	L->busy = true;
 	L->keepPattern = keepPattern;
 	L->keepMove = false;
 	L->editKind = Loader::EDIT_NONE;
-	std::thread([L, mode, count, w]() {
+	std::thread([L, mode, count, w, fixOn, lf]() {
 		ChopSet* cs = new ChopSet();
 		synthBreak(cs->data, 44100.f);
+		applyFix(L, cs->data, fixOn, lf);
 		analyse(*cs, mode, count);
 		finishSet(L, cs, w);
 		L->busy = false;
@@ -93,7 +98,13 @@ struct ChopBreak : Module {
 		NUM_PARAMS,
 		BTN_PARAM = NUM_PARAMS, // 2.8: MIDI-MAP of the buttons and fields
 		FLD_PARAM = BTN_PARAM + 21,
-		MAP_END = FLD_PARAM + 3
+		MAP_END = FLD_PARAM + 3,
+		// 2.22.0 LOOP FIX (8 Dec 2026): its button and BARS field (MIDI-MAP), START and END (middle: automatic)
+		LFIX_BTN_PARAM = MAP_END,
+		LBARS_FLD_PARAM,
+		LSTART_PARAM,
+		LEND_PARAM,
+		ALL_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, ENUMS(TRIG_INPUT, 8), PITCH_INPUT, STUT_INPUT, ROLL_INPUT, NEW_INPUT, NUM_INPUTS };
 	enum OutputId { ENUMS(VOICE_OUTPUT, 8), MIXL_OUTPUT, MIXR_OUTPUT, NUM_OUTPUTS };
@@ -103,6 +114,8 @@ struct ChopBreak : Module {
 	int playMode = BP_HITS, mixMode = BM_LAYER, chopMode = CM_TRANSIENT;
 	bool warpOn = false;
 	float warpMul = 1.f;
+	bool fixOn = false; // 2.22.0 LOOP FIX
+	int fixBars = 2;    // 1, 2, 4, 8
 	int voicePad[DRUMS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // by DrumVoice
 	uint32_t muteMask = 0;            // bit per DrumVoice
 	std::atomic<bool> lock{false}, reverseOn{false};
@@ -203,8 +216,11 @@ struct ChopBreak : Module {
 	uint32_t tick = 0;
 
 	ChopBreak() {
-		config(MAP_END, NUM_INPUTS, NUM_OUTPUTS, 0);
+		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, 0);
 		configMapCtls(this, BTN_PARAM, 21, FLD_PARAM, 3);
+		configMapCtls(this, LFIX_BTN_PARAM, 1, LBARS_FLD_PARAM, 1);
+		configParam(LSTART_PARAM, -1.f, 1.f, 0.f, "LOOP FIX start (middle: automatic; a beat either way, onto a hit)", " beat");
+		configParam(LEND_PARAM, -1.f, 1.f, 0.f, "LOOP FIX end (middle: automatic; a beat either way, onto a hit)", " beat");
 		configParam(TUNE_PARAM, -12.f, 12.f, 0.f, "Tune", " semitones")->snapEnabled = true;
 		configParam(DRIVE_PARAM, 0.f, 1.f, 0.f, "Drive", "%", 0.f, 100.f);
 		configParam(LEVEL_PARAM, 0.f, 1.f, 0.8f, "Level", "%", 0.f, 100.f);
@@ -822,6 +838,26 @@ struct ChopBreak : Module {
 		warpFor = w.dst;
 		return w;
 	}
+	static int fixBarsOf(int i) { return i <= 0 ? 1 : i == 1 ? 2 : i == 2 ? 4 : 8; }
+	LoopFix loopFixCfg() {
+		LoopFix f;
+		f.bars = fixBars;
+		f.startAdj = params[LSTART_PARAM].getValue();
+		f.endAdj = params[LEND_PARAM].getValue();
+		return f;
+	}
+	/** LOOP FIX turned on / off or changed: the break read again (the file, else its own); the pattern stays. */
+	void refix() {
+		cutCount = chopsWanted();
+		if (!path.empty() && system::isFile(path)) {
+			want(path);
+			startLoad(loader, path, chopMode, true, cutCount, warpCfg(), fixOn, loopFixCfg());
+		}
+		else {
+			want("");
+			startOwn(loader, chopMode, cutCount, warpCfg(), true, fixOn, loopFixCfg());
+		}
+	}
 	int chopsWanted() { return clamp((int) std::round(params[CHOPS_PARAM].getValue()), MIN_CHOPS, BRK_PADS); }
 	void loadBreak() {
 		std::string dir = path.empty() ? hhx::sampleFolder() : system::getDirectory(path);
@@ -834,7 +870,7 @@ struct ChopBreak : Module {
 		std::free(p);
 		cutCount = chopsWanted();
 		want(path);
-		startLoad(loader, path, chopMode, false, cutCount, warpCfg());
+		startLoad(loader, path, chopMode, false, cutCount, warpCfg(), fixOn, loopFixCfg());
 	}
 	void loadPath(const std::string& p) {
 		if (string::lowercase(system::getExtension(p)) != ".wav") {
@@ -844,13 +880,13 @@ struct ChopBreak : Module {
 		path = p;
 		cutCount = chopsWanted();
 		want(path);
-		startLoad(loader, path, chopMode, false, cutCount, warpCfg());
+		startLoad(loader, path, chopMode, false, cutCount, warpCfg(), fixOn, loopFixCfg());
 	}
 	void ownBreak() {
 		path.clear();
 		cutCount = chopsWanted();
 		want("");
-		startOwn(loader, chopMode, cutCount, warpCfg(), false);
+		startOwn(loader, chopMode, cutCount, warpCfg(), false, fixOn, loopFixCfg());
 	}
 	void recut() {
 		cutCount = chopsWanted();
@@ -928,6 +964,8 @@ struct ChopBreak : Module {
 		json_object_set_new(r, "chopMode", json_integer(chopMode));
 		json_object_set_new(r, "warpOn", json_boolean(warpOn));
 		json_object_set_new(r, "warpMul", json_real(warpMul));
+		json_object_set_new(r, "loopFix", json_boolean(fixOn));
+		json_object_set_new(r, "loopFixBars", json_integer(fixBars));
 		json_object_set_new(r, "mute", json_integer(muteMask));
 		json_object_set_new(r, "lock", json_boolean(lock));
 		json_object_set_new(r, "reverse", json_boolean(reverseOn));
@@ -965,6 +1003,11 @@ struct ChopBreak : Module {
 		warpOn = json_is_true(json_object_get(r, "warpOn"));
 		if (json_t* j = json_object_get(r, "warpMul"))
 			warpMul = clamp((float) json_number_value(j), 0.25f, 4.f);
+		fixOn = json_is_true(json_object_get(r, "loopFix"));
+		{
+			int b = geti("loopFixBars", 2);
+			fixBars = b >= 8 ? 8 : b >= 4 ? 4 : b >= 2 ? 2 : 1;
+		}
 		muteMask = (uint32_t) geti("mute", 0) & 0xff;
 		lock = json_is_true(json_object_get(r, "lock"));
 		reverseOn = json_is_true(json_object_get(r, "reverse"));
@@ -998,11 +1041,11 @@ struct ChopBreak : Module {
 		cutCount = chopsWanted();
 		if (!path.empty() && system::isFile(path)) {
 			want(path);
-			startLoad(loader, path, chopMode, true, cutCount, warpCfg());
+			startLoad(loader, path, chopMode, true, cutCount, warpCfg(), fixOn, loopFixCfg());
 		}
 		else {
 			want("");
-			startOwn(loader, chopMode, cutCount, warpCfg(), true);
+			startOwn(loader, chopMode, cutCount, warpCfg(), true, fixOn, loopFixCfg());
 		}
 	}
 	void onReset(const ResetEvent& e) override {
@@ -1059,14 +1102,34 @@ struct BrkLcd : widget::Widget {
 				l3 += string::f("  BAR %d.%d", s / STEPS + 1, (s % STEPS) / 4 + 1);
 			if (m->lock)
 				l3 += "  LOCK";
-			if (!note.empty())
+			if (m->fixOn && !m->loader->busy) { // LOOP FIX (2.22.0): the correction
+				LoopFixInfo fx;
+				{
+					std::lock_guard<std::mutex> lk(m->loader->m);
+					fx.done = m->loader->fix.done;
+					fx.startSec = m->loader->fix.startSec;
+					fx.endSec = m->loader->fix.endSec;
+					fx.bpm = m->loader->fix.bpm;
+					fx.bars = m->loader->fix.bars;
+				}
+				l3 = fx.done ? string::f("FIX: START %+.2f s · END %+.2f s · %d BAR%s @ %.0f BPM", fx.startSec, fx.endSec, fx.bars,
+				                         fx.bars == 1 ? "" : "S", fx.bpm)
+				             : std::string("FIX: NO TEMPO FOUND - THE BREAK AS IT IS");
+				fixLine = true;
+			}
+			else
+				fixLine = false;
+			if (!note.empty()) {
 				l3 = note;
+				fixLine = false;
+			}
 		}
 		label(vg, f, 6.f, 9.5f, l1, 12.5f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		label(vg, f, 6.f, 21.5f, l2, 10.5f, C_LCDINK, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-		label(vg, f, 6.f, 32.f, l3, 9.5f, nvgRGB(0x3a, 0x4a, 0x2a), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		label(vg, f, 6.f, 32.f, l3, 9.5f, fixLine ? nvgRGB(0xa0, 0x2a, 0x20) : nvgRGB(0x3a, 0x4a, 0x2a), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 	}
 	std::string note;
+	bool fixLine = false;
 };
 
 struct BrkWave : widget::OpaqueWidget {
@@ -1089,6 +1152,61 @@ struct BrkWave : widget::OpaqueWidget {
 		size_t total = c->data.frames();
 		int n = std::min(c->info.count, BRK_PADS);
 		int lp = m->lastPad.load();
+		// LOOP FIX (2.22.0): the loop in the middle, what was cut greyed at the sides (CUT), the marks S and E
+		LoopFixInfo fx;
+		if (m->fixOn) {
+			std::lock_guard<std::mutex> lk(m->loader->m);
+			fx = m->loader->fix;
+		}
+		float full = w;
+		if (fx.done && !fx.origPeaks.empty()) {
+			float hx = full * fx.headFrac, tx = full * (1.f - fx.tailFrac);
+			size_t no = fx.origPeaks.size();
+			nvgBeginPath(vg);
+			for (size_t i = 0; i < no; i++) {
+				float x = full * i / (no - 1);
+				if (x >= hx && x <= tx)
+					continue;
+				float a = fx.origPeaks[i] * h * 0.46f;
+				nvgRect(vg, x, h / 2 - a, std::max(0.6f, full / no), 2 * a);
+			}
+			nvgFillColor(vg, nvgRGB(0x5a, 0x58, 0x52));
+			nvgFill(vg);
+			NVGcolor cutCol = nvgRGB(0xe0, 0x5a, 0x4a), fixCol = nvgRGB(0x6f, 0xd0, 0x7e);
+			for (int side = 0; side < 2; side++) {
+				float a = side == 0 ? 0.f : tx, b = side == 0 ? hx : full;
+				if (b - a < 0.5f)
+					continue;
+				nvgBeginPath(vg);
+				nvgRect(vg, a, 0, b - a, h);
+				nvgFillColor(vg, nvgRGBA(0xc8, 0x31, 0x2b, 0x30));
+				nvgFill(vg);
+				if (b - a > 14.f)
+					label(vg, uiBold(), side == 0 ? a + 2.f : b - 2.f, h - 5.f, "CUT", 6.5f, cutCol,
+					      (side == 0 ? NVG_ALIGN_LEFT : NVG_ALIGN_RIGHT) | NVG_ALIGN_MIDDLE);
+			}
+			for (int side = 0; side < 2; side++) {
+				float x = side == 0 ? hx : tx;
+				nvgBeginPath(vg);
+				nvgRect(vg, x - 0.8f, 0, 1.6f, h);
+				nvgFillColor(vg, fixCol);
+				nvgFill(vg);
+				nvgBeginPath(vg); // a little flag on top
+				nvgMoveTo(vg, x - 3.f, 0);
+				nvgLineTo(vg, x + 3.f, 0);
+				nvgLineTo(vg, x, 4.f);
+				nvgClosePath(vg);
+				nvgFill(vg);
+				label(vg, uiBold(), x + (side == 0 ? 3.f : -3.f), 4.5f, side == 0 ? "S" : "E", 6.5f, fixCol,
+				      (side == 0 ? NVG_ALIGN_LEFT : NVG_ALIGN_RIGHT) | NVG_ALIGN_MIDDLE);
+			}
+			label(vg, uiBold(), tx - 4.f, h - 5.f, "XFADE 10 ms", 6.f, C_LCD, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+			nvgSave(vg);
+			nvgTranslate(vg, hx, 0);
+			w = std::max(1.f, tx - hx);
+		}
+		else
+			nvgSave(vg);
 		if (lp >= 0 && lp < n && total) {
 			float x0 = w * c->start[lp] / total, x1 = w * c->end[lp] / total;
 			nvgBeginPath(vg);
@@ -1121,6 +1239,7 @@ struct BrkWave : widget::OpaqueWidget {
 			nvgFill(vg);
 			label(vg, uiBold(), x + 2.f, 5.f, std::to_string(p + 1), 6.5f, col, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		}
+		nvgRestore(vg);
 	}
 };
 
@@ -1264,6 +1383,12 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				if (HHField* y = dynamic_cast<HHField*>(w))
 					if (y->box.pos.equals(rectOf(MAP_FLDS[k].rect).pos) && y->box.size.equals(rectOf(MAP_FLDS[k].rect).size))
 						addTarget(MAP_FLDS[k].name, nullptr, y);
+			if (HHButton* x = dynamic_cast<HHButton*>(w)) // 2.22.0 LOOP FIX
+				if (x->box.pos.equals(rectOf(FIX_BTNS[0].rect).pos) && x->box.size.equals(rectOf(FIX_BTNS[0].rect).size))
+					addTarget(FIX_BTNS[0].name, x, nullptr);
+			if (HHField* y = dynamic_cast<HHField*>(w))
+				if (y->box.pos.equals(rectOf(FIX_FLDS[0].rect).pos) && y->box.size.equals(rectOf(FIX_FLDS[0].rect).size))
+					addTarget(FIX_FLDS[0].name, nullptr, y);
 		}
 	}
 	void addTarget(const std::string& name, HHButton* b, HHField* f) {
@@ -1301,6 +1426,7 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 	int selVoice = -1; // the voice waiting for a pad (by DrumVoice)
 	int chopsSeen = -1;
 	float chopsRest = 0.f;
+	float fixSeenS = -10.f, fixSeenE = -10.f, fixRest = 0.f; // LOOP FIX: START / END
 	float warpSeen = -1.f, warpRest = 0.f;
 	float noteTime = 0.f;
 
@@ -1413,6 +1539,38 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			if (m->warpOn)
 				m->rewarp();
 		});
+		// LOOP FIX (2.22.0): a clean loop of whole bars from the break; START / END move its ends (middle: automatic)
+		HHButton* fix = button(cbl::LOOPFIX, "LOOP FIX", GREY, [=]() {
+			if (!m)
+				return;
+			m->fixOn = !m->fixOn;
+			m->refix();
+		});
+		fix->colOf = [=]() { return m && m->fixOn ? nvgRGB(0x3f, 0x9a, 0x4e) : GREY; };
+		fix->lit = [=]() { return m && m->fixOn; };
+		HHField* fb = at<FitField>(cbl::LBARS);
+		fb->value = [=]() {
+			int b = m ? m->fixBars : 2;
+			return string::f("%d BAR%s", b, b == 1 ? "" : "S");
+		};
+		fb->count = []() { return 4; };
+		fb->current = [=]() {
+			int b = m ? m->fixBars : 2;
+			return b <= 1 ? 0 : b == 2 ? 1 : b == 4 ? 2 : 3;
+		};
+		fb->item = [](int i) {
+			int b = ChopBreak::fixBarsOf(i);
+			return string::f("%d bar%s (the loop's length, from the tempo)", b, b == 1 ? "" : "s");
+		};
+		fb->choose = [=](int i) {
+			if (!m || ChopBreak::fixBarsOf(i) == m->fixBars)
+				return;
+			m->fixBars = ChopBreak::fixBarsOf(i);
+			if (m->fixOn)
+				m->refix();
+		};
+		knobS(cbl::LSTART, M::LSTART_PARAM);
+		knobS(cbl::LEND, M::LEND_PARAM);
 		knobS(cbl::CHOPSK, M::CHOPS_PARAM);
 		// the pads: tap = play; with a voice waiting = that voice plays this chop
 		const float* PD[16] = {cbl::PAD0, cbl::PAD1, cbl::PAD2, cbl::PAD3, cbl::PAD4, cbl::PAD5, cbl::PAD6, cbl::PAD7,
@@ -1593,6 +1751,8 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
 				mapCtls(this, mm, ChopBreak::BTN_PARAM, MAP_BTNS, 21, ChopBreak::FLD_PARAM, MAP_FLDS, 3, &mm->mapCode);
+			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
+				mapCtls(this, mm, ChopBreak::LFIX_BTN_PARAM, FIX_BTNS, 1, ChopBreak::LBARS_FLD_PARAM, FIX_FLDS, 1, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;
@@ -1618,6 +1778,21 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 							warpRest = 0.1f;
 					}
 				}
+			}
+			// LOOP FIX: START / END, when they rest a moment on a new place, the break is read and fixed anew
+			float fs = m->params[ChopBreak::LSTART_PARAM].getValue(), fe = m->params[ChopBreak::LEND_PARAM].getValue();
+			if (fs != fixSeenS || fe != fixSeenE) {
+				if (fixSeenS > -9.f)
+					fixRest = 0.4f;
+				fixSeenS = fs;
+				fixSeenE = fe;
+			}
+			if (fixRest > 0.f) {
+				fixRest -= APP->window->getLastFrameDuration();
+				if (fixRest <= 0.f && m->loader->busy)
+					fixRest = 0.1f;
+				else if (fixRest <= 0.f && m->fixOn)
+					m->refix();
 			}
 			// CHOPS: when it rests a moment on a new number, the break is cut anew
 			int want = m->chopsWanted();

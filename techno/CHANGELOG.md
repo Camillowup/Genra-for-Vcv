@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0 (8 Dec 2026, test build, no release)
+
+- **Page SONG, for MIDI-MAP (APC mini mk2):** **UNDO PART** takes back the pad the last part key made (up to 6 steps;
+  the part's pad before it plays on), **CLEAR SONG** empties the whole page – all 64 pads and the song list – to start
+  anew (GENRA TECHNO plays on; UNDO brings it back). No keys on the panel; on the APC beside OUTRO.
+
 ## 2.8.1 (6 Dec 2026, test build, no release)
 
 - **MAP-X, APC mini mk2:** TAPE STOP in MAKE SONG's place (all eight FX DJ pads in the square).

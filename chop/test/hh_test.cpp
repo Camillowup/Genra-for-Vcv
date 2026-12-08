@@ -441,6 +441,61 @@ int main() {
 			hn += h.mel[s].pitch >= 0;
 		CHECK(hn == 0, "MOTIV: density 0 %% in the HOOK leaves it out (%d notes)", hn);
 	}
+	// ---- LOOP FIX (2.22.0): a break with 0.3 s of quiet noise in front and a cut-off bar behind becomes a clean loop of
+	// whole bars: it starts on the first strong hit, its tempo makes the length exactly the bars, START/END move it
+	{
+		SampleData own;
+		synthBreak(own, 44100.f);
+		float sr = 44100.f;
+		size_t pre = (size_t) (0.3f * sr);
+		SampleData d;
+		d.sampleRate = sr;
+		uint32_t x = 7;
+		for (size_t i = 0; i < pre; i++) {
+			x = x * 1664525u + 1013904223u;
+			d.L.push_back(((x >> 9) / 8388608.f - 1.f) * 0.004f);
+		}
+		for (size_t i = 0; i < own.frames(); i++)
+			d.L.push_back(own.L[i]);
+		for (size_t i = 0; i < own.frames() / 3; i++) // a piece of the next bar
+			d.L.push_back(own.L[i]);
+		size_t before = d.frames();
+		LoopFixInfo info;
+		LoopFix f;
+		f.bars = 2;
+		SampleData a = d;
+		CHECK(loopFix(a, f, info), "LOOP FIX: no loop");
+		printf("LOOP FIX: start +%.3f s, end %.3f s, %d bars at %.1f BPM, %d -> %d frames\n", info.startSec, info.endSec,
+		       info.bars, info.bpm, (int) before, (int) a.frames());
+		CHECK(std::fabs(info.startSec - 0.3f) < 0.03f, "LOOP FIX: start at %.3f s (wanted 0.3)", info.startSec);
+		CHECK(info.endSec < 0.f, "LOOP FIX: nothing cut at the tail");
+		double secs = a.frames() / (double) sr;
+		CHECK(std::fabs(secs - 2 * 4 * 60.0 / info.bpm) < 0.002, "LOOP FIX: %.3f s is not 2 bars at %.1f", secs, info.bpm);
+		CHECK(a.loopBpm == info.bpm && info.bpm > 60.f && info.bpm < 200.f, "LOOP FIX: tempo %.1f", info.bpm);
+		CHECK(info.origPeaks.size() == 512, "LOOP FIX: waveform of the original");
+		ChopSet cs;
+		cs.data = a;
+		analyse(cs, CM_TRANSIENT, BRK_PADS);
+		CHECK(cs.bpm == a.loopBpm, "LOOP FIX: analyse keeps the loop's tempo (%.1f / %.1f)", cs.bpm, a.loopBpm);
+		// START later by half a beat: the loop starts later (on a hit there or the place itself)
+		SampleData b = d;
+		LoopFixInfo ib;
+		f.startAdj = 0.5f;
+		CHECK(loopFix(b, f, ib) && ib.startSec > info.startSec + 0.05f, "LOOP FIX: START did not move (%.3f)", ib.startSec);
+		// 1 bar is half as long as 2
+		SampleData c = d;
+		LoopFixInfo ic;
+		f.startAdj = 0.f;
+		f.bars = 1;
+		CHECK(loopFix(c, f, ic) && std::fabs(c.frames() * 2.0 - a.frames()) < sr * 0.03, "LOOP FIX: 1 bar %d vs 2 bars %d",
+		      (int) c.frames(), (int) a.frames());
+		// silence: no tempo, unchanged
+		SampleData z;
+		z.sampleRate = sr;
+		z.L.assign(44100 * 2, 0.f);
+		LoopFixInfo iz;
+		CHECK(!loopFix(z, f, iz) && z.frames() == 88200, "LOOP FIX: silence changed");
+	}
 	printf(fails ? "%d FAILED\n" : "all good\n", fails);
 	return fails ? 1 : 0;
 }

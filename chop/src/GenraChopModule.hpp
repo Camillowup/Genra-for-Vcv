@@ -31,6 +31,11 @@ struct Loader {
 	enum { EDIT_NONE = -1, EDIT_MOVE, EDIT_DELETE, EDIT_INSERT, EDIT_RESTORE };
 	int editKind = EDIT_NONE;
 	int editIdx = -1; // DELETE: the chop that went (merged into the one before); INSERT: the new chop's number
+	LoopFixInfo fix;      // under m: what LOOP FIX did to the break loaded last (GENRA CHOP BREAK, 2.22.0)
+	void setFix(const LoopFixInfo& i) {
+		std::lock_guard<std::mutex> lk(m);
+		fix = i;
+	}
 	void say(const std::string& s, bool isErr) {
 		std::lock_guard<std::mutex> lk(m);
 		(isErr ? err : status) = s;
@@ -144,14 +149,22 @@ inline void startEdit(std::shared_ptr<Loader> L, const ChopSet* from, std::vecto
 	}).detach();
 }
 
+/** LOOP FIX on the freshly read audio, if asked (worker thread); the Loader keeps what it did. */
+inline void applyFix(std::shared_ptr<Loader> L, SampleData& d, bool on, const LoopFix& lf) {
+	LoopFixInfo info;
+	if (on && !loopFix(d, lf, info))
+		L->say("LOOP FIX: no tempo found, the break stays as it is", true);
+	L->setFix(info);
+}
+
 inline void startLoad(std::shared_ptr<Loader> L, std::string path, int mode, bool keepPattern, int count = DEFAULT_CHOPS,
-                      WarpCfg w = WarpCfg()) {
+                      WarpCfg w = WarpCfg(), bool fixOn = false, LoopFix lf = LoopFix()) {
 	L->busy = true;
 	L->keepPattern = keepPattern;
 	L->keepMove = false;
 	L->editKind = Loader::EDIT_NONE;
 	L->say("loading " + path, false);
-	std::thread([L, path, mode, count, w]() {
+	std::thread([L, path, mode, count, w, fixOn, lf]() {
 		ChopSet* cs = new ChopSet();
 		std::string err;
 		bool ok = false;
@@ -162,6 +175,7 @@ inline void startLoad(std::shared_ptr<Loader> L, std::string path, int mode, boo
 			if (ok) {
 				cs->data.path = path;
 				cs->data.name = system::getStem(path);
+				applyFix(L, cs->data, fixOn, lf);
 				analyse(*cs, mode, count);
 				L->say(string::f("analysed: %d chops, %.1f s, %.1f BPM", cs->info.count, cs->data.frames() / cs->data.sampleRate,
 				                 cs->bpm),
@@ -567,6 +581,9 @@ struct GenraChop : Module {
 		MOTIV_OCT_PARAM,
 		// 2.15.0: BARS, the pattern's length (0: 1 bar, 0.5: 2, 1: 4 – a field, also by MIDI-MAP)
 		BARS_PARAM,
+		// 2.22.0 (8 Dec 2026): the SONG page's UNDO PART and CLEAR SONG (buttons for MIDI-MAP, no keys on the panel)
+		UPART_PARAM,
+		CSONG_PARAM,
 		ALL_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, ROWCV_INPUT, PADCV_INPUT, NEXT_INPUT, PREV_INPUT, NUM_INPUTS };
@@ -807,7 +824,9 @@ struct GenraChop : Module {
 			configSwitch(BARS_PARAM, 0.f, 1.f, 1.f, "Pattern length (BARS)", {"1 bar", "", "2 bars", "", "4 bars"});
 			paramQuantities[BARS_PARAM]->snapEnabled = false;
 			paramQuantities[BARS_PARAM]->randomizeEnabled = false;
-			for (int i : {NEWCHOP_PARAM, LOCKALL_PARAM, SLOOP_PARAM})
+			configButton(UPART_PARAM, "UNDO PART (the pad the last part button made is empty again, 6 steps)");
+			configButton(CSONG_PARAM, "CLEAR SONG (all pads and the song list empty; UNDO brings them back)");
+			for (int i : {NEWCHOP_PARAM, LOCKALL_PARAM, SLOOP_PARAM, UPART_PARAM, CSONG_PARAM})
 				paramQuantities[i]->randomizeEnabled = false;
 		}
 		configSwitch(PAGE_PARAM, 0.f, 1.f, 0.f, "Page", {"MAIN", "SONG"});

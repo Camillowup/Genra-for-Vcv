@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.22.0 (8 Dec 2026, test build, no release)
+- **BREAK: LOOP FIX.** Makes a clean loop from an inexact break when it is loaded: it starts on the first strong hit,
+  ends after 1 / 2 / 4 / 8 bars (field BARS) by the break's tempo, the rest is cut away, ~10 ms crossfade at the seam.
+  The loop's tempo is set so it is exactly those bars (WARP then stretches it onto GENRA CHOP's tempo). **START** and
+  **END** (middle: automatic) move the marks S and E up to a beat either way, onto a hit near there. The waveform shows
+  the cut parts greyed (CUT), the display's third line the correction. Saved with the patch; MIDI-MAP and LEARN.
+- **Page SONG, for MIDI-MAP (APC mini mk2):** **UNDO PART** takes back the pad the last part button made (up to 6
+  steps; the part's pad before it plays on), **CLEAR SONG** empties the whole page – all 64 pads and the song list –
+  to start anew (GENRA CHOP plays on; UNDO brings it back). No keys on the panel; on the APC beside OUTRO.
+
 ### GENRA CHOP 2.21.0 (6 Dec 2026, test build, no release)
 - **8 new styles, ERA LEFTFIELD:** Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill 'n' Bass, Breakcore,
   Ambient Techno.

@@ -17,6 +17,7 @@ struct SampleData {
 	std::vector<float> L, R; // R empty: mono
 	float sampleRate = 44100.f;
 	std::string path, name;
+	float loopBpm = 0.f; // 2.22.0 LOOP FIX: the loop's tempo (its length is whole bars); 0: found by findTempo
 	size_t frames() const { return L.size(); }
 };
 
@@ -73,6 +74,26 @@ void makeWarped(const ChopSet& orig, SampleData&& audio, double ratio, int how, 
 void recut(ChopSet& cs, std::vector<size_t> starts);
 /** The quietest point within 5 ms of `at` (a cut there does not click). */
 size_t nearZero(const SampleData& d, size_t at);
+// ---------------------------------------------------------------- LOOP FIX (2.22.0, GENRA CHOP BREAK)
+/** What LOOP FIX is asked for: the length in bars (1, 2, 4, 8), START and END (-1..1, 0: automatic; a beat either way,
+ *  on a hit near there). */
+struct LoopFix {
+	int bars = 2;
+	float startAdj = 0.f, endAdj = 0.f;
+};
+/** What LOOP FIX did (for the display): where the loop sits in the original, the correction, the loop's tempo. */
+struct LoopFixInfo {
+	bool done = false;
+	float startSec = 0.f, endSec = 0.f; // START moved by (+: cut at the head), END by (-: cut at the tail), seconds
+	float headFrac = 0.f, tailFrac = 0.f; // what was cut, as parts of the original's length
+	float bpm = 0.f;
+	int bars = 0;
+	std::vector<float> origPeaks; // the original's waveform (512 parts)
+};
+/** A clean loop from an inexact sample: from the first strong hit, whole bars long by its tempo, the rest cut away,
+ *  ~10 ms crossfade at the seam; d.loopBpm is set so the loop is exactly `bars` long. False (d unchanged): no tempo. */
+bool loopFix(SampleData& d, const LoopFix& f, LoopFixInfo& info);
+
 /** The waveform for the display. */
 void computePeaks(ChopSet& cs);
 /** The chords and the key again (after the cut is the same but e.g. nothing else changed): part of analyse(). */

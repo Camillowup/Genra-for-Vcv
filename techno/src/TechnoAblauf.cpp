@@ -597,9 +597,62 @@ struct SongPage : widget::Widget {
 		}
 		pushUndo();
 		int at = makeVariant(part, random::u32(), have >= 0);
-		if (at >= 0)
+		if (at >= 0) {
+			partHist.push_back({at, mod->pads[at].name});
+			while ((int) partHist.size() > 6)
+				partHist.pop_front();
 			padTap(at);
+		}
 	}
+	/** UNDO PART (8 Dec 2026, Bastian; APC mini): the pad the last part key made is empty again, up to 6 steps back.
+	 *  The part's pad before it (or the first TECHNO pad) plays on. UNDO brings it back. */
+	std::deque<std::pair<int, std::string>> partHist; // the pads the part keys made, the newest last
+	void undoPart() {
+		while (mod && !partHist.empty()) {
+			int i = partHist.back().first;
+			std::string name = partHist.back().second;
+			partHist.pop_back();
+			if (i < 0 || i >= 64 || !mod->pads[i].used || mod->pads[i].name != name || mod->pads[i].part < 0)
+				continue; // cleared or overwritten since
+			int part = mod->pads[i].part;
+			bool wasOn = mod->lastPad == i;
+			pushUndo();
+			mod->pads[i] = Pad();
+			armed = 0;
+			mod->dirty = true;
+			if (wasOn) {
+				mod->lastPad = -1;
+				int back = -1;
+				for (int k = 0; k < 64; k++)
+					if (mod->pads[k].used && mod->pads[k].part == part)
+						back = k;
+				for (int k = 0; k < 64 && back < 0; k++)
+					if (mod->pads[k].used && mod->pads[k].part < 0)
+						back = k;
+				if (back >= 0)
+					padTap(back);
+			}
+			return;
+		}
+	}
+	/** CLEAR SONG (8 Dec 2026, Bastian; APC mini): the whole page empty, all 64 pads and the song list, to start anew.
+	 *  GENRA TECHNO plays on with its pattern. UNDO brings it all back. */
+	void clearSong() {
+		if (!mod)
+			return;
+		pushUndo();
+		for (int i = 0; i < 64; i++)
+			mod->pads[i] = Pad();
+		mod->rows.clear();
+		mod->lastPad = -1;
+		mod->selRow = 0;
+		armed = 0;
+		partHist.clear();
+		hp(TechnoAblauf::ROW_PARAM).setValue(0.f);
+		syncKnobs();
+		mod->dirty = true;
+	}
+	float lastUPart = 0.f, lastCSong = 0.f; // UNDO PART / CLEAR SONG: GENRA TECHNO's params (MIDI-MAP), their edges
 
 	bool btnsMapped = false;
 	SongPage(GenraTechno* h, Vec size) {
@@ -1208,6 +1261,15 @@ struct SongPage : widget::Widget {
 		}
 		if (!mod)
 			return;
+		if (host) { // UNDO PART and CLEAR SONG (8 Dec 2026): no keys on the panel, MIDI-MAP presses them
+			float u = host->params[GenraTechno::UPART_PARAM].getValue(), c = host->params[GenraTechno::CSONG_PARAM].getValue();
+			if (u >= 0.5f && lastUPart < 0.5f)
+				undoPart();
+			if (c >= 0.5f && lastCSong < 0.5f)
+				clearSong();
+			lastUPart = u;
+			lastCSong = c;
+		}
 		float dt = APP->window->getLastFrameDuration();
 		GenraTechno* g = gm();
 		if (jumpTo >= 0 && (!g || !g->running.load() || g->pubRow.load() == jumpTo))

@@ -601,9 +601,61 @@ struct ChopAblauf : Module {
 			s.part = part;
 			s.family = slots[orig].family;
 			s.name = string::f("%s %d", PART_NAMES[part], countPart(s.family, part));
+			partHist.push_back({dst, s.name});
+			if ((int) partHist.size() > PART_UNDO_MAX)
+				partHist.erase(partHist.begin());
 		}
 		playPad(dst);
 		return "";
+	}
+	/** UNDO PART (8 Dec 2026, Bastian; APC mini): the pad the last part button made is empty again, up to 6 steps back.
+	 *  The part's pad before it (or the family's original) plays on. UNDO brings it back. */
+	static constexpr int PART_UNDO_MAX = 6;
+	std::vector<std::pair<int, std::string>> partHist; // the pads the part buttons made, the newest last
+	std::string undoPart() {
+		while (!partHist.empty()) {
+			int i = partHist.back().first;
+			std::string name = partHist.back().second;
+			partHist.pop_back();
+			if (i < 0 || i >= SLOTS || !slots[i].used || slots[i].name != name || slots[i].part < 0)
+				continue; // cleared or overwritten since
+			int fam = slots[i].family, part = slots[i].part;
+			bool wasOn = playSlot.load() == i || queuedSlot.load() == i || selSlot.load() == i;
+			clearSlot(i);
+			if (wasOn) {
+				int back = -1;
+				for (int k = 0; k < SLOTS; k++)
+					if (slots[k].used && slots[k].family == fam && slots[k].part == part)
+						back = k;
+				if (back < 0)
+					back = originalOf(fam);
+				if (back >= 0)
+					playPad(back);
+				else
+					selSlot = -1;
+			}
+			return string::f("%s taken back (UNDO brings it back)", name.c_str());
+		}
+		return "No part to take back";
+	}
+	/** CLEAR SONG (8 Dec 2026, Bastian; APC mini): the whole page empty, all 64 pads and the song list, to start anew.
+	 *  GENRA CHOP plays on with its pattern. UNDO brings it all back. */
+	std::string clearSong() {
+		snapshot();
+		{
+			std::lock_guard<std::mutex> lk(dataM);
+			for (Slot& s : slots)
+				s = Slot();
+			rows.clear();
+			families = 0;
+		}
+		selSlot = -1;
+		selRow = 0;
+		queuedSlot = -1;
+		partHist.clear();
+		clearArmed = false;
+		clearAllArmed = 0.f;
+		return "Song cleared: all pads and the song list (UNDO brings them back)";
 	}
 	/** MAKE SONG: the form from the selected family: variations that are there, the missing ones made. */
 	/** UI thread (6 Dec 2026): tracks made anew in GENRA CHOP while a pad plays go onto that pad (shaped as its part),
@@ -1875,6 +1927,18 @@ void buildSongPage(widget::Widget* page, GenraChop* host, const uint32_t* code,
 				base->say(m->makeVariation(p));
 		}, string::f("part%d", p), 13 + p);
 		b->fontSize = 7.f;
+	}
+	// UNDO PART and CLEAR SONG (8 Dec 2026): no keys on the panel, for MIDI-MAP (MAP-X: the APC mini's part square)
+	for (int k = 0; k < 2; k++) {
+		EdgeWatch* w = new EdgeWatch;
+		w->module = host;
+		w->pid = k == 0 ? G::UPART_PARAM : G::CSONG_PARAM;
+		w->code = code;
+		w->act = [=]() {
+			if (m)
+				base->say(k == 0 ? m->undoPart() : m->clearSong());
+		};
+		page->addChild(w);
 	}
 	button(hhl::S_MAKE, "MAKE SONG", C_RED, [=]() {
 		if (m)

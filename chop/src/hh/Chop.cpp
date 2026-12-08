@@ -532,8 +532,135 @@ void analyse(ChopSet& cs, int mode, int count) {
 	std::vector<float> m = monoOf(cs.data);
 	cut(cs, m);
 	computePeaks(cs);
-	cs.bpm = findTempo(cs.data);
+	cs.bpm = cs.data.loopBpm > 0.f ? cs.data.loopBpm : findTempo(cs.data);
 	analyseChops(cs, m);
+}
+
+// ---------------------------------------------------------------- LOOP FIX (2.22.0)
+bool loopFix(SampleData& d, const LoopFix& f, LoopFixInfo& info) {
+	info = LoopFixInfo();
+	size_t n = d.frames();
+	float sr = d.sampleRate;
+	if (n < (size_t) (0.5f * sr) || sr <= 0.f)
+		return false;
+	float bpm = findTempo(d);
+	if (!(bpm > 0.f))
+		return false;
+	std::vector<float> m = monoOf(d);
+	// the hits: where the loudness (blocks of 256) rises steeply
+	const size_t HOP = 256;
+	size_t nb = n / HOP;
+	if (nb < 4)
+		return false;
+	std::vector<float> e(nb, 0.f), o(nb, 0.f);
+	for (size_t k = 0; k < nb; k++) {
+		double a = 0.0;
+		for (size_t i = k * HOP; i < (k + 1) * HOP; i++)
+			a += (double) m[i] * m[i];
+		e[k] = (float) std::sqrt(a / HOP);
+	}
+	float maxO = 0.f;
+	for (size_t k = 1; k < nb; k++) {
+		o[k] = std::max(0.f, e[k] - e[k - 1]);
+		maxO = std::max(maxO, o[k]);
+	}
+	if (maxO <= 0.f)
+		return false;
+	std::vector<size_t> hits;
+	std::vector<float> hitO;
+	size_t gap = (size_t) (0.05f * sr / HOP) + 1, lastK = 0;
+	for (size_t k = 1; k + 1 < nb; k++) {
+		if (o[k] < 0.12f * maxO || o[k] < o[k - 1] || o[k] <= o[k + 1])
+			continue;
+		if (!hits.empty() && k - lastK < gap)
+			continue;
+		size_t at = (k - 1) * HOP; // the rise starts in the block before
+		hits.push_back(nearZero(d, at));
+		hitO.push_back(o[k]);
+		lastK = k;
+	}
+	if (hits.empty())
+		return false;
+	size_t autoStart = hits[0];
+	for (size_t i = 0; i < hits.size(); i++)
+		if (hitO[i] >= 0.4f * maxO) {
+			autoStart = hits[i];
+			break;
+		}
+	double beat = 60.0 / bpm * sr;
+	int bars = f.bars == 1 || f.bars == 2 || f.bars == 4 || f.bars == 8 ? f.bars : 2;
+	double len = bars * 4.0 * beat;
+	// a hit near `target` (within a quarter beat), else the target
+	auto snap = [&](double target) {
+		size_t best = (size_t) std::max(0.0, target);
+		double bestD = beat * 0.25;
+		for (size_t h : hits) {
+			double dd = std::fabs((double) h - target);
+			if (dd < bestD) {
+				bestD = dd;
+				best = h;
+			}
+		}
+		return best;
+	};
+	float sa = std::max(-1.f, std::min(1.f, f.startAdj)), ea = std::max(-1.f, std::min(1.f, f.endAdj));
+	size_t start = std::fabs(sa) < 0.02f ? autoStart : snap(autoStart + sa * beat);
+	start = std::min(start, n - 1);
+	double endT = start + len;
+	size_t end;
+	if (std::fabs(ea) < 0.02f)
+		end = (size_t) std::llround(std::min((double) n, endT));
+	else
+		end = snap(endT + ea * beat);
+	end = std::min(end, n);
+	size_t minLen = (size_t) (beat * 0.25);
+	if (end < start + minLen)
+		end = std::min(n, start + minLen);
+	if (end <= start + 16)
+		return false;
+	// the original's waveform for the display (the cut parts are shown greyed)
+	info.origPeaks.assign(512, 0.f);
+	for (size_t i = 0; i < n; i++) {
+		size_t b = i * 512 / n;
+		info.origPeaks[b] = std::max(info.origPeaks[b], std::fabs(m[i]));
+	}
+	float pk = 0.f;
+	for (float v : info.origPeaks)
+		pk = std::max(pk, v);
+	if (pk > 0.f)
+		for (float& v : info.origPeaks)
+			v /= pk;
+	// the loop, ~10 ms crossfade at the seam: its end flows into what came before its start
+	size_t L = end - start;
+	bool st = d.R.size() == n;
+	SampleData out;
+	out.sampleRate = sr;
+	out.path = d.path;
+	out.name = d.name;
+	out.L.assign(d.L.begin() + start, d.L.begin() + end);
+	if (st)
+		out.R.assign(d.R.begin() + start, d.R.begin() + end);
+	size_t xf = std::min((size_t) (0.01f * sr), L / 4);
+	for (size_t i = 0; i < xf; i++) {
+		float a = (float) (i + 1) / (float) (xf + 1);
+		float go = std::cos(a * 1.5707963f), come = std::sin(a * 1.5707963f);
+		size_t at = L - xf + i;
+		bool pre = start >= xf;
+		size_t src = pre ? start - xf + i : 0;
+		out.L[at] = out.L[at] * go + (pre ? d.L[src] * come : 0.f);
+		if (st)
+			out.R[at] = out.R[at] * go + (pre ? d.R[src] * come : 0.f);
+	}
+	out.loopBpm = (float) (bars * 4.0 * 60.0 / (L / (double) sr));
+	info.done = true;
+	info.startSec = (float) (start / (double) sr);
+	info.endSec = (float) (((double) end - (double) n) / sr);
+	info.headFrac = (float) (start / (double) n);
+	info.tailFrac = (float) ((n - end) / (double) n);
+	info.bpm = out.loopBpm;
+	info.bars = bars;
+	d = std::move(out);
+	return true;
 }
 
 size_t nearZero(const SampleData& d, size_t at) {

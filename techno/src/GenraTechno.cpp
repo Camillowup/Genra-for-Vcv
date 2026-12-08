@@ -141,6 +141,10 @@ GenraTechno::GenraTechno() {
 	configSwitch(PAGE_PARAM, 0.f, 1.f, 0.f, "Page", {"MAIN", "SONG"});
 	paramQuantities[PAGE_PARAM]->randomizeEnabled = false;
 	songConfig(this, S_ROW_PARAM);
+	configButton(UPART_PARAM, "UNDO PART (the pad the last part key made is empty again, 6 steps; for MIDI-MAP)");
+	paramQuantities[UPART_PARAM]->randomizeEnabled = false;
+	configButton(CSONG_PARAM, "CLEAR SONG (all pads and the song list empty; UNDO brings them back; for MIDI-MAP)");
+	paramQuantities[CSONG_PARAM]->randomizeEnabled = false;
 	configButton(S_LIVE_PARAM, "SONG page: LIVE (as LIVE SONG; for MIDI-MAP)");
 	paramQuantities[S_LIVE_PARAM]->randomizeEnabled = false;
 	configInput(NEXT_INPUT, "Next song row (trigger, at the next bar)");
@@ -2107,3 +2111,4 @@ Model* modelGenraTechno = createModel<GenraTechno, GenraTechnoWidget>("GenraTech
 
 // MAP-X's ready-made map (shared/src/mapx/MapX.cpp: X_SONG, the Launchpad's ABLAUF keys) counts on this id
 static_assert(GenraTechno::S_ROW_PARAM == 61, "GENRA TECHNO's page SONG params moved: update MAP-X's X_SONG");
+static_assert(GenraTechno::UPART_PARAM == 95 && GenraTechno::CSONG_PARAM == 96, "update MAP-X's X_UPART / X_CSONG");

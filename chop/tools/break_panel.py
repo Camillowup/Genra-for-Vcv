@@ -113,8 +113,16 @@ for k, w in bw:
         rect(x, 43.2, w, 5.2, "#55534f", 0.6)
     comp(k, x, 43.2, w, 5.2)
     x += w + 1.0
-comp("CHOPSK", W - 30.0, 45.8)
-text(W - 30.0 + 4.8, 46.4, "CHOPS", 1.3, CREAM, 700, "start")
+# 2.22.0 (8 Dec 2026, sketch Project-2501 entwuerfe/break-loopfix): LOOP FIX, its BARS field, START and END (middle:
+# automatic), then CHOPS
+x += 0.0
+comp("LOOPFIX", x, 43.2, 16.0, 5.2)
+x += 17.0
+rect(x, 43.2, 12.0, 5.2, "#55534f", 0.6)
+comp("LBARS", x, 43.2, 12.0, 5.2)
+for name, kx, label in (("LSTART", W - 44.4, "START"), ("LEND", W - 29.4, "END"), ("CHOPSK", W - 15.4, "CHOPS")):
+    comp(name, kx, 45.8)
+    text(kx + 3.6, 46.4, label, 1.3, CREAM, 700, "start")
 # pads and voices in one: 2 rows of 8 pads, under every column one drum voice (GENRA CHOP's order of the drum jacks)
 VX, VW = 3.0, 88.0
 rect(VX, 51.4, VW, 41.0, SECTION, 1.2, EDGE, 0.4)
@@ -240,7 +248,7 @@ if "--preview" in sys.argv:
             if k.endswith(("_IN", "_OUT")):
                 e(f'<circle cx="{v[0]}" cy="{v[1]}" r="3.9" fill="#1e1d1c" stroke="#c9c4b6" stroke-width="0.6"/><circle cx="{v[0]}" cy="{v[1]}" r="1.6" fill="#000"/>')
             else:
-                r = 4.2 if k.startswith("M") else (2.4 if k == "CHOPSK" else 3.3)
+                r = 4.2 if k.startswith("M") else (2.4 if k in ("CHOPSK", "LSTART", "LEND") else 3.3)
                 e(f'<circle cx="{v[0]}" cy="{v[1]}" r="{r}" fill="#2e2d2b"/><circle cx="{v[0]}" cy="{v[1]}" r="{r * 0.86}" fill="{GRAPH}"/><rect x="{v[0] - 0.3}" y="{v[1] - r * 0.84}" width="0.6" height="{r * 0.62}" rx="0.3" fill="{CREAM}"/>')
             continue
         x, y, w, h = v

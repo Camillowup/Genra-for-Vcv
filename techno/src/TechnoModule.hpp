@@ -92,6 +92,9 @@ struct GenraTechno : Module {
 		MOTIV_OCT_PARAM,
 		// 2.4.0: BARS, the pattern's length (0: 1 bar, 0.5: 2, 1: 4 – a field, also by MIDI-MAP)
 		BARS_PARAM,
+		// 2.9.0 (8 Dec 2026): the page SONG's UNDO PART and CLEAR SONG (buttons for MIDI-MAP, no keys on the panel)
+		UPART_PARAM,
+		CSONG_PARAM,
 		NUM_PARAMS
 	};
 	enum InputId { CLK_INPUT, RST_INPUT, RUN_INPUT, NEW_INPUT, BUILD_INPUT, DROP_INPUT, ENERGY_INPUT, EVOLVE_INPUT,
