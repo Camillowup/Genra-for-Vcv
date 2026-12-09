@@ -408,7 +408,7 @@ cables, and the tempo from GENRA CHOP.
   effect, measured in `test/fx_test.cpp`); LOW CUT, TAPE STOP and BACKSPIN are quieter on purpose, echoes and reverb
   add on top. The presets "Spaced Out" and "Robot Talk" were tamed a little.
 
-## BREAK: a drum break to load and mangle (36 HP)
+## BREAK: a drum break to load, mangle and perform (48 HP)
 
 ![BREAK](../docs/readme/chop/break.jpg)
 
@@ -453,9 +453,33 @@ meanwhile); **RATE** next to it: 1/8, 1/8T, 1/16, 1/16T, 1/32, 1/32T, 1/64 (can 
 **STUTTER** (hits 2–4 times in their step, also at the STUT input), **SHUFFLE** (a hit swaps for a similar chop; in
 Loop the step jumps whole beats; every bar's one stays). **NEW** rolls anew, **REVERSE** (on: single hits backwards).
 
+**Slots A–D** (in the row under the waveform): four breaks. Click a slot to show it; LOAD BREAK (or a WAV dropped on
+the module) loads into it, right-click empties it. The waveform, the pads and the voices are the shown slot's. With more
+than one slot in use, all of them are warped to the tempo (x2 and /2 per slot). **STRETCH / SLICE** (next to WARP, per
+slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is slower).
+
+**PERFORM:**
+- **Gestures** (hold): **REPEAT** (repeats the bit since the key, in ROLL's RATE), **DRILL** (the hit stays, the bit after
+  it repeats fast; harder = shorter), **REVERSE** (every beat the beat before it, backwards), **TAPE STOP** (harder =
+  faster), **HALFTIME** (every half bar its first half, half as fast), **GATE** (a gate in ROLL's RATE), **THROW** (the hits
+  cut short and thrown into a big room; let go: the room rings out), **CRUSH** (bits and rate; harder = rougher). They
+  start on the next 16th (right-click › *Gestures at once*); several held chain in the order pressed. Their rate is
+  ROLL's RATE, or CC 1 at the module's own MIDI input.
+- **MORPH:** left: only the break shown; right: every step can come from any slot (the slot per step stays until NEW).
+- **AUTO-CUT:** a layer over the pattern that cuts in on some steps (jumps, stutters, reverses, repeats); 0 = off.
+- **PUNCH:** every hit shorter, with a short fade. **SNARE VARY:** stutters and rolls of a snare (or clap) take other snares
+  of the break, as a drummer would.
+- **PRINT:** records the next bars from bar 1 (as many as the break has, 1–4), saves them as a WAV in the chop folder and
+  loads them into a free slot (all used: the one after the shown one). Press again to cancel.
+- **The grid** (right-click › *MIDI input*, or MAP-X CHOP's Launchpad X Custom 5 / APC mini page 2), from the bottom
+  left, 8 per row: notes 36–51 pads 1–16 (velocity), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
+  PRINT, SNARE VARY, NEW, LOCK, 68–75 ROLL (held), UNDO, WARP, x2, /2, STRETCH/SLICE, LOOP FIX, REVERSE, 76–82 ROLL's
+  RATE, 84–91 AUTO-CUT 0–7, 92–99 MORPH 1–8.
+
 **Jacks:** CLK (16ths), RST; eight trigger inputs (voltage = velocity; without a cable GENRA CHOP's drums); PITCH
 (V/OCT), STUT (gate), ROLL (gate), NEW (trigger). Eight outputs, one voice per jack (mono), and MIX L/R. For GENRA
-CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the break along.
+CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the break along. PERFORM: **MORPH**, **CUT**
+(CV, ±5 V = ± half the knob), **GEST** (1 V REPEAT … 8 V CRUSH, held while the voltage stays).
 
 ## KRATZ: scratching
 
@@ -506,11 +530,13 @@ and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
 - **Novation Launchpad X**, Custom modes on channels 1–4: Custom 1 tracks, Custom 2 song, Custom 3 faders (free),
   **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
-  the bar; the pads light with the hits and a running light).
+  the bar; the pads light with the hits and a running light), **Custom 5 BREAK PERFORM** (channel 5, notes 36–99: the
+  grid of GENRA CHOP BREAK, with lights).
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the
-  square top right holds the six part keys, seven FX DJ pads and MAKE SONG. The 9 faders, the 8 buttons below and the
-  8 on the right are free for LEARN.
+  square top right holds the six part keys, seven FX DJ pads and MAKE SONG. **The top button on the right switches to
+  page 2: the BREAK PERFORM grid** (as on the Launchpad's Custom 5, with colours; the button lights on page 2). The 9
+  faders, the 8 buttons below and the other 7 on the right are free for LEARN.
 
 Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
 CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own

@@ -3,6 +3,26 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.24.0 (9 Dec 2026, test build, no release)
+- **BREAK: PERFORM (48 HP, was 36).** Everything BREAK had stays (pads, voices, PATTERN, MANGLE, LOOP FIX, every jack);
+  old patches load with their break in slot A.
+  - **Four breaks, A–D:** click a slot, then LOAD BREAK (or drop a WAV). The waveform and the pads show the slot
+    chosen; right-click a slot to empty it. With more than one slot in use, every slot is warped to the tempo
+    (x2 and /2 per slot). **STRETCH / SLICE** per slot: SLICE moves only the hits (not stretched; gaps when slower).
+  - **MORPH:** left only the break shown, right every step from any slot (the dice stay until NEW).
+  - **Eight gestures**, held (panel, MIDI or the GEST jack, 1–8 V): REPEAT, DRILL (the hit stays, the bit after it
+    repeats), REVERSE, TAPE STOP, HALFTIME, GATE, THROW (cut hits into a big room, the room rings out), CRUSH. They wait
+    for the next 16th (right-click: at once), several chain in the order pressed, velocity = how hard; their rate is
+    ROLL's RATE (or CC 1 at the own MIDI input). None of them clicks (test/break_fx_test.cpp).
+  - **AUTO-CUT:** a layer over the pattern (0 = off) that cuts in: jumps, stutters, reverses, repeats.
+    **PUNCH:** every hit shorter with a short fade. **SNARE VARY:** stutters and rolls take other snares of the break.
+  - **PRINT:** records the next bars (as many as the break has) from bar 1, saves them as a WAV in the chop folder and
+    loads them into a free slot (all used: the one after the shown one). Press again to cancel.
+  - New jacks **MORPH**, **CUT** (CV), **GEST**; right-click › **MIDI input**: notes 36–99 play the grid below.
+- **MAP-X CHOP: the PERFORM grid** on the **Launchpad X Custom 5** (channel 5, notes 36–99) and on the **APC mini mk2
+  page 2** (its top scene button switches the page): pads 1–16, the gestures, A–D, PRINT, SNARE VARY, NEW, LOCK, ROLL,
+  UNDO, WARP, x2, /2, STRETCH/SLICE, LOOP FIX, REVERSE, the roll rate, AUTO-CUT 0–7 and MORPH 1–8, with lights.
+
 ### GENRA CHOP 2.23.0 (8 Dec 2026, test build, no release)
 - **New module SPLITTER (fractal drums).** Eight voices in GENRA's order without samples: every sound is computed from
   a Julia set, whose picture is on the panel. A click on the big fractal grows a new set (the voices with LOCK stay), a

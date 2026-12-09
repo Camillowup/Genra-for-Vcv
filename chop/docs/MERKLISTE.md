@@ -44,6 +44,10 @@ Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
+2.24.0 (9.12.2026): BREAK PERFORM (48 HP: Plätze A–D, MORPH, 8 Gesten, AUTO-CUT, PUNCH, SNARE VARY, PRINT, STRETCH/SLICE) und
+MAP-X Launchpad Custom 5 / APC Seite 2 – in Rack testen (alte Patches mit BREAK laden? Gesten klickfrei? PRINT, MORPH mit
+Breaks in verschiedenen Tempi, Lichter am Launchpad und APC).
+
 2.14.0 (01.12.2026): Spuranzeige im Display (Variante A) – in Rack testen: stimmen die Spuren mit dem Gehörten
 (D/B/M/P/C, stumme Spur leer, laufender Schritt), Song-Leiste unten (läuft die Marke mit, Klick auf einen Teil springt,
 auch im Stillstand), Text links lesbar (lange Stilnamen werden kleiner).

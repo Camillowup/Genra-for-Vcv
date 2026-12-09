@@ -35,6 +35,7 @@
 #include "../schlag/SchlagLink.hpp"
 #include "../schlag/SchlagDraw.hpp"
 #include "../core/MidiCycle.hpp"
+#include "../core/BreakGrid.hpp"
 #include <osdialog.h>
 #include <algorithm>
 #include <atomic>
@@ -67,6 +68,10 @@ static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D
 static const char* const TYPE_NAME[6] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
 static const char* const TYPE_SHORT[6] = {"MIX", "MPD", "", "LPX", "MPK", "APC"};
 static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
+// 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-perform.png): GENRA CHOP BREAK's PERFORM grid on
+// the Launchpad X's Custom 5 (channel 5, notes 36-99) and on the APC mini mk2's page 2 (its top scene button switches)
+static const int BREAK_CH = 4;
+static const int APC_PAGE_NOTE = 112;
 enum Preset { P_OFF, P_BOTH, P_MIX, P_MPD, P_MIXLPX, P_LPX, NUM_PRESETS }; // (only ever append: saved in patches)
 static const char* const PRESET_NAME[NUM_PRESETS] = {"OFF", "MIDI MIX+MPD 218", "MIDI MIX", "MPD 218",
                                                      "MIDI MIX+LAUNCHPAD X", "LAUNCHPAD X"};
@@ -600,7 +605,8 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 		t.push_back({D_APC, K_CC, (int16_t) (48 + c), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
 	for (int c = 0; c < 8; c++) {
 		t.push_back({D_APC, K_NOTE, (int16_t) (100 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
-		t.push_back({D_APC, K_NOTE, (int16_t) (112 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
+		if (!(chop && 112 + c == APC_PAGE_NOTE)) // GENRA CHOP: the top one switches to page 2 (BREAK PERFORM)
+			t.push_back({D_APC, K_NOTE, (int16_t) (112 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
 	}
 }
 
@@ -821,6 +827,8 @@ struct MapX : Module {
 	std::atomic<bool> isLpx[NDEV]; // the place is a Launchpad X: its messages carry the channel (set on the UI thread)
 	// Launchpad Custom 4: the pads pressed (bit = note - 36), for the UI thread (SCHLAG DRAW)
 	std::atomic<uint64_t> stepTaps{0};
+	std::atomic<bool> isApc[NDEV];   // the place is an APC mini mk2 (set on the UI thread)
+	std::atomic<bool> apcPage2[NDEV]; // its page 2: the pads play BREAK's grid
 	int stepBase = 0; // the first step of the half shown (UI thread)
 
 	// the table of the audio thread (two buffers; the UI thread fills the other one and swaps)
@@ -881,6 +889,8 @@ struct MapX : Module {
 		for (int d = 0; d < NDEV; d++) {
 			midiIn[d].setChannel(-1);
 			isLpx[d].store(false);
+			isApc[d].store(false);
+			apcPage2[d].store(false);
 			midicycle::add(&midiIn[d]);
 		}
 		std::memset(ledSent, 0xff, sizeof(ledSent));
@@ -1010,6 +1020,24 @@ struct MapX : Module {
 				if (lpx && ch == STEP_CH && msg.bytes[1] >= 36 && msg.bytes[1] < 100) {
 					if (on)
 						stepTaps.fetch_or(1ull << (msg.bytes[1] - 36));
+				}
+				// BREAK PERFORM: Launchpad Custom 5, APC page 2 (its top scene button switches the page)
+				if (lpx && ch == BREAK_CH && msg.bytes[1] >= 36 && msg.bytes[1] < 100) {
+					if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+						bh->push(msg.bytes[1] - 36, on ? msg.bytes[2] : 0);
+					return;
+				}
+				if (isApc[d].load(std::memory_order_relaxed)) {
+					if (msg.bytes[1] == APC_PAGE_NOTE) {
+						if (on)
+							apcPage2[d].store(!apcPage2[d].load());
+						return;
+					}
+					if (apcPage2[d].load(std::memory_order_relaxed) && msg.bytes[1] < 64) {
+						if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+							bh->push(msg.bytes[1], on ? msg.bytes[2] : 0);
+						return;
+					}
 				}
 			} break;
 			case 0xb:
@@ -1435,6 +1463,10 @@ struct MapX : Module {
 			if (g)
 				for (const Led& e : *L)
 					led(d, (uint8_t) (0x90 | e.ch), (uint8_t) (36 + 8 * e.row + e.col), stateCol(g, e), full);
+		// Custom 5: BREAK PERFORM's grid
+		if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+			for (int cell = 0; cell < 64; cell++)
+				led(d, (uint8_t) (0x90 | BREAK_CH), (uint8_t) (36 + cell), bh->colour(cell), full);
 		// Custom 4: SCHLAG DRAW's steps, the half that plays, the step playing brighter
 		schlagdraw::SchlagDraw* dm = drawModule();
 		if (!dm)
@@ -1450,6 +1482,15 @@ struct MapX : Module {
 			}
 	}
 	void ledsApc(int d, Module* g, bool full) {
+		// page 2 (BREAK PERFORM): the grid's colours, the page button lit
+		bool p2 = apcPage2[d].load();
+		led(d, 0x90, (uint8_t) APC_PAGE_NOTE, p2 ? 1 : 0, full);
+		if (p2) {
+			breakgrid::Host* bh = breakgrid::Registry::get().first();
+			for (int n = 0; n < 64; n++)
+				led(d, 0x96, (uint8_t) n, bh ? bh->colour(n) : 0, full);
+			return;
+		}
 		// every pad of the map: its colour (the APC keeps none); the states as on the Launchpad (on 100 %, off 10 %)
 		uint8_t want[64][2];
 		std::memset(want, 0, sizeof(want));
@@ -1488,6 +1529,7 @@ struct MapX : Module {
 		for (int d = 0; d < NDEV; d++) {
 			devType[d] = typeOf(d);
 			isLpx[d].store(devType[d] == D_LPX);
+			isApc[d].store(devType[d] == D_APC);
 		}
 		// the main module (Umbau 2026): the package's own first (GENRA CHOP in MAP-X CHOP, GENRA TECHNO in MAP-X TECHNO),
 		// else the other one, each with its own ready-made map

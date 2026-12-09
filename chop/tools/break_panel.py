@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""GENRA CHOP BREAK's panel (36 HP, 2.7.0): a drum break loaded, cut and played on the drums of GENRA CHOP (or on its
+"""GENRA CHOP BREAK's panel (48 HP since 2.24.0, 9 Dec 2026: PERFORM, the slots A-D, STRETCH/SLICE; was 36 HP): a drum break loaded, cut and played on the drums of GENRA CHOP (or on its
 own trigger inputs), as it is or mangled; in GENRA CHOP's look.
 
 Header: TUNE, DRIVE, LEVEL. LCD, PLAY (Hits / Loop / Chop) and MIX (layer / replace the kit). The waveform with the chops
 in the colours of their drum voices, the row for loading and cutting under it. Pads and voices in one section (2 x 8
 pads, a voice button and level under every column), PATTERN (LOCK, UNDO, CLEAR, COPY, PASTE, SAVE, ROLL with RATE),
-MANGLE (PITCH, DECAY, STUTTER, SHUFFLE, NEW, REVERSE). Jacks: clock, reset, eight triggers, CV; eight voices, the mix.
+MANGLE (PITCH, DECAY, STUTTER, SHUFFLE, NEW, REVERSE), PERFORM (8 gestures, MORPH, AUTO-CUT, PUNCH, SNARE VARY,
+PRINT). Jacks: clock, reset, eight triggers, CV; eight voices, the mix; MORPH, CUT, GEST.
 
 Writes res/ChopBreak.svg (all text as paths, Inter) and src/ChopBreakLayout.hpp (positions in Rack pixels). The LCD,
 the fields, the buttons and the pads are drawn by the module. Every printed text is checked against every other.
@@ -19,7 +20,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HP = 36
+HP = 48
 W = HP * 5.08
 H = 128.5
 PX = 75 / 25.4
@@ -106,10 +107,10 @@ comp("MIX", W * 0.62 + 0.5, 21.6, W * 0.38 - 3.5, 6.0)
 rect(3, 29.6, W - 6, 20.0, GRAPH, 1.0)
 rect(4.2, 30.6, W - 8.4, 11.6, "#2a2928", 0.4)
 comp("WAVE", 4.2, 30.6, W - 8.4, 11.6)
-bw = [("LOAD", 26.0), ("CMODE", 20.0), ("WARP", 11.0), ("WBPM", 22.0), ("WX2", 7.0), ("WD2", 7.0)]
+bw = [("LOAD", 26.0), ("CMODE", 20.0), ("WARP", 11.0), ("WSTR", 14.0), ("WBPM", 22.0), ("WX2", 7.0), ("WD2", 7.0)]
 x = 4.2
 for k, w in bw:
-    if k == "CMODE":
+    if k in ("CMODE", "WSTR"):
         rect(x, 43.2, w, 5.2, "#55534f", 0.6)
     comp(k, x, 43.2, w, 5.2)
     x += w + 1.0
@@ -120,6 +121,9 @@ comp("LOOPFIX", x, 43.2, 16.0, 5.2)
 x += 17.0
 rect(x, 43.2, 12.0, 5.2, "#55534f", 0.6)
 comp("LBARS", x, 43.2, 12.0, 5.2)
+x += 14.0
+for i in range(4):
+    comp(f"SLOT{i}", x + i * 7.0, 43.2, 6.2, 5.2)
 for name, kx, label in (("LSTART", W - 44.4, "START"), ("LEND", W - 29.4, "END"), ("CHOPSK", W - 15.4, "CHOPS")):
     comp(name, kx, 45.8)
     text(kx + 3.6, 46.4, label, 1.3, CREAM, 700, "start")
@@ -153,7 +157,7 @@ text(FX0 + FW - 1.6 - GB / 2, 90.9, "RATE", 1.3, INK, 700)
 MX0 = FX0 + FW + 2.0
 # mangle
 MX = MX0
-MW = W - 3 - MX
+MW = 29.0
 rect(MX, 51.4, MW, 41.0, SECTION, 1.2, EDGE, 0.4)
 rect(MX, 51.4, MW, 5.0, GRAPH, 1.0)
 rect(MX, 54.2, MW, 2.2, GRAPH, 0)
@@ -166,6 +170,23 @@ for i, n in enumerate(("PITCH", "DECAY", "STUTTER", "SHUFFLE")):
     text(kx, ky + 7.4, n, 1.35, INK, 700)
 comp("MNEW", MX + 1.6, 85.6, (MW - 4.2) / 2, 5.0)
 comp("MREV", MX + 2.6 + (MW - 4.2) / 2, 85.6, (MW - 4.2) / 2, 5.0)
+
+# PERFORM (new): gestures on keys, MORPH between breaks, AUTO-CUT, PUNCH, PRINT
+PX1 = MX + MW + 2.0
+PW = W - 3 - PX1
+rect(PX1, 51.4, PW, 41.0, SECTION, 1.2, EDGE, 0.4)
+rect(PX1, 51.4, PW, 5.0, GRAPH, 1.0)
+rect(PX1, 54.2, PW, 2.2, GRAPH, 0)
+text(PX1 + PW / 2, 55.0, "PERFORM", 1.8, CREAM, 700, sp=0.35)
+GW = (PW - 3.2 - 3 * 0.8) / 4
+for i in range(8):
+    comp(f"GEST{i}", PX1 + 1.6 + (i % 4) * (GW + 0.8), 58.4 + (i // 4) * 7.2, GW, 6.2)
+for i, (n, lab) in enumerate((("PMORPH", "MORPH"), ("PCUT", "AUTO-CUT"), ("PPUNCH", "PUNCH"))):
+    kx = PX1 + PW * (0.17 + 0.33 * i)
+    comp(n, kx, 78.6)
+    text(kx, 85.4, lab, 1.35, INK, 700)
+comp("PSNR", PX1 + 1.6, 87.0, (PW - 4.0) / 2, 4.6)
+comp("PPRINT", PX1 + 2.4 + (PW - 4.0) / 2, 87.0, (PW - 4.0) / 2, 4.6)
 
 rect(3, 94.6, W - 6, 31.7, GRAPH, 1.4)
 Y0, Y1 = 107.2, 121.0
@@ -196,6 +217,11 @@ jack("NEW_IN", xr + 3 * J, Y0, "NEW")
 jack("PITCH_IN", xr, Y0, "PITCH")
 jack("STUT_IN", xr + J, Y0, "STUT")
 jack("ROLL_IN", xr + 2 * J, Y0, "ROLL")
+xp = xr + 4 * J + 3.0
+plate(xp, 3, Y0, "#9fd3ff")
+jack("MORPH_IN", xp, Y0, "MORPH")
+jack("CUT_IN", xp + J, Y0, "CUT")
+jack("GEST_IN", xp + 2 * J, Y0, "GEST")
 plate(x, 8, Y1, RED, 7.4)
 for i, n in enumerate(VO):
     jack(f"V{i}_OUT", x + i * J, Y1, n)
@@ -248,15 +274,15 @@ if "--preview" in sys.argv:
             if k.endswith(("_IN", "_OUT")):
                 e(f'<circle cx="{v[0]}" cy="{v[1]}" r="3.9" fill="#1e1d1c" stroke="#c9c4b6" stroke-width="0.6"/><circle cx="{v[0]}" cy="{v[1]}" r="1.6" fill="#000"/>')
             else:
-                r = 4.2 if k.startswith("M") else (2.4 if k in ("CHOPSK", "LSTART", "LEND") else 3.3)
+                r = 4.2 if (k.startswith("M") or k in ("PMORPH", "PCUT", "PPUNCH")) else (2.4 if k in ("CHOPSK", "LSTART", "LEND") else 3.3)
                 e(f'<circle cx="{v[0]}" cy="{v[1]}" r="{r}" fill="#2e2d2b"/><circle cx="{v[0]}" cy="{v[1]}" r="{r * 0.86}" fill="{GRAPH}"/><rect x="{v[0] - 0.3}" y="{v[1] - r * 0.84}" width="0.6" height="{r * 0.62}" rx="0.3" fill="{CREAM}"/>')
             continue
         x, y, w, h = v
         if k == "LCD":
             rect(x, y, w, h, LCD, 0.4)
-            text(x + 1.6, y + 3.4, "BRK GENRA FUNK BREAK   16 CHOPS   96 > 92 BPM", 1.9, "#24301a", 700, "start", check=False)
-            text(x + 1.6, y + 6.6, "HITS   LAYER   KICK 1  SNR 5  CH 3  OH 11", 1.7, "#24301a", 700, "start", check=False)
-            text(x + 1.6, y + 9.3, "LINK: GENRA CHOP (left)", 1.6, "#3a4a2a", 700, "start", check=False)
+            text(x + 1.6, y + 3.4, "BRK A: GENRA FUNK BREAK   16 CHOPS   96 > 92 BPM   (B C D LOADED)", 1.9, "#24301a", 700, "start", check=False)
+            text(x + 1.6, y + 6.6, "HITS   LAYER   MORPH 1/4   GEST: GATE 1/16", 1.7, "#24301a", 700, "start", check=False)
+            text(x + 1.6, y + 9.3, "LINK: GENRA CHOP (left)   KEYS: C1 PADS  C2 GESTURES", 1.6, "#3a4a2a", 700, "start", check=False)
         elif k in ("MODE", "MIX"):
             rect(x, y, w, h, GRAPH, 0.6)
             text(x + 1.5, y + h / 2 + 0.6, {"MODE": "PLAY  Hits  v", "MIX": "MIX  Layer with kit  v"}[k], 1.55, CREAM, 700, "start", check=False)
@@ -269,9 +295,9 @@ if "--preview" in sys.argv:
                 col = CL[VOC[i]] if i in VOC else "#77736a"
                 e(f'<rect x="{x + i * w / 16:.2f}" y="{y}" width="0.35" height="{h}" fill="{col}"/>')
                 text(x + i * w / 16 + 1.4, y + 2.0, str(i + 1), 1.2, col, 700, "start", check=False)
-        elif k in ("LOAD", "CMODE", "WARP", "WBPM", "WX2", "WD2", "ROLL", "LOCK", "UNDO", "CLEAR", "COPY", "PASTE", "SAVE", "RRATE"):
-            col = {"LOAD": YELLOW, "WBPM": LCD, "ROLL": RED, "CMODE": "#55534f", "WARP": "#55534f", "WX2": "#55534f", "WD2": "#55534f"}.get(k, GRAPH)
-            lab = {"LOAD": "LOAD BREAK", "CMODE": "Transient v", "WARP": "WARP", "WBPM": "96 > 92 BPM", "WX2": "x2", "WD2": "/2", "ROLL": "ROLL (hold)", "LOCK": "LOCK", "UNDO": "UNDO", "CLEAR": "CLEAR", "COPY": "COPY", "PASTE": "PASTE", "SAVE": "SAVE", "RRATE": "1/16 v"}[k]
+        elif k in ("LOAD", "CMODE", "WSTR", "WARP", "WBPM", "WX2", "WD2", "ROLL", "LOCK", "UNDO", "CLEAR", "COPY", "PASTE", "SAVE", "RRATE"):
+            col = {"LOAD": YELLOW, "WBPM": LCD, "ROLL": RED, "CMODE": "#55534f", "WSTR": "#55534f", "WARP": "#55534f", "WX2": "#55534f", "WD2": "#55534f"}.get(k, GRAPH)
+            lab = {"LOAD": "LOAD BREAK", "CMODE": "Transient v", "WSTR": "STRETCH v", "WARP": "WARP", "WBPM": "96 > 92 BPM", "WX2": "x2", "WD2": "/2", "ROLL": "ROLL (hold)", "LOCK": "LOCK", "UNDO": "UNDO", "CLEAR": "CLEAR", "COPY": "COPY", "PASTE": "PASTE", "SAVE": "SAVE", "RRATE": "1/16 v"}[k]
             rect(x, y, w, h, col, 0.6)
             text(x + w / 2, y + h / 2 + 0.6, lab, 1.5, "#2a2416" if k in ("LOAD", "WBPM") else CREAM, 700, check=False)
         elif k.startswith("PAD"):
@@ -300,6 +326,27 @@ if "--preview" in sys.argv:
         elif k == "RDISP":
             rect(x, y, w, h, "#141413", 0.5, "#55534f", 0.3)
             text(x + w / 2, y + h / 2 + 0.6, "1/16T", 1.6, "#9fd3ff", 700, check=False)
+        elif k.startswith("GEST"):
+            i = int(k[4:])
+            labs = ["REPEAT", "DRILL", "REVERSE", "TAPE STOP", "HALFTIME", "GATE", "THROW", "CRUSH"]
+            on = i == 1
+            rect(x, y, w, h, RED if on else "#55534f", 0.6)
+            rect(x, y + h - 0.6, w, 0.6, "#9fd3ff", 0.2)
+            text(x + w / 2, y + h / 2 + 0.2, labs[i], 1.25, CREAM, 700, check=False)
+            text(x + w / 2, y + h / 2 + 2.4, ["C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2"][i], 1.0, "#cfc8b6", 700, check=False)
+        elif k in ("PSNR", "PPRINT"):
+            rect(x, y, w, h, "#55534f" if k == "PSNR" else YELLOW, 0.6)
+            text(x + w / 2, y + h / 2 + 0.6, {"PSNR": "SNARE VARY", "PPRINT": "PRINT"}[k], 1.4, CREAM if k == "PSNR" else "#2a2416", 700, check=False)
+        elif k == "LOOPFIX":
+            rect(x, y, w, h, "#55534f", 0.6)
+            text(x + w / 2, y + h / 2 + 0.6, "LOOP FIX", 1.4, CREAM, 700, check=False)
+        elif k.startswith("SLOT"):
+            i = int(k[4:])
+            rect(x, y, w, h, LCD if i == 0 else "#55534f", 0.6)
+            text(x + w / 2, y + h / 2 + 0.6, "ABCD"[i], 1.5, "#2a2416" if i == 0 else CREAM, 700, check=False)
+        elif k == "LBARS":
+            rect(x, y, w, h, "#55534f", 0.6)
+            text(x + w / 2, y + h / 2 + 0.6, "2 BARS v", 1.4, CREAM, 700, check=False)
         elif k == "MNEW":
             rect(x, y, w, h, RED, 0.6)
             text(x + w / 2, y + h / 2 + 0.6, "NEW", 1.5, CREAM, 700, check=False)
@@ -309,4 +356,4 @@ if "--preview" in sys.argv:
     prev = svg.replace("</svg>", "".join(out) + "</svg>")
     open("/tmp/brk_preview.svg", "w").write(prev)
     import subprocess
-    subprocess.run(["rsvg-convert", "-w", "1200", "/tmp/brk_preview.svg", "-o", sys.argv[sys.argv.index("--preview") + 1]], check=True)
+    subprocess.run(["rsvg-convert", "-w", "1600", "/tmp/brk_preview.svg", "-o", sys.argv[sys.argv.index("--preview") + 1]], check=True)

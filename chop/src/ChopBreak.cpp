@@ -11,6 +11,8 @@
 #include "ChopUI.hpp"
 #include "ChopBreakLayout.hpp"
 #include "hh/Break.hpp"
+#include "hh/BreakFx.hpp"
+#include "../../shared/src/core/BreakGrid.hpp"
 
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
 static const MapCtl MAP_BTNS[] = {
@@ -45,6 +47,14 @@ static const int NUM_MAP_FLDS = 3;
 // 2.22.0: LOOP FIX's button and BARS field (params after the others: LFIX_BTN_PARAM, LBARS_FLD_PARAM)
 static const MapCtl FIX_BTNS[] = {{cbl::LOOPFIX, "LOOP FIX"}};
 static const MapCtl FIX_FLDS[] = {{cbl::LBARS, "LOOP FIX BARS"}};
+// 2.24.0 PERFORM (9 Dec 2026): the slots, the gestures, SNARE VARY, PRINT; the STRETCH / SLICE field
+static const MapCtl PERF_BTNS[] = {{cbl::SLOT0, "BREAK A"}, {cbl::SLOT1, "BREAK B"}, {cbl::SLOT2, "BREAK C"}, {cbl::SLOT3, "BREAK D"},
+                                   {cbl::GEST0, "REPEAT"},  {cbl::GEST1, "DRILL"},   {cbl::GEST2, "REVERSE"}, {cbl::GEST3, "TAPE STOP"},
+                                   {cbl::GEST4, "HALFTIME"}, {cbl::GEST5, "GATE"},   {cbl::GEST6, "THROW"},   {cbl::GEST7, "CRUSH"},
+                                   {cbl::PSNR, "SNARE VARY"}, {cbl::PPRINT, "PRINT"}};
+static const int NUM_PERF_BTNS = 14;
+static const MapCtl PERF_FLDS[] = {{cbl::WSTR, "STRETCH / SLICE"}};
+static const int SLOTS = 4;
 
 // the voices on the panel: GENRA CHOP's order of the drum jacks (DRUM_AT), their colours
 static const char* const VNAME[DRUMS] = {"KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
@@ -82,7 +92,7 @@ static void startOwn(std::shared_ptr<Loader> L, int mode, int count, WarpCfg w, 
 	}).detach();
 }
 
-struct ChopBreak : Module {
+struct ChopBreak : Module, breakgrid::Host {
 	ml::CtrlIn ctrl[ml::CTRLS]; // 2.8: the own MIDI learn (as GENRA CHOP, ABLAUF, FX)
 	enum ParamId {
 		TUNE_PARAM,
@@ -104,9 +114,27 @@ struct ChopBreak : Module {
 		LBARS_FLD_PARAM,
 		LSTART_PARAM,
 		LEND_PARAM,
+		// 2.24.0 PERFORM (9 Dec 2026): MORPH, AUTO-CUT, PUNCH; its buttons and the STRETCH / SLICE field (MIDI-MAP)
+		MORPH_PARAM,
+		CUT_PARAM,
+		PUNCH_PARAM,
+		PERF_BTN_PARAM,
+		PERF_FLD_PARAM = PERF_BTN_PARAM + NUM_PERF_BTNS,
 		ALL_PARAMS
 	};
-	enum InputId { CLK_INPUT, RST_INPUT, ENUMS(TRIG_INPUT, 8), PITCH_INPUT, STUT_INPUT, ROLL_INPUT, NEW_INPUT, NUM_INPUTS };
+	enum InputId {
+		CLK_INPUT,
+		RST_INPUT,
+		ENUMS(TRIG_INPUT, 8),
+		PITCH_INPUT,
+		STUT_INPUT,
+		ROLL_INPUT,
+		NEW_INPUT,
+		MORPH_INPUT, // 2.24.0
+		CUT_INPUT,
+		GEST_INPUT,
+		NUM_INPUTS
+	};
 	enum OutputId { ENUMS(VOICE_OUTPUT, 8), MIXL_OUTPUT, MIXR_OUTPUT, NUM_OUTPUTS };
 
 	// ---- saved
@@ -120,12 +148,42 @@ struct ChopBreak : Module {
 	uint32_t muteMask = 0;            // bit per DrumVoice
 	std::atomic<bool> lock{false}, reverseOn{false};
 	int64_t linkedId = -1;            // the GENRA CHOP (-1: automatic)
+	// 2.24.0 the slots A-D: the current one is `path`, `warpMul`, `voicePad`, `loader`, `chops` (the UI thread's `cur`,
+	// the audio thread's `curA`); the others keep theirs here. A slot of its own break: used with an empty path (A only)
+	int cur = 0;
+	std::atomic<int> reqSlot{-1};
+	int curA = 0;
+	std::string slotPath[SLOTS];
+	bool slotUsed[SLOTS] = {true, false, false, false};
+	float slotMul[SLOTS] = {1.f, 1.f, 1.f, 1.f};
+	bool slotSlice[SLOTS] = {};
+	int slotVoice[SLOTS][DRUMS];
+	std::shared_ptr<Loader> loaders[SLOTS];
+	ChopSet* slotCs[SLOTS] = {};            // the audio thread's (slotCs[curA] == chops)
+	std::atomic<ChopSet*> incomingS[SLOTS];
+	std::atomic<uint32_t> slotWant[SLOTS];
+	std::atomic<const ChopSet*> uiSlot[SLOTS];
+	std::atomic<bool> snareVary{false};
+	std::atomic<bool> instantGest{false};   // right-click: the gestures at once (else on the next 16th)
+	uint32_t morphSeed = 0x1234567u, cutSeed = 0x89abcdu;
+	BreakFx fx;
+	std::atomic<uint32_t> gestHeld{0};      // for the panel
+	int gestCv = 0;                         // the GEST jack's gesture (0: none)
+	int rollTimes = 0;                      // SNARE VARY: the how-manieth repeat
+	// MIDI: its own input (the grid's notes 36-99 as on the Launchpad, CC 1: the gestures' rate)
+	midi::InputQueue midiIn;
+	float modRate = -1.f;                   // CC 1 (-1: none yet, ROLL's RATE counts)
+	// PRINT: the next bars recorded, then saved and loaded into a free slot
+	std::vector<float> recL, recR;
+	std::atomic<int> printState{0};         // 0 off, 1 waiting for bar 1, 2 recording, 3 done (the UI saves it)
+	size_t recN = 0, recWant = 0;
+	int printSlot = -1;
 
 	// ---- the break (as in GENRA CHOP: a worker thread cuts it, the audio thread swaps it in)
 	std::shared_ptr<Loader> loader = std::make_shared<Loader>();
 	ChopSet* chops = nullptr;
 	std::atomic<ChopSet*> incoming{nullptr};
-	std::atomic<ChopSet*> trash[4];
+	std::atomic<ChopSet*> trash[16];
 	std::atomic<const ChopSet*> uiChops{nullptr};
 	int cutCount = BRK_PADS;
 	float warpFor = 0.f;
@@ -138,8 +196,11 @@ struct ChopBreak : Module {
 			x = (x ^ ch) * 16777619u;
 		return x;
 	}
-	void want(const std::string& p) {
-		wantPath = pathHash(p);
+	void want(const std::string& p) { wantSlot(cur, p); }
+	void wantSlot(int i, const std::string& p) {
+		slotWant[i] = pathHash(p);
+		if (i == cur)
+			wantPath = pathHash(p);
 		started = true;
 	}
 
@@ -181,6 +242,7 @@ struct ChopBreak : Module {
 		float vel = 1.f;
 		bool rev = false;
 		int len = -1;
+		int slot = 0; // 2.24.0: the slot it is from (SNARE VARY: that slot's voices)
 	};
 	SVoice vv[DRUMS][2];
 	int vvNext[DRUMS] = {};
@@ -246,13 +308,34 @@ struct ChopBreak : Module {
 		configInput(NEW_INPUT, "New pattern (trigger)");
 		configOutput(MIXL_OUTPUT, "Mix left");
 		configOutput(MIXR_OUTPUT, "Mix right");
+		// 2.24.0 PERFORM
+		configParam(MORPH_PARAM, 0.f, 1.f, 0.f, "Morph (left: the break shown; right: every step from any slot A-D)", "%", 0.f, 100.f);
+		configParam(CUT_PARAM, 0.f, 1.f, 0.f, "Auto-cut (how often it cuts in: jumps, stutters, reverses, repeats)", "%", 0.f, 100.f);
+		configParam(PUNCH_PARAM, 0.f, 1.f, 0.f, "Punch (every hit shorter, with a short fade)", "%", 0.f, 100.f);
+		configMapCtls(this, PERF_BTN_PARAM, NUM_PERF_BTNS, PERF_FLD_PARAM, 1);
+		configInput(MORPH_INPUT, "Morph (CV, ±5 V = ± half the range)");
+		configInput(CUT_INPUT, "Auto-cut (CV, ±5 V = ± half the range)");
+		configInput(GEST_INPUT, "Gesture (1 V REPEAT … 8 V CRUSH, held while the voltage stays; 0 V: none)");
 		undo.resize(16);
 		for (auto& t : trash)
 			t = nullptr;
 		for (auto& q : padQ)
 			q = -1;
 		wantPath = pathHash("");
+		loaders[0] = loader;
+		for (int i = 0; i < SLOTS; i++) {
+			if (!loaders[i])
+				loaders[i] = std::make_shared<Loader>();
+			incomingS[i] = nullptr;
+			slotWant[i] = pathHash(i == 0 ? "" : "\x01");
+			uiSlot[i] = nullptr;
+			for (int v = 0; v < DRUMS; v++)
+				slotVoice[i][v] = -1;
+		}
+		fx.setSampleRate(APP->engine->getSampleRate());
+		breakgrid::Registry::get().add(this);
 	}
+	void onSampleRateChange(const SampleRateChangeEvent& e) override { fx.setSampleRate(e.sampleRate); }
 	/** A new module (not from a patch): its own break. */
 	void onAdd(const AddEvent& e) override {
 		if (!started) {
@@ -261,7 +344,13 @@ struct ChopBreak : Module {
 		}
 	}
 	~ChopBreak() {
+		breakgrid::Registry::get().remove(this);
 		unlinkHost();
+		for (int i = 0; i < SLOTS; i++) {
+			if (slotCs[i] != chops)
+				delete slotCs[i];
+			delete incomingS[i].exchange(nullptr);
+		}
 		delete chops;
 		for (auto& t : trash)
 			delete t.exchange(nullptr);
@@ -278,6 +367,30 @@ struct ChopBreak : Module {
 		}
 	}
 
+	/** The voices playing from a set that is about to go. */
+	void killVoicesOf(const ChopSet* c) {
+		if (!c)
+			return;
+		for (auto& p : vv)
+			for (SVoice& x : p)
+				if (x.cs == c)
+					x.active = false;
+		for (SVoice& x : fv)
+			if (x.cs == c)
+				x.active = false;
+		for (SVoice& x : lv)
+			if (x.cs == c)
+				x.active = false;
+		for (int i = 0; i < nLater;)
+			if (later[i].s.cs == c)
+				later[i] = later[--nLater];
+			else
+				i++;
+		if (haveLast && last.cs == c)
+			haveLast = false;
+		if (posVoice && posVoice->cs == c)
+			posVoice = nullptr;
+	}
 	void toTrash(ChopSet* c) {
 		if (!c)
 			return;
@@ -307,6 +420,8 @@ struct ChopBreak : Module {
 			brkAssign(*chops, voicePad); // after a reset: the voices from the sound again
 		pushUndo();
 		brkGenerate(pat, *chops, brkBars(*chops), voicePad, random::u32());
+		morphSeed = random::u32();
+		cutSeed = random::u32();
 		patDirty = true;
 	}
 
@@ -363,34 +478,61 @@ struct ChopBreak : Module {
 			lastPadTick = tick;
 		}
 	}
-	/** A shot now, and its stutter: `rat` hits spread over the step. */
-	void shoot(const Shot& s, int rat, bool loop, float sr) {
-		if (loop)
-			fireLoop(s, sr);
-		else
-			fire(s, sr);
-		last = s;
-		haveLast = true;
-		for (int k = 1; k < rat && nLater < 64; k++) {
-			Later& l = later[nLater++];
-			l.delay = (int) (k * stepPeriod / rat);
-			l.s = s;
-			l.s.vel = s.vel * (1.f - 0.12f * k);
-			l.loop = loop;
-		}
+	double incFor(float semis, float sr) const { return incOf(chops, semis, sr); }
+	static double incOf(const ChopSet* cs, float semis, float sr) {
+		return std::pow(2.0, semis / 12.0) * (cs ? cs->data.sampleRate : 44100.f) / sr;
 	}
-
-	float semisNow() {
-		return params[TUNE_PARAM].getValue() + 12.f * inputs[PITCH_INPUT].getVoltage();
+	// ---- 2.24.0 the slots for MORPH: which slot plays step s, its set, its voices
+	const ChopSet* setOf(int slot) const { return slot == curA ? chops : (slot >= 0 && slot < SLOTS ? slotCs[slot] : nullptr); }
+	const int* voicesOf(int slot) const { return slot == curA ? voicePad : slotVoice[slot]; }
+	static int countOf(const ChopSet* c) { return c ? std::min(c->info.count, BRK_PADS) : 0; }
+	static uint32_t mixHash(uint32_t a, uint32_t b) {
+		uint32_t x = a * 0x9e3779b1u ^ (b + 0x7f4a7c15u + (a << 6) + (a >> 2));
+		x ^= x >> 16;
+		x *= 0x85ebca6bu;
+		x ^= x >> 13;
+		x *= 0xc2b2ae35u;
+		x ^= x >> 16;
+		return x;
 	}
-	double incFor(float semis, float sr) const {
-		return std::pow(2.0, semis / 12.0) * (chops ? chops->data.sampleRate : 44100.f) / sr;
+	float morphNow() { return clamp(params[MORPH_PARAM].getValue() + 0.1f * inputs[MORPH_INPUT].getVoltage(), 0.f, 1.f); }
+	float cutNow() { return clamp(params[CUT_PARAM].getValue() + 0.1f * inputs[CUT_INPUT].getVoltage(), 0.f, 1.f); }
+	/** MORPH: the slot step s plays from (the dice stay until NEW, so a bar repeats). */
+	int slotAt(int s) {
+		float m = morphNow();
+		if (m < 0.01f)
+			return curA;
+		int others[SLOTS], n = 0;
+		for (int i = 0; i < SLOTS; i++)
+			if (i != curA && countOf(slotCs[i]) > 0)
+				others[n++] = i;
+		if (!n)
+			return curA;
+		uint32_t hsh = mixHash((uint32_t) (((s % LEN) + LEN) % LEN), morphSeed);
+		float u = (hsh & 0xffff) / 65536.f;
+		// right: every slot alike (the shown one too)
+		if (u >= m * (float) n / (float) (n + 1))
+			return curA;
+		return others[(hsh >> 16) % n];
 	}
-	/** The mangle of step s: what fires (the knobs over the dice). */
+	/** A pad of the shown break as the same voice in slot `slot` (else the pad with the same number). */
+	int padIn(int slot, int pad) {
+		if (slot == curA)
+			return pad;
+		int v = voiceOf(pad);
+		const int* vp = voicesOf(slot);
+		int n = countOf(setOf(slot));
+		if (v >= 0 && vp[v] >= 0 && vp[v] < n)
+			return vp[v];
+		return n > 0 ? pad % n : -1;
+	}
+	float punchNow() { return params[PUNCH_PARAM].getValue(); }
+	/** The mangle of step s: what fires (the knobs over the dice; 2.24.0: and AUTO-CUT over its own dice). */
 	struct Mang {
 		bool shuffle = false, rev = false;
 		int semis = 0, rat = 1;
 		float decay = 1.f;
+		int jump = 0; // AUTO-CUT: another place of the break (in steps; HITS / CHOP: another chop)
 	};
 	Mang mangleAt(int s) {
 		Mang m;
@@ -403,35 +545,104 @@ struct ChopBreak : Module {
 		m.semis = pat.dice[s][D_PITCH] < pi * 0.5f ? pat.semis[s] : 0;
 		m.rev = reverseOn.load() && pat.dice[s][D_REVERSE] < 0.3f;
 		m.decay = params[DECAY_PARAM].getValue();
+		// AUTO-CUT: a layer over the pattern (0: off), jungle-style cuts that repeat until NEW
+		float a = cutNow();
+		if (a > 0.005f) {
+			uint32_t hsh = mixHash((uint32_t) s, cutSeed);
+			if ((hsh & 0xffff) / 65536.f < a * 0.7f) {
+				switch ((hsh >> 16) % 5) {
+					case 0: m.jump = 2 * (1 + (int) ((hsh >> 20) % 3)) * (((hsh >> 24) & 1) ? 1 : -1); break; // an 8th or so away
+					case 1: m.rat = std::max(m.rat, 2 + (int) ((hsh >> 20) % 3)); break;                    // stutter 2-4
+					case 2: m.rev = true; break;                                                            // backwards
+					case 3: m.jump = -1; break;                                                             // the step before again
+					default: m.rat = std::max(m.rat, 2); m.decay = std::min(m.decay, 0.5f); break;          // a short double
+				}
+			}
+		}
+		// PUNCH: every hit shorter (the fade at the end does the rest)
+		m.decay = std::min(m.decay, 1.f - 0.75f * punchNow());
 		return m;
 	}
-	/** A chop as a shot (DECAY: 10..100 % of it). */
-	Shot padShot(int pad, float vel, float semis, bool rev, float decay, float sr) {
+	/** A chop of slot `slot` as a shot (DECAY: 10..100 % of it). */
+	Shot padShot(int pad, float vel, float semis, bool rev, float decay, float sr, int slot = -1) {
+		if (slot < 0)
+			slot = curA;
+		const ChopSet* cs = setOf(slot);
 		Shot s;
-		s.cs = chops;
+		s.cs = cs;
+		s.slot = slot;
 		s.pad = pad;
-		s.voice = voiceOf(pad);
-		s.from = (double) chops->start[pad];
-		s.to = (double) chops->end[pad];
+		s.voice = brkVoiceOf(voicesOf(slot), pad);
+		s.from = (double) cs->start[pad];
+		s.to = (double) cs->end[pad];
 		s.vel = vel;
 		s.rev = rev;
-		s.inc = incFor(semis, sr);
+		s.inc = incOf(cs, semis, sr);
 		if (decay < 0.995f) {
 			double frames = (s.to - s.from) * (0.1 + 0.9 * decay);
 			s.len = std::max(1, (int) (frames / s.inc));
 		}
 		return s;
 	}
+	/** SNARE VARY: a repeat of a snare (or clap) takes another snare of the break (as a drummer's roll). */
+	Shot varied(const Shot& s, int k) {
+		if (!snareVary.load() || !s.cs || s.pad < 0 || k <= 0 || (s.voice != SNARE && s.voice != CLAP))
+			return s;
+		const int* vp = voicesOf(s.slot);
+		int p = brkSwap(*s.cs, vp, s.pad, k);
+		if (p == s.pad || p < 0 || p >= countOf(s.cs))
+			return s;
+		Shot o = s;
+		o.pad = p;
+		o.from = (double) s.cs->start[p];
+		o.to = (double) s.cs->end[p];
+		return o;
+	}
+	/** A shot now, and its stutter: `rat` hits spread over the step. */
+	void shoot(const Shot& s, int rat, bool loop, float sr) {
+		if (loop)
+			fireLoop(s, sr);
+		else
+			fire(s, sr);
+		last = s;
+		haveLast = true;
+		rollTimes = 0;
+		for (int k = 1; k < rat && nLater < 64; k++) {
+			Later& l = later[nLater++];
+			l.delay = (int) (k * stepPeriod / rat);
+			l.s = loop ? s : varied(s, k);
+			l.s.vel = s.vel * (1.f - 0.12f * k);
+			l.loop = loop;
+		}
+	}
 
-	/** HITS: drum voice `voice` hit with `vel` on step s. */
+	float semisNow() {
+		return params[TUNE_PARAM].getValue() + 12.f * inputs[PITCH_INPUT].getVoltage();
+	}
+
+	/** HITS: drum voice `voice` hit with `vel` on step s (MORPH: from the slot of the step). */
 	void hit(int voice, float vel, int s, float sr) {
-		int pad = voicePad[voice];
-		if (!chops || pad < 0 || pad >= countNow() || muted(voice) || rolling)
+		if (!chops || muted(voice) || rolling)
 			return;
+		int slot = slotAt(s);
+		const ChopSet* cs = setOf(slot);
+		const int* vp = voicesOf(slot);
+		int pad = vp[voice];
+		if (!cs || pad < 0 || pad >= countOf(cs)) {
+			slot = curA; // that slot has no chop for the voice: the shown one plays
+			cs = chops;
+			vp = voicePad;
+			pad = voicePad[voice];
+			if (pad < 0 || pad >= countNow())
+				return;
+		}
 		Mang m = mangleAt(s);
+		int ss = ((s % LEN) + LEN) % LEN;
 		if (m.shuffle)
-			pad = brkSwap(*chops, voicePad, pad, pat.alt[((s % LEN) + LEN) % LEN]);
-		Shot sh = padShot(pad, vel, semisNow() + m.semis, m.rev, m.decay, sr);
+			pad = brkSwap(*cs, vp, pad, pat.alt[ss]);
+		if (m.jump)
+			pad = brkSwap(*cs, vp, pad, pat.alt[ss] + m.jump);
+		Shot sh = padShot(pad, vel, semisNow() + m.semis, m.rev, m.decay, sr, slot);
 		sh.voice = voice; // it plays for the voice that was hit (its jack, its level)
 		shoot(sh, m.rat, false, sr);
 	}
@@ -441,50 +652,71 @@ struct ChopBreak : Module {
 		const BrkEv& e = pat.ev[s];
 		if (!chops || e.pad < 0 || e.pad >= countNow())
 			return;
-		int pad = e.pad;
+		int slot = slotAt(s);
+		int pad = padIn(slot, e.pad);
+		if (pad < 0) {
+			slot = curA;
+			pad = e.pad;
+		}
+		const ChopSet* cs = setOf(slot);
 		Mang m = mangleAt(s);
 		if (m.shuffle)
-			pad = brkSwap(*chops, voicePad, pad, pat.alt[s]);
-		if (muted(voiceOf(pad)))
+			pad = brkSwap(*cs, voicesOf(slot), pad, pat.alt[s]);
+		if (m.jump)
+			pad = brkSwap(*cs, voicesOf(slot), pad, pat.alt[s] + m.jump);
+		if (muted(voiceOf(e.pad)))
 			return;
-		Shot sh = padShot(pad, e.vel, semisNow() + m.semis, m.rev, 1.f, sr);
+		Shot sh = padShot(pad, e.vel, semisNow() + m.semis, m.rev, 1.f, sr, slot);
 		// as long as the event (and DECAY), but never past the chop
 		int stepsLen = (int) (e.len * stepPeriod * (0.1f + 0.9f * m.decay));
 		sh.len = sh.len > 0 ? std::min(sh.len, stepsLen) : stepsLen;
 		shoot(sh, m.rat, false, sr);
 	}
 
-	/** LOOP: the slice of step s (the break runs on, sixteenth by sixteenth; mangled steps start anew). */
+	/** LOOP: the slice of step s (the break runs on, sixteenth by sixteenth; mangled steps start anew). MORPH: the slice
+	 *  of the same step from another slot. SLICE (a slot not stretched): every step its own slice, at its own speed. */
+	int prevSlot = -1;
 	void loopStep(int s, float sr) {
-		if (!chops || !chops->data.frames())
+		int slot = slotAt(s);
+		const ChopSet* cs = setOf(slot);
+		if (!cs || !cs->data.frames()) {
+			slot = curA;
+			cs = chops;
+		}
+		if (!cs || !cs->data.frames())
 			return;
-		int bars = brkBars(*chops);
+		int bars = brkBars(*cs);
 		int total = bars * STEPS;
-		double fps = (double) chops->data.frames() / total; // frames per step
+		double fps = (double) cs->data.frames() / total; // frames per step
 		int src = (int) (((lstep % total) + total) % total);
 		Mang m = mangleAt(s);
-		bool plain = !m.shuffle && !m.rev && m.semis == 0 && m.rat == 1 && m.decay >= 0.995f;
+		bool slice = slotSlice[slot];
+		bool plain = !m.shuffle && !m.rev && m.semis == 0 && m.rat == 1 && m.decay >= 0.995f && !m.jump && !slice;
 		if (m.shuffle) {
 			int beats = std::max(2, total / 4);
 			src = (src + 4 * (1 + ((pat.alt[s] % (beats - 1)) + (beats - 1)) % (beats - 1))) % total;
 		}
-		double inc = fps / std::max(1.f, stepPeriod) * std::pow(2.0, (semisNow() + m.semis) / 12.0);
+		if (m.jump)
+			src = ((src + m.jump) % total + total) % total;
+		double inc = slice ? incOf(cs, semisNow() + m.semis, sr)
+		                   : fps / std::max(1.f, stepPeriod) * std::pow(2.0, (semisNow() + m.semis) / 12.0);
 		int pad = 0;
-		for (int i = 0; i < countNow(); i++)
-			if ((double) chops->cutStart[i] <= src * fps + 1.0)
+		for (int i = 0; i < countOf(cs); i++)
+			if ((double) cs->cutStart[i] <= src * fps + 1.0)
 				pad = i;
-		int voice = voiceOf(pad);
-		SVoice& cur = lv[(lvNext + 1) % 2];
+		int voice = brkVoiceOf(voicesOf(slot), pad);
+		SVoice& cur0 = lv[(lvNext + 1) % 2];
 		// runs on only while it is where it should be (a quarter step off: it starts again, on the spot)
-		bool onTime = cur.active && std::fabs(cur.pos - src * fps) < 0.25 * fps;
-		if (plain && prevPlain && onTime && src == (prevSrc + 1) % total && !muted(voice)) {
-			cur.inc = inc; // runs on (no click, no restart); only the tempo
+		bool onTime = cur0.active && cur0.cs == cs && std::fabs(cur0.pos - src * fps) < 0.25 * fps;
+		if (plain && prevPlain && onTime && slot == prevSlot && src == (prevSrc + 1) % total && !muted(voice)) {
+			cur0.inc = inc; // runs on (no click, no restart); only the tempo
 			lvVoice[(lvNext + 1) % 2] = voice;
 			prevSrc = src;
 			return;
 		}
 		prevSrc = src;
 		prevPlain = plain;
+		prevSlot = slot;
 		if (muted(voice)) {
 			for (SVoice& x : lv)
 				if (x.active)
@@ -492,11 +724,12 @@ struct ChopBreak : Module {
 			return;
 		}
 		Shot sh;
-		sh.cs = chops;
-		sh.pad = pad;
+		sh.cs = cs;
+		sh.slot = slot;
+		sh.pad = slot == curA ? pad : -1;
 		sh.voice = voice;
 		sh.from = src * fps;
-		sh.to = plain ? (double) chops->data.frames() : std::min((double) chops->data.frames(), (src + 1) * fps + 0.004 * chops->data.sampleRate);
+		sh.to = plain ? (double) cs->data.frames() : std::min((double) cs->data.frames(), (src + 1) * fps + 0.004 * cs->data.sampleRate);
 		sh.inc = inc;
 		sh.rev = m.rev;
 		sh.vel = 1.f;
@@ -508,12 +741,128 @@ struct ChopBreak : Module {
 		step = s;
 		stepPub = s;
 		sinceTick = 0.f;
+		fx.tick(); // the held gestures start on the 16th
+		// PRINT: starts on a bar's first step
+		if (printState.load() == 1 && s % STEPS == 0) {
+			recN = 0;
+			printState = 2;
+		}
 		if (rolling)
 			return;
 		if (playMode == BP_LOOP)
 			loopStep(s, sr);
 		else if (playMode == BP_CHOP)
 			chopStep(s, sr);
+	}
+
+	// ---------------------------------------------------------------- 2.24.0 the grid (audio thread)
+	// requests for the UI thread (loading, warping and printing happen there)
+	enum UiReq { UR_WARP = 1, UR_X2 = 2, UR_D2 = 4, UR_SLICE = 8, UR_FIX = 16, UR_PRINT = 32 };
+	std::atomic<uint32_t> uiReq{0};
+	std::atomic<int> uiSlotReq{-1};
+	std::atomic<int> uiClearSlot{-1};
+	/** A pad of the grid pressed (vel > 0) or let go: the layout of the sketch launchpad-break-perform.png. */
+	void gridEvent(int cell, int vel, float sr) {
+		int r = cell / 8, c = cell % 8;
+		bool press = vel > 0;
+		float v = vel / 127.f;
+		switch (r) {
+			case 0:
+			case 1: { // the 16 pads of the break shown
+				int pad = r * 8 + c;
+				if (press && chops && pad < countNow()) {
+					Shot sh = padShot(pad, std::max(0.1f, v), semisNow(), false, params[DECAY_PARAM].getValue(), sr);
+					shoot(sh, 1, false, sr);
+				}
+				break;
+			}
+			case 2: fx.hold(c, press ? v : 0.f); break; // the gestures, held
+			case 3:
+				if (!press)
+					break;
+				if (c < SLOTS)
+					uiSlotReq = c;
+				else if (c == 4)
+					uiReq.fetch_or(UR_PRINT);
+				else if (c == 5)
+					snareVary = !snareVary;
+				else if (c == 6)
+					reqNew = true;
+				else
+					lock = !lock;
+				break;
+			case 4:
+				if (c == 0) {
+					rollHeld = press;
+					break;
+				}
+				if (!press)
+					break;
+				if (c == 1)
+					reqUndo = true;
+				else if (c == 2)
+					uiReq.fetch_or(UR_WARP);
+				else if (c == 3)
+					uiReq.fetch_or(UR_X2);
+				else if (c == 4)
+					uiReq.fetch_or(UR_D2);
+				else if (c == 5)
+					uiReq.fetch_or(UR_SLICE);
+				else if (c == 6)
+					uiReq.fetch_or(UR_FIX);
+				else
+					reverseOn = !reverseOn;
+				break;
+			case 5:
+				if (press && c < NUM_RATES)
+					params[RATE_PARAM].setValue((float) c);
+				break;
+			case 6:
+				if (press)
+					params[CUT_PARAM].setValue(c / 7.f);
+				break;
+			default:
+				if (press)
+					params[MORPH_PARAM].setValue(c / 7.f);
+				break;
+		}
+	}
+	/** The grid's colours (UI thread): what is on lights up, the rest dim. */
+	uint8_t colour(int cell) override {
+		int r = cell / 8, c = cell % 8;
+		switch (r) {
+			case 0:
+			case 1: {
+				int pad = r * 8 + c;
+				const ChopSet* cs = uiChops.load();
+				if (!cs || pad >= std::min(cs->info.count, BRK_PADS))
+					return breakgrid::C_OFF;
+				return lastPad.load() == pad && tick - lastPadTick.load() < 6000 ? breakgrid::C_YELLOW : breakgrid::C_ORANGE_D;
+			}
+			case 2: return (gestHeld.load() >> c) & 1 ? breakgrid::C_CYAN : breakgrid::C_CYAN_D;
+			case 3:
+				if (c < SLOTS)
+					return c == cur ? breakgrid::C_GREEN : slotUsed[c] ? breakgrid::C_GREEN_D : breakgrid::C_GREY;
+				if (c == 4)
+					return printState.load() ? breakgrid::C_YELLOW : breakgrid::C_YELLOW_D;
+				if (c == 5)
+					return snareVary ? breakgrid::C_WHITE : breakgrid::C_GREY;
+				if (c == 6)
+					return breakgrid::C_ORANGE_D;
+				return lock ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
+			case 4: {
+				bool on = c == 0 ? rollHeld.load() : c == 2 ? warpOn : c == 5 ? slotSlice[cur] : c == 6 ? fixOn : c == 7 ? reverseOn.load() : false;
+				if (c == 0)
+					return on ? breakgrid::C_RED : breakgrid::C_RED_D;
+				return on ? breakgrid::C_WHITE : breakgrid::C_GREY;
+			}
+			case 5:
+				if (c >= NUM_RATES)
+					return breakgrid::C_OFF;
+				return (int) std::round(params[RATE_PARAM].getValue()) == c ? breakgrid::C_WHITE : breakgrid::C_GREY;
+			case 6: return (int) std::round(params[CUT_PARAM].getValue() * 7.f) >= c && (c > 0 || params[CUT_PARAM].getValue() < 0.01f) ? breakgrid::C_GOLD : breakgrid::C_GOLD_D;
+			default: return (int) std::round(params[MORPH_PARAM].getValue() * 7.f) >= c ? breakgrid::C_MINT : breakgrid::C_MINT_D;
+		}
 	}
 
 	void stopAll(float sr) {
@@ -528,13 +877,52 @@ struct ChopBreak : Module {
 	void process(const ProcessArgs& args) override {
 		float sr = args.sampleRate;
 		tick++;
-		// ---- a new break from the worker thread
-		ChopSet* c = incoming.exchange(nullptr);
-		if (c && pathHash(c->data.path) != wantPath.load()) {
-			toTrash(c); // a break asked for before the one wanted now (e.g. its own, then the patch's)
-			c = nullptr;
+		// ---- another slot shown (the panel's A-D): its set plays now
+		int rs = reqSlot.exchange(-1);
+		if (rs >= 0 && rs < SLOTS && rs != curA) {
+			slotCs[curA] = chops;
+			chops = slotCs[rs];
+			curA = rs;
+			uiChops = chops;
+			stopAll(sr);
+			haveLast = false;
+			posVoice = nullptr;
 		}
-		if (c) {
+		// ---- a slot emptied
+		int cl = uiClearSlot.exchange(-1);
+		if (cl >= 0 && cl < SLOTS) {
+			ChopSet* c = cl == curA ? chops : slotCs[cl];
+			killVoicesOf(c);
+			toTrash(c);
+			slotCs[cl] = nullptr;
+			uiSlot[cl] = nullptr;
+			if (cl == curA) {
+				chops = nullptr;
+				uiChops = nullptr;
+			}
+		}
+		// ---- a new break from the worker threads (one per slot)
+		for (int i = 0; i < SLOTS; i++) {
+			ChopSet* c = incomingS[i].exchange(nullptr);
+			if (!c)
+				continue;
+			if (pathHash(c->data.path) != slotWant[i].load()) {
+				toTrash(c); // a break asked for before the one wanted now (e.g. its own, then the patch's)
+				continue;
+			}
+			if (i != curA) {
+				// another slot (MORPH plays it): its voices are found from the sound unless kept
+				killVoicesOf(slotCs[i]);
+				toTrash(slotCs[i]);
+				slotCs[i] = c;
+				uiSlot[i] = c;
+				bool anyMap = false;
+				for (int v = 0; v < DRUMS; v++)
+					anyMap = anyMap || (slotVoice[i][v] >= 0 && slotVoice[i][v] < std::min(c->info.count, BRK_PADS));
+				if (!(loaders[i]->keepPattern && anyMap))
+					brkAssign(*c, slotVoice[i]);
+				continue;
+			}
 			for (auto& p : vv)
 				for (SVoice& x : p)
 					x.active = false;
@@ -547,14 +935,16 @@ struct ChopBreak : Module {
 			posVoice = nullptr;
 			toTrash(chops);
 			chops = c;
+			slotCs[curA] = c;
 			uiChops = c;
+			uiSlot[curA] = c;
 			// the voices: kept through a patch's load and WARP, found from the sound for a new break or a new cut
 			bool anyMap = false;
 			for (int v = 0; v < DRUMS; v++)
 				anyMap = anyMap || (voicePad[v] >= 0 && voicePad[v] < countNow());
-			if (!(loader->keepPattern && anyMap))
+			if (!(loaders[i]->keepPattern && anyMap))
 				brkAssign(*c, voicePad);
-			if (!loader->keepPattern) {
+			if (!loaders[i]->keepPattern) {
 				pushUndo();
 				brkGenerate(pat, *c, brkBars(*c), voicePad, random::u32());
 			}
@@ -692,6 +1082,29 @@ struct ChopBreak : Module {
 				}
 			}
 		}
+		// ---- 2.24.0 the grid (Launchpad Custom 5 / APC page 2 via MAP-X, or the own MIDI input) and the GEST jack
+		{
+			midi::Message msg;
+			while (midiIn.tryPop(&msg, args.frame)) {
+				int st = msg.getStatus();
+				if ((st == 0x9 || st == 0x8) && msg.getNote() >= 36 && msg.getNote() < 100)
+					push(msg.getNote() - 36, st == 0x9 ? msg.getValue() : 0);
+				else if (st == 0xb && msg.getNote() == 1)
+					modRate = msg.getValue() / 127.f;
+			}
+			int cell, vel;
+			while (pop(cell, vel))
+				gridEvent(cell, vel, sr);
+			fx.instant = instantGest.load();
+			int gc = inputs[GEST_INPUT].isConnected() ? clamp((int) std::round(inputs[GEST_INPUT].getVoltage()), 0, NUM_GESTURES) : 0;
+			if (gc != gestCv) {
+				if (gestCv > 0)
+					fx.hold(gestCv - 1, 0.f);
+				if (gc > 0)
+					fx.hold(gc - 1, 0.8f);
+				gestCv = gc;
+			}
+		}
 		// ---- the pads by hand
 		while (true) {
 			int w = padQw.load();
@@ -720,7 +1133,7 @@ struct ChopBreak : Module {
 		if (rolling && haveLast) {
 			float every = std::max(16.f, stepPeriod * RATE_STEPS[clamp((int) std::round(params[RATE_PARAM].getValue()), 0, NUM_RATES - 1)]);
 			if (rollPhase <= 0.f) {
-				Shot s = last;
+				Shot s = playMode == BP_LOOP ? last : varied(last, ++rollTimes);
 				s.len = std::max(1, (int) (every * 0.9f));
 				s.vel = 0.85f * last.vel;
 				if (playMode == BP_LOOP)
@@ -770,6 +1183,19 @@ struct ChopBreak : Module {
 		}
 		for (SVoice& x : fv)
 			x.next(sr, L, R);
+		// 2.24.0 PERFORM: the gestures held (chained in the order pressed); the rate: CC 1, else ROLL's RATE
+		{
+			uint32_t gh = 0;
+			for (int g = 0; g < NUM_GESTURES; g++)
+				if (fx.on[g] || fx.want[g])
+					gh |= 1u << g;
+			gestHeld = gh;
+			if (gh || fx.any()) {
+				int ri = modRate >= 0.f ? clamp((int) std::round(modRate * (NUM_RATES - 1)), 0, NUM_RATES - 1)
+				                        : clamp((int) std::round(params[RATE_PARAM].getValue()), 0, NUM_RATES - 1);
+				fx.process(L, R, std::max(16.f, stepPeriod), RATE_STEPS[ri]);
+			}
+		}
 		// DRIVE: a soft clip that pushes the break
 		float d = params[DRIVE_PARAM].getValue();
 		if (d > 0.001f) {
@@ -781,6 +1207,16 @@ struct ChopBreak : Module {
 		float lvl = 5.f * params[LEVEL_PARAM].getValue();
 		for (int c = 0; c < DRUMS; c++)
 			outputs[VOICE_OUTPUT + c].setVoltage(clamp(vo[DRUM_AT[c]] * lvl, -12.f, 12.f));
+		// PRINT: what is heard (before LEVEL), the bars asked for
+		if (printState.load() == 2) {
+			if (recN < recWant && recN < recL.size()) {
+				recL[recN] = L;
+				recR[recN] = R;
+				recN++;
+			}
+			if (recN >= recWant || recN >= recL.size())
+				printState = 3;
+		}
 		float ml = clamp(L * lvl, -12.f, 12.f), mr = clamp(R * lvl, -12.f, 12.f);
 		outputs[MIXL_OUTPUT].setVoltage(ml);
 		outputs[MIXR_OUTPUT].setVoltage(mr);
@@ -811,13 +1247,17 @@ struct ChopBreak : Module {
 
 	// ---------------------------------------------------------------- the panel's actions (UI thread)
 	void collectTrash() {
-		if (!incoming.load())
-			if (ChopSet* c = loader->done.exchange(nullptr))
-				incoming = c;
+		for (int i = 0; i < SLOTS; i++)
+			if (!incomingS[i].load())
+				if (ChopSet* c = loaders[i]->done.exchange(nullptr))
+					incomingS[i] = c;
 		const ChopSet* ui = uiChops.load();
 		for (auto& t : trash) {
 			ChopSet* c = t.load();
-			if (c && c != ui)
+			bool shown = c == ui;
+			for (int i = 0; i < SLOTS; i++)
+				shown = shown || c == uiSlot[i].load();
+			if (c && !shown)
 				delete t.exchange(nullptr);
 		}
 	}
@@ -828,15 +1268,152 @@ struct ChopBreak : Module {
 		const ChopSet* c = uiChops.load();
 		return c && c->bpm > 0.f ? (c->source ? c->source->bpm : c->bpm) : 96.f;
 	}
-	WarpCfg warpCfg() {
+	WarpCfg warpCfg() { return warpCfgFor(cur); }
+	/** 2.24.0: more than one slot used: they are all warped to the tempo (MORPH needs them alike); SLICE: never. */
+	int usedSlots() const {
+		int n = 0;
+		for (int i = 0; i < SLOTS; i++)
+			n += slotUsed[i] ? 1 : 0;
+		return n;
+	}
+	bool warpEff(int i) const { return (warpOn || usedSlots() > 1) && !slotSlice[i]; }
+	WarpCfg warpCfgFor(int i) {
 		WarpCfg w;
-		w.on = warpOn;
+		w.on = warpEff(i);
 		w.mode = WARP_BEATS; // a break: its hits on the grid
 		w.engine = hhw::ENGINE_RUBBER;
 		w.dst = bpmNow();
-		w.mul = warpMul;
+		w.mul = i == cur ? warpMul : slotMul[i];
 		warpFor = w.dst;
 		return w;
+	}
+	/** Another slot read again (its file, or its own break), with what is asked for now. */
+	void reloadSlot(int i, bool keep) {
+		if (i == cur || !slotUsed[i])
+			return;
+		const std::string& p = slotPath[i];
+		if (!p.empty() && system::isFile(p)) {
+			wantSlot(i, p);
+			startLoad(loaders[i], p, chopMode, keep, cutCount, warpCfgFor(i), fixOn, loopFixCfg());
+		}
+		else if (p.empty()) {
+			wantSlot(i, "");
+			startOwn(loaders[i], chopMode, cutCount, warpCfgFor(i), keep, fixOn, loopFixCfg());
+		}
+	}
+	void reloadOthers(bool keep) {
+		for (int i = 0; i < SLOTS; i++)
+			if (i != cur)
+				reloadSlot(i, keep);
+	}
+	/** The panel's A-D: another slot shown (and played; MORPH mixes the others in). */
+	void selectSlot(int i) {
+		if (i < 0 || i >= SLOTS || i == cur)
+			return;
+		slotPath[cur] = path;
+		slotMul[cur] = warpMul;
+		for (int v = 0; v < DRUMS; v++)
+			slotVoice[cur][v] = voicePad[v];
+		cur = i;
+		path = slotPath[i];
+		warpMul = slotMul[i];
+		for (int v = 0; v < DRUMS; v++)
+			voicePad[v] = slotVoice[i][v];
+		loader = loaders[i];
+		wantPath = slotWant[i].load();
+		reqSlot = i;
+	}
+	/** A slot emptied (right-click on it). */
+	void clearSlot(int i) {
+		if (i < 0 || i >= SLOTS)
+			return;
+		slotUsed[i] = false;
+		slotPath[i].clear();
+		slotSlice[i] = false;
+		slotMul[i] = 1.f;
+		if (i == cur) {
+			path.clear();
+			warpMul = 1.f;
+		}
+		wantSlot(i, "\x01");
+		uiClearSlot = i;
+	}
+	/** The slot after loading into the current one: used; a second slot used turns WARP on for all. */
+	void usedNow() {
+		int before = usedSlots();
+		slotUsed[cur] = true;
+		slotPath[cur] = path;
+		if (before == 1 && usedSlots() > 1 && !warpOn) {
+			rewarp();
+			reloadOthers(true);
+		}
+	}
+	void toggleSlice() {
+		slotSlice[cur] = !slotSlice[cur];
+		rewarp();
+	}
+	void toggleWarp() {
+		warpOn = !warpOn;
+		rewarp();
+		reloadOthers(true);
+	}
+	void mulBy(float f) {
+		warpMul = clamp(warpMul * f, 0.25f, 4.f);
+		slotMul[cur] = warpMul;
+		if (warpEff(cur))
+			rewarp();
+	}
+	// ---- PRINT: the next bars (as many as the break has, 1-4) recorded from bar 1 on, saved, loaded into a free slot
+	void startPrint() {
+		if (printState.load() != 0) {
+			printState = 0; // pressed again: no print
+			return;
+		}
+		const ChopSet* c = uiChops.load();
+		int bars = c ? clamp(brkBars(*c), 1, 4) : 2;
+		float sr = APP->engine->getSampleRate();
+		float bpm = std::max(30.f, bpmNow());
+		recWant = (size_t) (bars * 4 * 60.f / bpm * sr);
+		recL.assign(recWant + 16, 0.f);
+		recR.assign(recWant + 16, 0.f);
+		recN = 0;
+		printSlot = -1;
+		for (int k = 1; k <= SLOTS && printSlot < 0; k++) {
+			int i = (cur + k) % SLOTS;
+			if (!slotUsed[i])
+				printSlot = i;
+		}
+		if (printSlot < 0)
+			printSlot = (cur + 1) % SLOTS; // all used: the one after the shown one
+		printState = 1;
+	}
+	/** The recording done: a WAV in the chop folder, loaded into the slot. "" or what went wrong. */
+	std::string finishPrint() {
+		printState = 0;
+		SampleData d;
+		size_t n = std::min(recN, recL.size());
+		if (n < 64)
+			return "nothing recorded";
+		d.L.assign(recL.begin(), recL.begin() + n);
+		d.R.assign(recR.begin(), recR.begin() + n);
+		d.sampleRate = APP->engine->getSampleRate();
+		std::string dir = hhx::chopFolder();
+		std::string file;
+		try {
+			system::createDirectories(dir);
+			file = hhx::freeName(dir, "BREAK print", ".wav");
+			system::writeFile(system::join(dir, file), writeWav(d, 0, n, false, 0));
+		}
+		catch (Exception& e) {
+			return e.what();
+		}
+		int i = printSlot;
+		slotUsed[i] = true;
+		slotPath[i] = system::join(dir, file);
+		slotSlice[i] = false;
+		slotMul[i] = 1.f;
+		reloadSlot(i, false);
+		return string::f("printed: %s > slot %c", file.c_str(), 'A' + i);
 	}
 	static int fixBarsOf(int i) { return i <= 0 ? 1 : i == 1 ? 2 : i == 2 ? 4 : 8; }
 	LoopFix loopFixCfg() {
@@ -857,6 +1434,7 @@ struct ChopBreak : Module {
 			want("");
 			startOwn(loader, chopMode, cutCount, warpCfg(), true, fixOn, loopFixCfg());
 		}
+		reloadOthers(true);
 	}
 	int chopsWanted() { return clamp((int) std::round(params[CHOPS_PARAM].getValue()), MIN_CHOPS, BRK_PADS); }
 	void loadBreak() {
@@ -869,6 +1447,7 @@ struct ChopBreak : Module {
 		path = p;
 		std::free(p);
 		cutCount = chopsWanted();
+		usedNow();
 		want(path);
 		startLoad(loader, path, chopMode, false, cutCount, warpCfg(), fixOn, loopFixCfg());
 	}
@@ -879,12 +1458,14 @@ struct ChopBreak : Module {
 		}
 		path = p;
 		cutCount = chopsWanted();
+		usedNow();
 		want(path);
 		startLoad(loader, path, chopMode, false, cutCount, warpCfg(), fixOn, loopFixCfg());
 	}
 	void ownBreak() {
 		path.clear();
 		cutCount = chopsWanted();
+		usedNow();
 		want("");
 		startOwn(loader, chopMode, cutCount, warpCfg(), false, fixOn, loopFixCfg());
 	}
@@ -892,6 +1473,7 @@ struct ChopBreak : Module {
 		cutCount = chopsWanted();
 		if (const ChopSet* c = uiChops.load())
 			startRecut(loader, c, chopMode, cutCount, warpCfg());
+		reloadOthers(false);
 	}
 	void rewarp() {
 		if (loader->busy) {
@@ -985,6 +1567,27 @@ struct ChopBreak : Module {
 		}
 		json_object_set_new(r, "events", je);
 		json_object_set_new(r, "dice", jd);
+		// 2.24.0 PERFORM: the slots (the top-level path / voices / warpMul are the shown one's, as before)
+		json_object_set_new(r, "slot", json_integer(cur));
+		json_t* js = json_array();
+		for (int i = 0; i < SLOTS; i++) {
+			json_t* o = json_object();
+			json_object_set_new(o, "used", json_boolean(slotUsed[i]));
+			json_object_set_new(o, "path", json_string((i == cur ? path : slotPath[i]).c_str()));
+			json_object_set_new(o, "warpMul", json_real(i == cur ? warpMul : slotMul[i]));
+			json_object_set_new(o, "slice", json_boolean(slotSlice[i]));
+			json_t* v = json_array();
+			for (int k = 0; k < DRUMS; k++)
+				json_array_append_new(v, json_integer(i == cur ? voicePad[k] : slotVoice[i][k]));
+			json_object_set_new(o, "voices", v);
+			json_array_append_new(js, o);
+		}
+		json_object_set_new(r, "slots", js);
+		json_object_set_new(r, "snareVary", json_boolean(snareVary));
+		json_object_set_new(r, "instantGestures", json_boolean(instantGest));
+		json_object_set_new(r, "morphSeed", json_integer(morphSeed));
+		json_object_set_new(r, "cutSeed", json_integer(cutSeed));
+		json_object_set_new(r, "midi", midiIn.toJson());
 		return r;
 	}
 	uint32_t mapCode = 0; // bumped by dataFromJson (MIDI-MAP of the buttons and fields)
@@ -1037,6 +1640,53 @@ struct ChopBreak : Module {
 			pat.rat[s] = (uint8_t) clamp((int) num(o, 6), 1, 4);
 		}
 		patDirty = true;
+		// 2.24.0 PERFORM: the slots (an older patch: slot A is its break)
+		snareVary = json_is_true(json_object_get(r, "snareVary"));
+		instantGest = json_is_true(json_object_get(r, "instantGestures"));
+		if (json_t* j = json_object_get(r, "morphSeed"))
+			morphSeed = (uint32_t) json_integer_value(j);
+		if (json_t* j = json_object_get(r, "cutSeed"))
+			cutSeed = (uint32_t) json_integer_value(j);
+		if (json_t* j = json_object_get(r, "midi"))
+			midiIn.fromJson(j);
+		int ncur = 0;
+		if (json_t* js = json_object_get(r, "slots")) {
+			ncur = clamp(geti("slot", 0), 0, SLOTS - 1);
+			for (int i = 0; i < SLOTS; i++) {
+				json_t* o = json_array_get(js, i);
+				slotUsed[i] = o && json_is_true(json_object_get(o, "used"));
+				json_t* pp = o ? json_object_get(o, "path") : nullptr;
+				slotPath[i] = pp ? json_string_value(pp) : "";
+				json_t* mm = o ? json_object_get(o, "warpMul") : nullptr;
+				slotMul[i] = mm ? clamp((float) json_number_value(mm), 0.25f, 4.f) : 1.f;
+				slotSlice[i] = o && json_is_true(json_object_get(o, "slice"));
+				json_t* vv2 = o ? json_object_get(o, "voices") : nullptr;
+				for (int k = 0; k < DRUMS; k++)
+					slotVoice[i][k] = vv2 && (size_t) k < json_array_size(vv2) ? clamp((int) json_integer_value(json_array_get(vv2, k)), -1, BRK_PADS - 1) : -1;
+				if (!slotUsed[i])
+					slotWant[i] = pathHash("\x01");
+			}
+		}
+		else {
+			slotUsed[0] = true;
+			slotPath[0] = path;
+			slotMul[0] = warpMul;
+			for (int k = 0; k < DRUMS; k++)
+				slotVoice[0][k] = voicePad[k];
+		}
+		cur = ncur;
+		path = slotPath[cur];
+		warpMul = slotMul[cur];
+		for (int k = 0; k < DRUMS; k++)
+			voicePad[k] = slotVoice[cur][k];
+		loader = loaders[cur];
+		reqSlot = cur;
+		if (!slotUsed[cur]) {
+			wantSlot(cur, "\x01");
+			cutCount = chopsWanted();
+			reloadOthers(true);
+			return;
+		}
 		// the break: the file (if it is still there), else its own; the pattern and the voices stay
 		cutCount = chopsWanted();
 		if (!path.empty() && system::isFile(path)) {
@@ -1047,6 +1697,7 @@ struct ChopBreak : Module {
 			want("");
 			startOwn(loader, chopMode, cutCount, warpCfg(), true, fixOn, loopFixCfg());
 		}
+		reloadOthers(true);
 	}
 	void onReset(const ResetEvent& e) override {
 		Module::onReset(e);
@@ -1078,14 +1729,31 @@ struct BrkLcd : widget::Widget {
 				l1 = "CUTTING THE BREAK...";
 			else if (c) {
 				float src = (c->source ? c->source->bpm : c->bpm) * m->warpMul;
-				l1 = string::f("BRK %s  %d CHOPS  %s", string::uppercase(c->data.name).substr(0, 18).c_str(), std::min(c->info.count, BRK_PADS),
-				               m->warpOn ? string::f("%.0f>%.0f BPM", src, m->bpmNow()).c_str() : string::f("%.0f BPM", src).c_str());
+				l1 = string::f("BRK %c: %s  %d CHOPS  %s", 'A' + m->cur, string::uppercase(c->data.name).substr(0, 18).c_str(),
+				               std::min(c->info.count, BRK_PADS),
+				               m->warpEff(m->cur) ? string::f("%.0f>%.0f BPM", src, m->bpmNow()).c_str() : string::f("%.0f BPM", src).c_str());
+				std::string others;
+				for (int i = 0; i < SLOTS; i++)
+					if (i != m->cur && m->slotUsed[i])
+						others += std::string(others.empty() ? "" : " ") + (char) ('A' + i);
+				if (!others.empty())
+					l1 += "  (" + others + ")";
 			}
+			else if (!m->slotUsed[m->cur])
+				l1 = string::f("SLOT %c EMPTY - LOAD A BREAK", 'A' + m->cur);
 			else {
 				std::lock_guard<std::mutex> lk(m->loader->m);
 				l1 = string::uppercase(m->loader->err.empty() ? "NO BREAK" : "ERR: " + m->loader->err);
 			}
 			l2 = string::uppercase(std::string(BRK_PLAY_NAMES[m->playMode])) + (m->mixMode == BM_REPLACE ? "  REPLACE" : "  LAYER");
+			uint32_t gh = m->gestHeld.load();
+			float mo = m->params[ChopBreak::MORPH_PARAM].getValue();
+			if (mo > 0.01f)
+				l2 += string::f("  MORPH %d%%", (int) std::round(mo * 100.f));
+			for (int g = 0; g < NUM_GESTURES; g++)
+				if (gh & (1u << g))
+					l2 += std::string("  ") + GESTURE_NAMES[g];
+			if (!gh && mo <= 0.01f)
 			for (int col : {0, 1, 2, 3}) {
 				int v = DRUM_AT[col];
 				int p = m->voicePad[v];
@@ -1342,9 +2010,10 @@ struct BrkBpm : widget::Widget {
 		if (m) {
 			const ChopSet* c = m->uiChops.load();
 			float src = c ? (c->source ? c->source->bpm : c->bpm) * m->warpMul : 0.f;
-			if (m->loader->busy && m->warpOn)
+			bool we = m->warpEff(m->cur);
+			if (m->loader->busy && we)
 				t = "WARPING...";
-			else if (src > 0.f && m->warpOn)
+			else if (src > 0.f && we)
 				t = string::f("%.0f > %.0f BPM", src, m->bpmNow());
 			else if (src > 0.f)
 				t = string::f("%.1f BPM", src);
@@ -1389,6 +2058,13 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			if (HHField* y = dynamic_cast<HHField*>(w))
 				if (y->box.pos.equals(rectOf(FIX_FLDS[0].rect).pos) && y->box.size.equals(rectOf(FIX_FLDS[0].rect).size))
 					addTarget(FIX_FLDS[0].name, nullptr, y);
+			for (int k = 0; k < NUM_PERF_BTNS; k++) // 2.24.0 PERFORM
+				if (HHButton* x = dynamic_cast<HHButton*>(w))
+					if (x->box.pos.equals(rectOf(PERF_BTNS[k].rect).pos) && x->box.size.equals(rectOf(PERF_BTNS[k].rect).size))
+						addTarget(PERF_BTNS[k].name, x, nullptr);
+			if (HHField* y = dynamic_cast<HHField*>(w))
+				if (y->box.pos.equals(rectOf(PERF_FLDS[0].rect).pos) && y->box.size.equals(rectOf(PERF_FLDS[0].rect).size))
+					addTarget(PERF_FLDS[0].name, nullptr, y);
 		}
 	}
 	void addTarget(const std::string& name, HHButton* b, HHField* f) {
@@ -1517,27 +2193,19 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			m->recut();
 		};
 		HHButton* warp = button(cbl::WARP, "WARP", GREY, [=]() {
-			if (!m)
-				return;
-			m->warpOn = !m->warpOn;
-			m->rewarp();
+			if (m)
+				m->toggleWarp();
 		});
-		warp->colOf = [=]() { return m && m->warpOn ? C_RED : GREY; };
+		warp->colOf = [=]() { return m && m->warpEff(m->cur) ? C_RED : GREY; };
 		BrkBpm* bb = at<BrkBpm>(cbl::WBPM);
 		bb->m = m;
 		button(cbl::WX2, "x2", GREY, [=]() {
-			if (!m)
-				return;
-			m->warpMul = std::min(4.f, m->warpMul * 2.f);
-			if (m->warpOn)
-				m->rewarp();
+			if (m)
+				m->mulBy(2.f);
 		});
 		button(cbl::WD2, "/2", GREY, [=]() {
-			if (!m)
-				return;
-			m->warpMul = std::max(0.25f, m->warpMul * 0.5f);
-			if (m->warpOn)
-				m->rewarp();
+			if (m)
+				m->mulBy(0.5f);
 		});
 		// LOOP FIX (2.22.0): a clean loop of whole bars from the break; START / END move its ends (middle: automatic)
 		HHButton* fix = button(cbl::LOOPFIX, "LOOP FIX", GREY, [=]() {
@@ -1572,6 +2240,37 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		knobS(cbl::LSTART, M::LSTART_PARAM);
 		knobS(cbl::LEND, M::LEND_PARAM);
 		knobS(cbl::CHOPSK, M::CHOPS_PARAM);
+		// 2.24.0 STRETCH / SLICE (the shown slot) and the slots A-D
+		HHField* str = at<FitField>(cbl::WSTR);
+		str->value = [=]() { return std::string(m && m->slotSlice[m->cur] ? "SLICE" : "STRETCH"); };
+		str->count = []() { return 2; };
+		str->current = [=]() { return m && m->slotSlice[m->cur] ? 1 : 0; };
+		str->item = [](int i) {
+			return std::string(i == 0 ? "Stretch (WARP: the break stretched to the tempo)" : "Slice (only its hits moved, not stretched: gaps when slower)");
+		};
+		str->choose = [=](int i) {
+			if (m && (i == 1) != m->slotSlice[m->cur])
+				m->toggleSlice();
+		};
+		const float* SL[SLOTS] = {cbl::SLOT0, cbl::SLOT1, cbl::SLOT2, cbl::SLOT3};
+		for (int i = 0; i < SLOTS; i++) {
+			HHButton* b = button(SL[i], i == 0 ? "A" : i == 1 ? "B" : i == 2 ? "C" : "D", GREY, [=]() {
+				if (m)
+					m->selectSlot(i);
+			});
+			b->colOf = [=]() {
+				if (!m)
+					return i == 0 ? C_LCD : GREY;
+				return i == m->cur ? C_LCD : m->slotUsed[i] ? nvgRGB(0x4f, 0x6a, 0x3c) : GREY;
+			};
+			b->textColOf = [=]() { return m && i == m->cur ? C_LCDINK : C_CREAM; };
+			b->rightMenu = [=](ui::Menu* mn) {
+				if (!m)
+					return;
+				mn->addChild(createMenuLabel(string::f("Break %c: click shows it (LOAD BREAK loads into it)", 'A' + i)));
+				mn->addChild(createMenuItem("Empty this slot", "", [=]() { m->clearSlot(i); }, !m->slotUsed[i]));
+			};
+		}
 		// the pads: tap = play; with a voice waiting = that voice plays this chop
 		const float* PD[16] = {cbl::PAD0, cbl::PAD1, cbl::PAD2, cbl::PAD3, cbl::PAD4, cbl::PAD5, cbl::PAD6, cbl::PAD7,
 		                       cbl::PAD8, cbl::PAD9, cbl::PAD10, cbl::PAD11, cbl::PAD12, cbl::PAD13, cbl::PAD14, cbl::PAD15};
@@ -1683,6 +2382,37 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				m->reverseOn = !m->reverseOn;
 		});
 		rev->colOf = [=]() { return m && m->reverseOn ? C_RED : GREY; };
+		// 2.24.0 PERFORM: the gestures (hold), MORPH, AUTO-CUT, PUNCH, SNARE VARY, PRINT
+		const float* GS[NUM_GESTURES] = {cbl::GEST0, cbl::GEST1, cbl::GEST2, cbl::GEST3, cbl::GEST4, cbl::GEST5, cbl::GEST6, cbl::GEST7};
+		for (int g = 0; g < NUM_GESTURES; g++) {
+			HHButton* b = button(GS[g], GESTURE_NAMES[g], GREY, [=]() {
+				if (m)
+					m->push(16 + g, 100);
+			});
+			b->release = [=]() {
+				if (m)
+					m->push(16 + g, 0);
+			};
+			b->fontSize = 7.5f;
+			b->colOf = [=]() { return m && (m->gestHeld.load() >> g) & 1 ? C_RED : GREY; };
+			b->lit = [=]() { return m && (m->gestHeld.load() >> g) & 1; };
+		}
+		knobB(cbl::PMORPH, M::MORPH_PARAM);
+		knobB(cbl::PCUT, M::CUT_PARAM);
+		knobB(cbl::PPUNCH, M::PUNCH_PARAM);
+		HHButton* sv = button(cbl::PSNR, "SNARE VARY", GREY, [=]() {
+			if (m)
+				m->snareVary = !m->snareVary;
+		});
+		sv->colOf = [=]() { return m && m->snareVary ? C_RED : GREY; };
+		sv->lit = [=]() { return m && m->snareVary; };
+		HHButton* pr = button(cbl::PPRINT, "PRINT", C_YELLOW, [=]() {
+			if (m)
+				m->startPrint();
+		});
+		pr->textCol = C_YELLOWINK;
+		pr->colOf = [=]() { return m && m->printState.load() ? C_RED : C_YELLOW; };
+		pr->textColOf = [=]() { return m && m->printState.load() ? C_CREAM : C_YELLOWINK; };
 		// jacks
 		auto in = [&](const float* p, int id) { addInput(createInputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
 		auto out = [&](const float* p, int id) { addOutput(createOutputCentered<PJ301MPort>(Vec(p[0], p[1]), m, id)); };
@@ -1698,6 +2428,9 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		in(cbl::STUT_IN, M::STUT_INPUT);
 		in(cbl::ROLL_IN, M::ROLL_INPUT);
 		in(cbl::NEW_IN, M::NEW_INPUT);
+		in(cbl::MORPH_IN, M::MORPH_INPUT);
+		in(cbl::CUT_IN, M::CUT_INPUT);
+		in(cbl::GEST_IN, M::GEST_INPUT);
 		out(cbl::OUTL_OUT, M::MIXL_OUTPUT);
 		out(cbl::OUTR_OUT, M::MIXR_OUTPUT);
 	}
@@ -1753,6 +2486,8 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				mapCtls(this, mm, ChopBreak::BTN_PARAM, MAP_BTNS, 21, ChopBreak::FLD_PARAM, MAP_FLDS, 3, &mm->mapCode);
 			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
 				mapCtls(this, mm, ChopBreak::LFIX_BTN_PARAM, FIX_BTNS, 1, ChopBreak::LBARS_FLD_PARAM, FIX_FLDS, 1, &mm->mapCode);
+			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
+				mapCtls(this, mm, ChopBreak::PERF_BTN_PARAM, PERF_BTNS, NUM_PERF_BTNS, ChopBreak::PERF_FLD_PARAM, PERF_FLDS, 1, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;
@@ -1760,10 +2495,35 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		if (ChopBreak* m = dynamic_cast<ChopBreak*>(module)) {
 			m->collectTrash();
 			findHost(m);
+			// 2.24.0 the grid's requests (from the audio thread) and PRINT
+			int sq = m->uiSlotReq.exchange(-1);
+			if (sq >= 0)
+				m->selectSlot(sq);
+			uint32_t rq = m->uiReq.exchange(0);
+			if (rq & ChopBreak::UR_WARP)
+				m->toggleWarp();
+			if (rq & ChopBreak::UR_X2)
+				m->mulBy(2.f);
+			if (rq & ChopBreak::UR_D2)
+				m->mulBy(0.5f);
+			if (rq & ChopBreak::UR_SLICE)
+				m->toggleSlice();
+			if (rq & ChopBreak::UR_FIX) {
+				m->fixOn = !m->fixOn;
+				m->refix();
+			}
+			if (rq & ChopBreak::UR_PRINT)
+				m->startPrint();
+			if (m->printState.load() == 3)
+				say(m->finishPrint());
+			else if (m->printState.load() == 1 && noteTime <= 0.f)
+				say("PRINT: waits for bar 1");
+			else if (m->printState.load() == 2 && noteTime <= 0.f)
+				say("PRINT: recording...");
 			if (m->warpPending && !m->loader->busy)
 				m->rewarp();
-			// WARP follows the tempo: when it rests a moment on a new one, the break is warped again
-			if (m->warpOn && m->uiChops.load()) {
+			// WARP follows the tempo: when it rests a moment on a new one, the break is warped again (all slots)
+			if (m->warpEff(m->cur) && m->uiChops.load()) {
 				float now = m->bpmNow();
 				if (std::fabs(now - m->warpFor) > 0.05f) {
 					if (std::fabs(now - warpSeen) > 0.01f) {
@@ -1772,8 +2532,10 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 					}
 					else if (warpRest > 0.f) {
 						warpRest -= APP->window->getLastFrameDuration();
-						if (warpRest <= 0.f && !m->loader->busy)
+						if (warpRest <= 0.f && !m->loader->busy) {
 							m->rewarp();
+							m->reloadOthers(true);
+						}
 						else if (warpRest <= 0.f)
 							warpRest = 0.1f;
 					}
@@ -1831,6 +2593,12 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		menu->addChild(createMenuItem("Load break…", "", [=]() { m->loadBreak(); }));
 		menu->addChild(createMenuItem("Its own break (GENRA FUNK BREAK)", "", [=]() { m->ownBreak(); }));
 		menu->addChild(createMenuItem("Chop folder…", "", []() { hhx::pickChopFolder(); }));
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuLabel("PERFORM"));
+		menu->addChild(createCheckMenuItem("Gestures at once (else on the next 16th)", "", [=]() { return m->instantGest.load(); },
+		                                   [=]() { m->instantGest = !m->instantGest; }));
+		menu->addChild(createSubmenuItem("MIDI input (notes 36-99 as the Launchpad grid, CC 1: gesture rate)", "",
+		                                 [=](Menu* sub) { app::appendMidiMenu(sub, &m->midiIn); }));
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Connection"));
 		menu->addChild(createCheckMenuItem("Automatic (GENRA CHOP next to it, or the only one)", "", [=]() { return m->linkedId < 0; },
