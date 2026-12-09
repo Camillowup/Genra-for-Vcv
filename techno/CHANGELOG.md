@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.11.0 (9 Dec 2026, test build, no release)
+
+- **MAP-X TECHNO, Launchpad X:** Custom 1 (tracks) is on **channel 6** now (channel 1 belongs to GENRA CHOP BREAK's
+  grid on Custom 3, Novation's lighting page). Set up the Launchpad's Custom 1 on channel 6 (Components).
+
 ## 2.10.0 (8 Dec 2026, test build, no release)
 
 - **New module SPLITTER (fractal drums).** Eight voices in GENRA's order without samples: every sound is computed from

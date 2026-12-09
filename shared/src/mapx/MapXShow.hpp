@@ -188,12 +188,35 @@ struct ShowWindow : OpaqueWidget {
 			}
 	}
 	void buildLpx() {
-		static const char* PN[4] = {"CUSTOM 1 · TRACKS", "CUSTOM 2 · SONG", "CUSTOM 3 · FADERS", "CUSTOM 4 · STEPS"};
+		static const char* PN[4] = {"CUSTOM 1 · TRACKS", "CUSTOM 2 · SONG", "CUSTOM 3 · BREAK", "CUSTOM 4 · STEPS"};
 		for (int i = 0; i < 4; i++) {
 			rect(PX + i * 150, PY, 144, 24, i == page ? ACC : PANEL);
 			text(PX + i * 150 + 72, PY + 12, PN[i], 8.f, TXT);
 		}
 		float s = 44.f, gx = PX + 60, gy = PY + 40;
+		if (page == 2) { // GENRA CHOP BREAK's PERFORM grid (Novation's lighting page, notes 11-88; the colours come from BREAK)
+			static const char* ROWS[8][8] = {
+			    {"PAD 1", "PAD 2", "PAD 3", "PAD 4", "PAD 5", "PAD 6", "PAD 7", "PAD 8"},
+			    {"PAD 9", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16"},
+			    {"REPEAT", "DRILL", "REVERSE", "TAPE", "HALF", "GATE", "THROW", "CRUSH"},
+			    {"BRK A", "BRK B", "BRK C", "BRK D", "PRINT", "SNR VARY", "NEW", "LOCK"},
+			    {"ROLL", "UNDO", "WARP", "WARP x2", "WARP /2", "SLICE", "LOOP FIX", "REVERSE"},
+			    {"1/8", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64", ""},
+			    {"CUT 0", "CUT 1", "CUT 2", "CUT 3", "CUT 4", "CUT 5", "CUT 6", "CUT 7"},
+			    {"MORPH 1", "MORPH 2", "MORPH 3", "MORPH 4", "MORPH 5", "MORPH 6", "MORPH 7", "MORPH 8"}};
+			static const NVGcolor RC[8] = {nvgRGB(0x5a, 0x40, 0x22), nvgRGB(0x5a, 0x40, 0x22), nvgRGB(0x1f, 0x4a, 0x55),
+			                               nvgRGB(0x2c, 0x4a, 0x35), nvgRGB(0x3a, 0x3c, 0x44), nvgRGB(0x3a, 0x3c, 0x44),
+			                               nvgRGB(0x5a, 0x40, 0x22), nvgRGB(0x2c, 0x4a, 0x35)};
+			for (int r = 0; r < 8; r++)
+				for (int c = 0; c < 8; c++) {
+					float x = gx + c * (s + 6), y = gy + (7 - r) * (s + 6);
+					rect(x, y, s, s, RC[r]);
+					text(x + s / 2, y + s / 2, ROWS[r][c], 7.f, TXT);
+				}
+			text(gx + 4 * (s + 6), gy + 8 * (s + 6) + 6, "GENRA CHOP BREAK: Novation's lighting page (Factory Custom Mode 4), "
+			     "the same grid as the APC's page 2.", 8.f, DIMC);
+			return;
+		}
 		if (page == 3) { // the step grid of SCHLAG DRAW
 			for (int r = 0; r < 8; r++) {
 				text(gx - 8, gy + r * (s + 6) + s / 2, STEP_ROW[r], 8.f, DIMC, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);

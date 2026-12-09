@@ -432,7 +432,11 @@ runs in time, 16th by 16th; the MANGLE knobs act on every step), **Chop** (a pat
 sit in the break, bars 2 and 4 a little varied). **MIX:** **Layer with kit** (GENRA CHOP's triggers play on) or
 **Replace kit** (where the break plays, GENRA CHOP's triggers stay silent; with Loop and Chop all of them).
 
-**Waveform:** the break with the chop lines in their voices' colours, the yellow line shows what plays. Below it:
+**Waveform:** the break with the chop lines in their voices' colours, the yellow line shows what plays. **Click it**
+(with a break loaded) and it opens **large over the panel**: drag a cut line to move it, double-click a line to remove
+that chop, double-click beside one for a new chop (16 at most), **SNAP 1/16** puts cuts on the 16th grid of the break's
+bars, **PLAY SLICE** plays the chop clicked last, **UNDO** takes back the last cut edit, the mouse wheel zooms (drag
+the wave to move along). **X** or a click beside it closes it; the voices keep their chops. Below it:
 **LOAD BREAK** (or drop the WAV onto the module), **Transient / Equal**, **WARP** (the break stretched to the tempo,
 BEATS: every hit moves to its place), the tempo, **x2** and **/2**, **CHOPS** (4 to 16; when the knob rests a moment
 the break is cut anew).
@@ -471,8 +475,8 @@ slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is s
   of the break, as a drummer would.
 - **PRINT:** records the next bars from bar 1 (as many as the break has, 1–4), saves them as a WAV in the chop folder and
   loads them into a free slot (all used: the one after the shown one). Press again to cancel.
-- **The grid** (right-click › *MIDI input*, or MAP-X CHOP's Launchpad X Custom 5 / APC mini page 2), from the bottom
-  left, 8 per row: notes 36–51 pads 1–16 (velocity), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
+- **The grid** (right-click › *MIDI input*, or MAP-X CHOP's Launchpad X Custom 3 / APC mini page 2), from the bottom
+  left, 8 per row (own MIDI input): notes 36–51 pads 1–16 (velocity), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
   PRINT, SNARE VARY, NEW, LOCK, 68–75 ROLL (held), UNDO, WARP, x2, /2, STRETCH/SLICE, LOOP FIX, REVERSE, 76–82 ROLL's
   RATE, 84–91 AUTO-CUT 0–7, 92–99 MORPH 1–8.
 
@@ -528,14 +532,16 @@ MIDI mapper for up to **four controllers at once** (16 HP). Each place has DEVIC
 device's name, FREE, or a ready-made map) and LIGHT (sends the states back to the pads; its menu shows the output, or choose one). Ready-made maps for GENRA CHOP
 and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
-- **Novation Launchpad X**, Custom modes on channels 1–4: Custom 1 tracks, Custom 2 song, Custom 3 faders (free),
-  **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
-  the bar; the pads light with the hits and a running light), **Custom 5 BREAK PERFORM** (channel 5, notes 36–99: the
-  grid of GENRA CHOP BREAK, with lights).
+- **Novation Launchpad X**: Custom 1 tracks (**channel 6**, since 2.25.0), Custom 2 song (channel 2), **Custom 3 BREAK
+  PERFORM** (Novation's lighting page "Factory Custom Mode 4": global channel 1, notes 11–88 as in Programmer mode; the
+  grid of GENRA CHOP BREAK in its real colours), **Custom 4 a step sequencer for SCHLAG DRAW** (channel 4; 8 drum rows
+  KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow the bar; the pads light with the hits and a running light).
+  Only a lighting page shows the colours sent to it; pages with colours of their own only know off and on. Note mode
+  also listens on channel 1: set its channel elsewhere (hold Note, choose a channel), or BREAK's colours show there.
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the
   square top right holds the six part keys, seven FX DJ pads and MAKE SONG. **The top button on the right switches to
-  page 2: the BREAK PERFORM grid** (as on the Launchpad's Custom 5, with colours; the button lights on page 2). The 9
+  page 2: the BREAK PERFORM grid** (as on the Launchpad's Custom 3, with colours; the button lights on page 2). The 9
   faders, the 8 buttons below and the other 7 on the right are free for LEARN.
 
 Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).

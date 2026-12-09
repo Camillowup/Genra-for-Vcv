@@ -211,8 +211,8 @@ MIDI mapper for up to **four controllers at once** (16 HP). Each place has DEVIC
 device's name, FREE, or a ready-made map) and LIGHT (sends the states back to the pads; its menu shows the output, or choose one). Ready-made maps for GENRA CHOP
 and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
-- **Novation Launchpad X**, Custom modes on channels 1–4: Custom 1 tracks, Custom 2 song, Custom 3 faders (free),
-  **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
+- **Novation Launchpad X**: Custom 1 tracks (**channel 6**, since 2.11.0), Custom 2 song (channel 2), Custom 3 is
+  GENRA CHOP BREAK's grid (Novation's lighting page, channel 1), **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
   the bar; the pads light with the hits and a running light).
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the

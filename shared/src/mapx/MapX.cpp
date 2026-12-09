@@ -6,9 +6,10 @@
 //    input), MAP (AUTO: from the device's name; FREE; or one of the ready-made maps) and LIGHT (states sent back to the
 //    controller's pads). Ready-made maps for GENRA CHOP and GENRA TECHNO (found in the rack by themselves):
 //      Akai MIDImix (factory settings): the tracks' knobs and faders, the buttons.
-//      Novation Launchpad X: Custom 1 on channel 1 (the tracks), Custom 2 on channel 2 (SCHLEIFE and SONG), Custom 3 on
-//      channel 3 (faders, free for LEARN), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum
-//      rows, the half of the bar that plays). Its messages carry the channel (Src.num = ch*128 + n).
+//      Novation Launchpad X: Custom 1 on channel 6 (the tracks; channel 1 until 9 Dec 2026), Custom 2 on channel 2
+//      (SCHLEIFE and SONG), Custom 3 = Novation's lighting page (global channel 1, notes 11-88: GENRA CHOP BREAK's
+//      PERFORM grid in real colours), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum rows, the
+//      half of the bar that plays). Its messages carry the page (Src.num = page*128 + n; page 0 = Custom 1 = channel 6).
 //      Akai MPK mini MK3: the 8 knobs (CC 70-77) are SCHLAG's RANDOM of its 8 tracks (its pads play SCHLAG directly).
 //      Akai APC mini mk2: the 8x8 pads are Custom 1 of the Launchpad (the same pads, the same colours); faders and the
 //      buttons below and right are free for LEARN.
@@ -68,9 +69,21 @@ static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D
 static const char* const TYPE_NAME[6] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
 static const char* const TYPE_SHORT[6] = {"MIX", "MPD", "", "LPX", "MPK", "APC"};
 static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
-// 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-perform.png): GENRA CHOP BREAK's PERFORM grid on
-// the Launchpad X's Custom 5 (channel 5, notes 36-99) and on the APC mini mk2's page 2 (its top scene button switches)
-static const int BREAK_CH = 4;
+// 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-custom3.png): GENRA CHOP BREAK's PERFORM grid on
+// the Launchpad X's Custom 3 and on the APC mini mk2's page 2 (its top scene button switches). Custom 3 is Novation's
+// lighting page ("Factory Custom Mode 4"): pads on the global channel 1, notes 11-88 as in Programmer mode (row*10 +
+// column, from the bottom left); only such a page takes colours (a note on channel 1, velocity = palette). Pages with
+// their own colours or channel only know off / on (their "on colour"): tested on the device, 9 Dec 2026.
+static const int BREAK_CH = 0;
+// Custom 1 (page 0) is on channel 6 since 9 Dec 2026, so channel 1 is BREAK's alone
+static const int CUSTOM1_CH = 5;
+static int lpxPageOf(int ch) { return ch == CUSTOM1_CH ? 0 : ch; }
+static int lpxChOf(int page) { return page == 0 ? CUSTOM1_CH : page; }
+/** Launchpad note 11..88 (Programmer layout) to the grid cell 0..63 (row*8 + column from the bottom left), else -1. */
+static int lpxCell(int note) {
+	int r = note / 10, c = note % 10;
+	return r >= 1 && r <= 8 && c >= 1 && c <= 8 ? (r - 1) * 8 + (c - 1) : -1;
+}
 static const int APC_PAGE_NOTE = 112;
 enum Preset { P_OFF, P_BOTH, P_MIX, P_MPD, P_MIXLPX, P_LPX, NUM_PRESETS }; // (only ever append: saved in patches)
 static const char* const PRESET_NAME[NUM_PRESETS] = {"OFF", "MIDI MIX+MPD 218", "MIDI MIX", "MPD 218",
@@ -354,7 +367,7 @@ static const int A_BTN = 4;
 static const int X_SONG = 61;
 
 static void addLaunchpad(std::vector<PEntry>& t) {
-	// Custom 1 (channel 1): the tracks in GENRA TECHNO's order (drums, bass, stab, lead, atmo) in columns 1-5.
+	// Custom 1 (channel 6): the tracks in GENRA TECHNO's order (drums, bass, stab, lead, atmo) in columns 1-5.
 	// Row 1: PLAY STOP UNDO MUTATE NEW ALL PATTERN/LIVE PREV NEXT · row 2: NEW per track, LOCK ALL · row 3: MUTE ·
 	// row 4: LOCK · row 6: BUILD DROP BREAK FILL (held: they stay)
 	static const int16_t R1[8] = {X_BTN + XB_PLAY, X_BTN + XB_STOP, X_BTN + XB_UNDO, X_BTN + XB_MUTATE, X_BTN + XB_NEWALL,
@@ -501,7 +514,7 @@ static void addLaunchpadChop(std::vector<PEntry>& t) {
 		t.push_back({D_LPX, K_NOTE, lpx(ch, row, col), (int16_t) param, mode, 1, name, target});
 	};
 	auto nm = [](const char* what, const char* tr) { return strdup(string::f("%s %s", what, tr).c_str()); };
-	// Custom 1 (channel 1). Row 1: PLAY STOP UNDO LOCK (chords) NEW ALL MAIN/SONG REC SAMPLE
+	// Custom 1 (channel 6). Row 1: PLAY STOP UNDO LOCK (chords) NEW ALL MAIN/SONG REC SAMPLE
 	static const int R1[8] = {C_BTN + CB_PLAY, C_BTN + CB_STOP, C_BTN + CB_UNDO, C_BTN + CB_LOCK, C_BTN + CB_NEWALL, C_PAGE,
 	                          C_BTN + CB_REC, C_BTN + CB_SAMPLE};
 	static const int8_t R1M[8] = {M_HOLD, M_HOLD, M_HOLD, M_HOLD, M_HOLD, M_TOGGLE, M_HOLD, M_HOLD};
@@ -1004,7 +1017,7 @@ struct MapX : Module {
 		bool press = false, release = false;
 		int ch = st & 0x0f;
 		bool lpx = isLpx[d].load(std::memory_order_relaxed);
-		int chOff = lpx ? ch * 128 : 0; // Launchpad: the Custom page is the channel
+		int chOff = lpx ? lpxPageOf(ch) * 128 : 0; // Launchpad: the Custom page (Custom 1 on channel 6)
 		switch (st >> 4) {
 			case 0x9:
 			case 0x8: {
@@ -1021,10 +1034,10 @@ struct MapX : Module {
 					if (on)
 						stepTaps.fetch_or(1ull << (msg.bytes[1] - 36));
 				}
-				// BREAK PERFORM: Launchpad Custom 5, APC page 2 (its top scene button switches the page)
-				if (lpx && ch == BREAK_CH && msg.bytes[1] >= 36 && msg.bytes[1] < 100) {
+				// BREAK PERFORM: Launchpad Custom 3 (channel 1, notes 11-88), APC page 2 (its top scene button switches)
+				if (lpx && ch == BREAK_CH && lpxCell(msg.bytes[1]) >= 0) {
 					if (breakgrid::Host* bh = breakgrid::Registry::get().first())
-						bh->push(msg.bytes[1] - 36, on ? msg.bytes[2] : 0);
+						bh->push(lpxCell(msg.bytes[1]), on ? msg.bytes[2] : 0);
 					return;
 				}
 				if (isApc[d].load(std::memory_order_relaxed)) {
@@ -1462,11 +1475,11 @@ struct MapX : Module {
 		if (const std::vector<Led>* L = ledTable())
 			if (g)
 				for (const Led& e : *L)
-					led(d, (uint8_t) (0x90 | e.ch), (uint8_t) (36 + 8 * e.row + e.col), stateCol(g, e), full);
-		// Custom 5: BREAK PERFORM's grid
+					led(d, (uint8_t) (0x90 | lpxChOf(e.ch)), (uint8_t) (36 + 8 * e.row + e.col), stateCol(g, e), full);
+		// Custom 3: BREAK PERFORM's grid (channel 1 = static colour, velocity = palette, notes 11-88)
 		if (breakgrid::Host* bh = breakgrid::Registry::get().first())
 			for (int cell = 0; cell < 64; cell++)
-				led(d, (uint8_t) (0x90 | BREAK_CH), (uint8_t) (36 + cell), bh->colour(cell), full);
+				led(d, (uint8_t) (0x90 | BREAK_CH), (uint8_t) (11 + 10 * (cell / 8) + cell % 8), bh->colour(cell), full);
 		// Custom 4: SCHLAG DRAW's steps, the half that plays, the step playing brighter
 		schlagdraw::SchlagDraw* dm = drawModule();
 		if (!dm)
@@ -2705,7 +2718,7 @@ struct MapXWidget : ModuleWidget {
 			    m->dirty = true;
 		    }));
 		menu->addChild(createMenuLabel(m->genraFound ? (m->chop ? "Now: GENRA CHOP" : "Now: GENRA TECHNO") : "Now: none in the rack"));
-		menu->addChild(createMenuLabel("MIDImix: factory settings. Launchpad X: Custom 1-4 on channels 1-4"));
+		menu->addChild(createMenuLabel("MIDImix: factory settings. Launchpad X: Custom 1 ch 6, Custom 2 ch 2, Custom 3 BREAK"));
 		menu->addChild(createMenuLabel("(Custom 4: SCHLAG DRAW's steps). MPK mini: knobs CC 70-77 = SCHLAG RANDOM."));
 		menu->addChild(createMenuLabel("APC mini mk2: in its normal (session) mode, not Note or Drum."));
 	}

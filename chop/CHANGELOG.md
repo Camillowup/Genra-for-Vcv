@@ -3,6 +3,17 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.25.0 (9 Dec 2026, test build, no release)
+- **BREAK: the waveform large.** Click the waveform (with a break loaded): it opens over the panel. Drag a cut line to
+  move it, double-click a line to remove that chop, double-click beside one for a new chop (16 at most); **SNAP 1/16**
+  (cuts on the 16th grid of the break's bars), **PLAY SLICE** (the chop clicked last), **UNDO**, mouse wheel = zoom
+  (drag the wave to move along). X or a click beside it closes it. The voices keep their chops.
+- **MAP-X CHOP, Launchpad X:** BREAK PERFORM moved to **Custom 3**, Novation's lighting page ("Factory Custom Mode 4",
+  global channel 1, notes 11–88): only such a page shows the colours sent to it (tested: pages with colours of their own
+  or another channel only know off and on, so Custom 5 was all green). **Custom 1 is on channel 6 now** (channel 1 is
+  BREAK's). The Launchpad was set up for this (Custom 1 channel 6, Custom 3 lighting page, Custom 5 Bass Performer
+  again). Note mode listens on channel 1 too: set its channel elsewhere on the Launchpad (hold Note).
+
 ### GENRA CHOP 2.24.0 (9 Dec 2026, test build, no release)
 - **BREAK: PERFORM (48 HP, was 36).** Everything BREAK had stays (pads, voices, PATTERN, MANGLE, LOOP FIX, every jack);
   old patches load with their break in slot A.

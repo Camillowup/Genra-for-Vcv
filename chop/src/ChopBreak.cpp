@@ -938,6 +938,20 @@ struct ChopBreak : Module, breakgrid::Host {
 			slotCs[curA] = c;
 			uiChops = c;
 			uiSlot[curA] = c;
+			// 2.25.0: a chop removed or added by hand (the big window): the voices keep their chops
+			{
+				int ek = loaders[i]->editKind, ei = loaders[i]->editIdx;
+				loaders[i]->editKind = Loader::EDIT_NONE;
+				for (int v = 0; v < DRUMS && ei >= 0; v++) {
+					int& vp = voicePad[v];
+					if (vp < 0)
+						continue;
+					if (ek == Loader::EDIT_DELETE)
+						vp = vp == ei ? std::max(0, ei - 1) : vp > ei ? vp - 1 : vp;
+					else if (ek == Loader::EDIT_INSERT && vp >= ei)
+						vp = std::min(BRK_PADS - 1, vp + 1);
+				}
+			}
 			// the voices: kept through a patch's load and WARP, found from the sound for a new break or a new cut
 			bool anyMap = false;
 			for (int v = 0; v < DRUMS; v++)
@@ -1802,9 +1816,16 @@ struct BrkLcd : widget::Widget {
 
 struct BrkWave : widget::OpaqueWidget {
 	ChopBreak* m = nullptr;
+	std::function<void()> open; // 2.25.0: a click with a break loaded opens the big window (BrkBig)
 	void onButton(const ButtonEvent& e) override {
-		if (m && e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS && !m->uiChops.load() && !m->loader->busy) {
+		if (!m || e.button != GLFW_MOUSE_BUTTON_LEFT || e.action != GLFW_PRESS)
+			return;
+		if (!m->uiChops.load() && !m->loader->busy) {
 			m->loadBreak();
+			e.consume(this);
+		}
+		else if (m->uiChops.load() && open) {
+			open();
 			e.consume(this);
 		}
 	}
@@ -1908,6 +1929,364 @@ struct BrkWave : widget::OpaqueWidget {
 			label(vg, uiBold(), x + 2.f, 5.f, std::to_string(p + 1), 6.5f, col, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		}
 		nvgRestore(vg);
+	}
+};
+
+
+/** 2.25.0 (sketch Project-2501 entwuerfe/break-perform/break_wave_gross.png): the break's waveform large, over the panel.
+ *  As in CHOP's waveform: drag a cut line = move it; double-click on a line = that chop goes (merged into the one
+ *  before); double-click elsewhere = a new chop there (16 at most). SNAP 1/16: a cut lands on the 16th grid of the
+ *  break's bars; PLAY SLICE plays the chop chosen (a click in it); UNDO takes back the last cut edit; the mouse wheel
+ *  zooms, dragging the empty wave moves the view. X or a click beside it closes the window. */
+struct BrkBig : widget::OpaqueWidget {
+	ChopBreak* m = nullptr;
+	widget::Widget* shade = nullptr; // the catcher behind (a click there closes)
+	bool snap = true;
+	int sel = 0;             // the chop chosen (PLAY SLICE)
+	int dragLine = -1;       // the cut being dragged
+	bool panning = false;
+	float pressX = 0.f, dragX = 0.f;
+	float v0 = 0.f, v1 = 1.f; // the part shown (0..1 of the break)
+	int playRel = -1;        // PLAY SLICE: the pad to let go
+	float playT = 0.f;
+	std::vector<std::vector<size_t>> undo;
+	const ChopSet* undoFor = nullptr; // undo belongs to this break (cleared when another is shown)
+	std::string undoPath;
+	int undoSlot = -1;
+	// the parts (in the box)
+	float wx0() const { return 10.f; }
+	float wx1() const { return box.size.x - 10.f; }
+	float wy0() const { return 34.f; }
+	float wy1() const { return box.size.y - 22.f; }
+	Rect btn(int i) const { // 0 UNDO, 1 SNAP, 2 PLAY SLICE, 3 X
+		static const float W[4] = {44.f, 52.f, 60.f, 18.f};
+		float x = box.size.x - 8.f;
+		for (int k = 3; k >= i; k--)
+			x -= W[k] + 4.f;
+		return Rect(Vec(x + 4.f, 6.f), Vec(W[i], 18.f));
+	}
+	const ChopSet* set() const { return m ? m->uiChops.load() : nullptr; }
+	int count() const {
+		const ChopSet* c = set();
+		return c ? std::min(c->info.count, BRK_PADS) : 0;
+	}
+	float xOf(size_t f) const {
+		const ChopSet* c = set();
+		if (!c || !c->data.frames())
+			return wx0();
+		float t = (float) f / c->data.frames();
+		return wx0() + (t - v0) / (v1 - v0) * (wx1() - wx0());
+	}
+	size_t frameAt(float x) const {
+		const ChopSet* c = set();
+		if (!c || !c->data.frames())
+			return 0;
+		float t = v0 + clamp((x - wx0()) / (wx1() - wx0()), 0.f, 1.f) * (v1 - v0);
+		return std::min(c->data.frames() - 1, (size_t) (t * c->data.frames()));
+	}
+	int lineAt(float x) const {
+		const ChopSet* c = set();
+		int best = -1;
+		float bd = 5.f;
+		for (int p = 0; c && p < count(); p++) {
+			float d = std::fabs(xOf(c->start[p]) - x);
+			if (d <= bd)
+				bd = d, best = p;
+		}
+		return best;
+	}
+	int sliceAt(size_t f) const {
+		const ChopSet* c = set();
+		int s = 0;
+		for (int p = 0; c && p < count(); p++)
+			if (c->start[p] <= f)
+				s = p;
+		return s;
+	}
+	std::vector<size_t> cuts() const {
+		const ChopSet* c = set();
+		std::vector<size_t> st;
+		for (int p = 0; c && p < count(); p++)
+			st.push_back(c->cutStart[p]);
+		return st;
+	}
+	/** SNAP: the nearest 16th of the break's bars. */
+	size_t snapped(size_t f) const {
+		const ChopSet* c = set();
+		if (!snap || !c || !c->data.frames())
+			return f;
+		double steps = 16.0 * brkBars(*c);
+		double step = (double) c->data.frames() / steps;
+		size_t g = (size_t) std::llround(std::round(f / step) * step);
+		return std::min(c->data.frames() - 1, g);
+	}
+	bool busy() const { return !m || m->loader->busy; }
+	void edit(std::vector<size_t> st, int kind, int idx) {
+		const ChopSet* c = set();
+		if (!c || busy())
+			return;
+		undo.push_back(cuts());
+		if (undo.size() > 32)
+			undo.erase(undo.begin());
+		startEdit(m->loader, c, st, kind, idx);
+	}
+	void close() {
+		hide();
+		if (shade)
+			shade->hide();
+		dragLine = -1;
+		panning = false;
+	}
+	void step() override {
+		OpaqueWidget::step();
+		if (!m)
+			return;
+		// the undo steps belong to one break of one slot
+		const ChopSet* c = set();
+		std::string path = c ? c->data.path : "";
+		if (m->cur != undoSlot || path != undoPath) {
+			undo.clear();
+			undoSlot = m->cur;
+			undoPath = path;
+			v0 = 0.f, v1 = 1.f;
+			sel = 0;
+		}
+		if (playRel >= 0) {
+			playT -= (float) APP->window->getLastFrameDuration();
+			if (playT <= 0.f) {
+				m->push(playRel, 0);
+				playRel = -1;
+			}
+		}
+	}
+	void onButton(const ButtonEvent& e) override {
+		e.consume(this);
+		if (!m || e.button != GLFW_MOUSE_BUTTON_LEFT || e.action != GLFW_PRESS)
+			return;
+		for (int i = 0; i < 4; i++)
+			if (btn(i).contains(e.pos)) {
+				if (i == 0 && !undo.empty() && set() && !busy()) {
+					std::vector<size_t> st = undo.back();
+					undo.pop_back();
+					startEdit(m->loader, set(), st, Loader::EDIT_RESTORE, -1);
+				}
+				else if (i == 1)
+					snap = !snap;
+				else if (i == 2 && count() > 0) {
+					if (playRel >= 0)
+						m->push(playRel, 0);
+					int p = std::min(sel, count() - 1);
+					m->push(p, 100);
+					playRel = p;
+					playT = 0.15f;
+				}
+				else if (i == 3)
+					close();
+				return;
+			}
+		pressX = dragX = e.pos.x;
+		dragLine = -1;
+		panning = false;
+		if (e.pos.x < wx0() || e.pos.x > wx1() || e.pos.y < wy0() || e.pos.y > wy1() || !set())
+			return;
+		dragLine = busy() ? -1 : lineAt(e.pos.x);
+		if (dragLine < 0) {
+			sel = sliceAt(frameAt(e.pos.x));
+			panning = v1 - v0 < 0.999f;
+		}
+	}
+	void onDragMove(const DragMoveEvent& e) override {
+		float z = APP->scene->rackScroll->getZoom();
+		float dx = e.mouseDelta.x / z;
+		if (panning) {
+			float w = v1 - v0;
+			float d = -dx / (wx1() - wx0()) * w;
+			v0 = clamp(v0 + d, 0.f, 1.f - w);
+			v1 = v0 + w;
+			return;
+		}
+		dragX += dx;
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		int p = dragLine;
+		dragLine = -1;
+		panning = false;
+		const ChopSet* c = set();
+		if (p < 0 || !c || std::fabs(dragX - pressX) < 1.5f || busy())
+			return;
+		std::vector<size_t> st = cuts();
+		if (p >= (int) st.size())
+			return;
+		size_t gap = (size_t) (0.01f * c->data.sampleRate);
+		size_t lo = p > 0 ? st[p - 1] + gap : 0;
+		size_t hi = p + 1 < (int) st.size() ? st[p + 1] - std::min(st[p + 1], gap) : c->data.frames() - 1;
+		size_t f = frameAt(dragX);
+		f = snap ? snapped(f) : nearZero(c->data, f);
+		if (lo > hi)
+			return;
+		st[p] = std::max(lo, std::min(hi, f));
+		sel = p;
+		edit(st, Loader::EDIT_MOVE, p);
+	}
+	void onDoubleClick(const DoubleClickEvent& e) override {
+		e.consume(this);
+		const ChopSet* c = set();
+		if (!c || busy() || pressX < wx0() || pressX > wx1())
+			return;
+		std::vector<size_t> st = cuts();
+		int p = lineAt(pressX);
+		if (p >= 0) {
+			if (st.size() < 2)
+				return;
+			st.erase(st.begin() + p);
+			sel = std::max(0, p - 1);
+			edit(st, Loader::EDIT_DELETE, p);
+		}
+		else {
+			if ((int) st.size() >= BRK_PADS)
+				return;
+			size_t f = frameAt(pressX);
+			f = snap ? snapped(f) : nearZero(c->data, f);
+			int at = 0;
+			while (at < (int) st.size() && st[at] < f)
+				at++;
+			if ((at > 0 && st[at - 1] == f) || (at < (int) st.size() && st[at] == f))
+				return;
+			st.insert(st.begin() + at, f);
+			sel = at;
+			edit(st, Loader::EDIT_INSERT, at);
+		}
+	}
+	void onHoverScroll(const HoverScrollEvent& e) override {
+		e.consume(this);
+		float dy = e.scrollDelta.y;
+		if (dy == 0.f)
+			return;
+		float t = v0 + clamp((e.pos.x - wx0()) / (wx1() - wx0()), 0.f, 1.f) * (v1 - v0);
+		float w = clamp((v1 - v0) * (dy > 0.f ? 0.8f : 1.25f), 0.02f, 1.f);
+		float a = clamp(t - (t - v0) / (v1 - v0) * w, 0.f, 1.f - w);
+		v0 = a, v1 = a + w;
+	}
+	void draw(const DrawArgs& args) override {
+		NVGcontext* vg = args.vg;
+		float w = box.size.x, h = box.size.y;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0, 0, w, h, 5.f);
+		nvgFillColor(vg, nvgRGB(0x2a, 0x2a, 0x28));
+		nvgFill(vg);
+		nvgStrokeColor(vg, C_YELLOW);
+		nvgStrokeWidth(vg, 1.5f);
+		nvgStroke(vg);
+		const ChopSet* c = set();
+		std::string title = m ? string::f("BREAK %c", 'A' + m->cur) : "BREAK";
+		if (c)
+			title += string::f(" · %s · %d CHOPS", string::uppercase(c->data.name).c_str(), count());
+		label(vg, uiBold(), 10.f, 12.f, title, 9.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		label(vg, uiBold(), 10.f, 24.f,
+		      "DRAG = MOVE A CUT · DOUBLE-CLICK ON A LINE = REMOVE · BESIDE = NEW · WHEEL = ZOOM", 6.f,
+		      nvgRGB(0xa8, 0xa4, 0x96), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		static const char* BT[4] = {"UNDO", "SNAP 1/16", "PLAY SLICE", "X"};
+		for (int i = 0; i < 4; i++) {
+			Rect r = btn(i);
+			bool on = i == 1 && snap;
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, r.pos.x, r.pos.y, r.size.x, r.size.y, 3.f);
+			nvgFillColor(vg, i == 3 ? C_RED : on ? C_YELLOW : (i == 0 && undo.empty()) ? nvgRGB(0x3a, 0x3a, 0x38)
+			                                                                          : nvgRGB(0x50, 0x50, 0x4c));
+			nvgFill(vg);
+			label(vg, uiBold(), r.pos.x + r.size.x / 2, r.pos.y + r.size.y / 2, BT[i], 6.5f,
+			      on ? C_YELLOWINK : C_CREAM);
+		}
+		float x0 = wx0(), x1 = wx1(), y0 = wy0(), y1 = wy1(), mid = (y0 + y1) / 2, amp = (y1 - y0) * 0.46f;
+		nvgBeginPath(vg);
+		nvgRect(vg, x0, y0, x1 - x0, y1 - y0);
+		nvgFillColor(vg, nvgRGB(0x1c, 0x1c, 0x1b));
+		nvgFill(vg);
+		if (!c || !c->data.frames()) {
+			label(vg, uiBold(), w / 2, mid, "NO BREAK IN THIS SLOT", 9.f, nvgRGB(0x8f, 0x8a, 0x7c));
+			return;
+		}
+		size_t total = c->data.frames();
+		int n = count();
+		// the chosen chop, lit
+		if (sel >= 0 && sel < n) {
+			float a = std::max(x0, xOf(c->start[sel])), b = std::min(x1, xOf(sel + 1 < n ? c->start[sel + 1] : total));
+			if (b > a) {
+				nvgBeginPath(vg);
+				nvgRect(vg, a, y0, b - a, y1 - y0);
+				nvgFillColor(vg, nvgRGBA(0xd6, 0xa6, 0x40, 0x28));
+				nvgFill(vg);
+			}
+		}
+		// the wave: min/max per column of what is shown
+		const std::vector<float>& L = c->data.L;
+		const std::vector<float>& R = c->data.R;
+		int cols = (int) (x1 - x0);
+		nvgBeginPath(vg);
+		for (int i = 0; i < cols; i++) {
+			size_t a = (size_t) ((v0 + (v1 - v0) * i / cols) * total), b = (size_t) ((v0 + (v1 - v0) * (i + 1) / cols) * total);
+			b = std::min(total, std::max(b, a + 1));
+			float mx = 0.f;
+			size_t stepS = std::max((size_t) 1, (b - a) / 64); // a quick look is enough for the picture
+			for (size_t k = a; k < b; k += stepS) {
+				float v = std::fabs(L[k]);
+				if (!R.empty())
+					v = std::max(v, std::fabs(R[k]));
+				mx = std::max(mx, v);
+			}
+			float hh = std::min(1.f, mx) * amp;
+			nvgRect(vg, x0 + i, mid - hh, 1.f, std::max(0.5f, 2.f * hh));
+		}
+		nvgFillColor(vg, nvgRGB(0x96, 0xa0, 0x78));
+		nvgFill(vg);
+		// the cut lines (dragged: where it goes)
+		for (int p = 0; p < n; p++) {
+			float x = (p == dragLine) ? dragX : xOf(c->start[p]);
+			if (x < x0 - 1.f || x > x1 + 1.f)
+				continue;
+			NVGcolor lc = p == dragLine ? nvgRGB(0xff, 0xdc, 0x5a) : p == sel ? C_YELLOW : nvgRGB(0xcf, 0xca, 0xbb);
+			nvgBeginPath(vg);
+			nvgRect(vg, x - (p == dragLine ? 1.f : 0.6f), y0, p == dragLine ? 2.f : 1.2f, y1 - y0);
+			nvgFillColor(vg, lc);
+			nvgFill(vg);
+			nvgBeginPath(vg);
+			nvgMoveTo(vg, x - 4.f, y0);
+			nvgLineTo(vg, x + 4.f, y0);
+			nvgLineTo(vg, x, y0 + 5.f);
+			nvgClosePath(vg);
+			nvgFill(vg);
+			label(vg, uiBold(), x + 2.f, y0 + 9.f, string::f("%d", p + 1), 7.f, lc, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		}
+		// the zoom: where the part shown lies
+		if (v1 - v0 < 0.999f) {
+			nvgBeginPath(vg);
+			nvgRect(vg, x0, y1 + 3.f, x1 - x0, 3.f);
+			nvgFillColor(vg, nvgRGB(0x3a, 0x3a, 0x38));
+			nvgFill(vg);
+			nvgBeginPath(vg);
+			nvgRect(vg, x0 + v0 * (x1 - x0), y1 + 3.f, (v1 - v0) * (x1 - x0), 3.f);
+			nvgFillColor(vg, C_YELLOW);
+			nvgFill(vg);
+		}
+		label(vg, uiBold(), x0, h - 8.f,
+		      busy() ? "CUTTING..." : "X OR A CLICK BESIDE: BACK TO THE PANEL · THE PADS KEEP THEIR VOICES", 6.f,
+		      nvgRGB(0xa8, 0xa4, 0x96), NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+	}
+};
+
+/** Behind BrkBig: the whole panel; a click there closes the big window. */
+struct BrkShade : widget::OpaqueWidget {
+	BrkBig* big = nullptr;
+	void onButton(const ButtonEvent& e) override {
+		e.consume(this);
+		if (e.action == GLFW_PRESS && big)
+			big->close();
+	}
+	void draw(const DrawArgs& args) override {
+		nvgBeginPath(args.vg);
+		nvgRect(args.vg, 0, 0, box.size.x, box.size.y);
+		nvgFillColor(args.vg, nvgRGBA(0, 0, 0, 0x70));
+		nvgFill(args.vg);
 	}
 };
 
@@ -2099,6 +2478,8 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 	}
 	bool mapDone = false;
 	BrkLcd* lcd = nullptr;
+	BrkBig* big = nullptr;     // 2.25.0: the big waveform window (made on the first step: on top of everything)
+	BrkShade* shade = nullptr;
 	int selVoice = -1; // the voice waiting for a pad (by DrumVoice)
 	int chopsSeen = -1;
 	float chopsRest = 0.f;
@@ -2176,6 +2557,12 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		// the waveform and its row
 		BrkWave* wave = at<BrkWave>(cbl::WAVE);
 		wave->m = m;
+		wave->open = [=]() {
+			if (big && shade) {
+				shade->show();
+				big->show();
+			}
+		};
 		HHButton* load = button(cbl::LOAD, "LOAD BREAK", C_YELLOW, [=]() {
 			if (m)
 				m->loadBreak();
@@ -2480,6 +2867,20 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 	}
 
 	void step() override {
+		if (!big) { // the big waveform window and its shade, last: above the panel's controls and jacks
+			ChopBreak* bm = dynamic_cast<ChopBreak*>(module);
+			shade = new BrkShade();
+			shade->box = Rect(Vec(0, 0), box.size);
+			shade->hide();
+			addChild(shade);
+			big = new BrkBig();
+			big->m = bm;
+			big->shade = shade;
+			big->box = Rect(Vec(6.f, 86.f), Vec(box.size.x - 12.f, 192.f));
+			big->hide();
+			addChild(big);
+			shade->big = big;
+		}
 		learn.step();
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))

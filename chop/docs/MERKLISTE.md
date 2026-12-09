@@ -44,6 +44,10 @@ Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
+2.25.0 (9.12.2026): BREAK grosses Wellenfenster (Klick auf die Wellenform: Slices ziehen, Doppelklick löschen/neu, SNAP
+1/16, PLAY SLICE, UNDO, Zoom) und MAP-X: BREAK auf Launchpad Custom 3 (Farbseite, Kanal 1, Noten 11–88), Custom 1 auf
+Kanal 6 – in Rack testen (Farben auf Custom 3? Custom 1 geht noch? Note-Modus auf anderen Kanal stellen).
+
 2.24.0 (9.12.2026): BREAK PERFORM (48 HP: Plätze A–D, MORPH, 8 Gesten, AUTO-CUT, PUNCH, SNARE VARY, PRINT, STRETCH/SLICE) und
 MAP-X Launchpad Custom 5 / APC Seite 2 – in Rack testen (alte Patches mit BREAK laden? Gesten klickfrei? PRINT, MORPH mit
 Breaks in verschiedenen Tempi, Lichter am Launchpad und APC).
