@@ -10,6 +10,7 @@
 //   GENRA TECHNO: DRUMS, BASS (mono), STAB (poly), LEAD (mono), ATMO (poly)
 #pragma once
 #include "../core/Family.hpp"
+#include <cctype>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -118,7 +119,34 @@ struct Host {
 	virtual std::string saveToPad() = 0;
 	/** A MIDI file of the pattern (all tracks, or only one). */
 	virtual std::vector<uint8_t> midiFile(const Pattern& P, int only) = 0;
+	/** BARS of the main module (1, 2 or 4; 2 plays bar 1 and bar 4). MAP-X's Launchpad Minis (10 Dec 2026). */
+	virtual int bars() { return 4; }
+	/** The key's root as a pitch class (0 = C), from keyName() ("F#m", "Eb"). */
+	virtual int keyRoot() {
+		std::string k = keyName();
+		if (k.empty())
+			return 0;
+		static const int PC[7] = {9, 11, 0, 2, 4, 5, 7}; // A B C D E F G
+		char c = (char) std::toupper((unsigned char) k[0]);
+		if (c < 'A' || c > 'G')
+			return 0;
+		int r = PC[c - 'A'];
+		if (k.size() > 1 && k[1] == '#')
+			r++;
+		if (k.size() > 1 && k[1] == 'b')
+			r--;
+		return (r + 12) % 12;
+	}
 };
+
+// MAP-X's Launchpad Minis (10 Dec 2026): a step sequencer of 16 steps × 8 rows that edits the pattern (Grid.cpp).
+/** What a step shows for a row (pitch / chop): 0 nothing, 1 a note starts here, 2 a note goes on here. */
+int padLook(const Pattern& P, int t, int s, int row);
+/** A pad: len 0 switches the note at s (or the one that sounds there) off, else puts one (1/16); len >= 1 puts a note
+ *  of len steps at s (a long one: hold a pad, then a pad further right). Bakes the track first, pushes to the host. */
+void padEdit(Host* h, Pattern& P, int t, int s, int row, int len);
+/** All notes of track t gone (baked first), pushed to the host. */
+void padClear(Host* h, Pattern& P, int t);
 /** The main module the grid works with: the chosen one (linkedId), else one right next to it. keep holds it. */
 Host* attach(Module* grid, int64_t linkedId, std::unique_ptr<Host>& keep);
 /** "Connect to…": the main modules in the patch. */

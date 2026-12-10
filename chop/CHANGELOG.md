@@ -3,6 +3,23 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.28.0 (10 Dec 2026, test build, no release)
+- **MAP-X: a fifth place** (the panel keeps its height; the display is a little smaller). The MPK mini is put aside: a new
+  MAP-X no longer gives it a place (its map stays in the MAP list).
+- **MAP-X: two Launchpad Mini mk3 = a step sequencer of 16 steps × 8 rows** (sketch Project-2501
+  entwuerfe/mapx/minis_step16.png). MAP-X puts the Minis in **Programmer mode** itself (no Components needed) and sets
+  every colour. Mini 1 = steps 1–8, Mini 2 = steps 9–16 (right-click › Swap the Minis). On a patch without Minis in its
+  places, MAP-X gives them free places once (else the MPK mini's).
+  - Top of Mini 1: ▲ ▼ octave (CHOP: the next 8 chops), ◀ ▶ bar, **DRUMS, BASS, MELODY, PADS**.
+  - Top of Mini 2: **T1–T4** (the bars of BARS: white = on the pads, blinking = playing), **FOLLOW**, **CHOP**,
+    **CLEAR** (the drawing / the track), **UNDO**.
+  - **DRUMS:** the rows are SCHLAG DRAW's (KICK … PERC, each its colour), as Custom 4; Mini 2's right column = SCHLAG's
+    MUTE per track.
+  - **BASS, MELODY, PADS:** the rows are eight tones of the key from its root (the root rows faintly lit); a pad sets or
+    removes a 1/16 note **directly in the pattern** (GRID shows it). **Long notes:** hold a pad, press one further right
+    in the row (across both Minis too). **CHOP:** the rows are chops 1–8 (▲ ▼: 9–16).
+  - BARS 2 shows bar 1 and bar 4 (what plays).
+
 ### GENRA CHOP 2.27.0 (10 Dec 2026, test build, no release)
 - **BREAK's grid (Launchpad Custom 3, APC page 2, own MIDI input):** the bottom row plays the **voices** in SCHLAG's
   order KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC (each its chop, at its jack); the second row is **FREE 1–8**, a chop

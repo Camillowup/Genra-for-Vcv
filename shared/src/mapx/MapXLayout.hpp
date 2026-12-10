@@ -4,11 +4,11 @@
 namespace mapxl {
 static const float W = 240.f;
 static const int HP = 16;
-static const float DISPLAY[4] = {8.9f, 31.0f, 222.3f, 71.2f};
-static const float INFO[4] = {16.2f, 35.4f, 207.5f, 62.3f};
-static const float DEVF[4][4] = {{17.7f, 127.3f, 87.3f, 15.9f}, {17.7f, 149.4f, 87.3f, 15.9f}, {17.7f, 171.6f, 87.3f, 15.9f}, {17.7f, 193.7f, 87.3f, 15.9f}};
-static const float MAPF[4][4] = {{110.9f, 127.3f, 69.1f, 15.9f}, {110.9f, 149.4f, 69.1f, 15.9f}, {110.9f, 171.6f, 69.1f, 15.9f}, {110.9f, 193.7f, 69.1f, 15.9f}};
-static const float LITF[4][4] = {{185.9f, 127.3f, 36.4f, 15.9f}, {185.9f, 149.4f, 36.4f, 15.9f}, {185.9f, 171.6f, 36.4f, 15.9f}, {185.9f, 193.7f, 36.4f, 15.9f}};
+static const float DISPLAY[4] = {8.9f, 31.0f, 222.3f, 49.0f};
+static const float INFO[4] = {16.2f, 35.4f, 207.5f, 40.2f};
+static const float DEVF[5][4] = {{17.7f, 105.1f, 87.3f, 15.9f}, {17.7f, 127.3f, 87.3f, 15.9f}, {17.7f, 149.4f, 87.3f, 15.9f}, {17.7f, 171.6f, 87.3f, 15.9f}, {17.7f, 193.7f, 87.3f, 15.9f}};
+static const float MAPF[5][4] = {{110.9f, 105.1f, 69.1f, 15.9f}, {110.9f, 127.3f, 69.1f, 15.9f}, {110.9f, 149.4f, 69.1f, 15.9f}, {110.9f, 171.6f, 69.1f, 15.9f}, {110.9f, 193.7f, 69.1f, 15.9f}};
+static const float LITF[5][4] = {{185.9f, 105.1f, 36.4f, 15.9f}, {185.9f, 127.3f, 36.4f, 15.9f}, {185.9f, 149.4f, 36.4f, 15.9f}, {185.9f, 171.6f, 36.4f, 15.9f}, {185.9f, 193.7f, 36.4f, 15.9f}};
 static const float SAVEF[4] = {17.7f, 215.8f, 99.3f, 15.9f};
 static const float SYNCF[4] = {123.0f, 215.8f, 99.3f, 15.9f};
 static const float LEARN[2] = {39.7f, 289.1f};

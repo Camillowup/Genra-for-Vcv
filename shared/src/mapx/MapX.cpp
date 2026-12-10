@@ -35,6 +35,7 @@
 #include "LinkGlue.hpp"
 #include "../schlag/SchlagLink.hpp"
 #include "../schlag/SchlagDraw.hpp"
+#include "../gridx/GridX.hpp"
 #include "../core/MidiCycle.hpp"
 #include "../core/BreakGrid.hpp"
 #include <osdialog.h>
@@ -54,20 +55,20 @@ using MapXLight = jiant::AccentLight<0xc8, 0x31, 0x2b>;
 using MapXLight = jiant::AccentLight<0xff, 0x4a, 0x4a>;
 #endif
 static const NVGcolor ACC = palette::HIGHLIGHT; // MAP-X is red in both packages (Umbau 2026)
-static const int NDEV = 4;    // the four places (5 Dec 2026; before: IN 1, IN 2)
+static const int NDEV = 5;    // the places (5 Dec 2026: four; 10 Dec 2026: five, for two Launchpad Minis)
 static const int MAXH = 160;  // parameter handles (targets; 160 since GENRA CHOP 2.10.0: MIDImix + Launchpad need more than 112)
 static const int MAXA = 240;  // active mappings
 
 enum Kind : int8_t { K_NONE, K_NOTE, K_CC, K_PC, K_SYSEX };
 enum Mode : int8_t { M_ONCE, M_TOGGLE, M_HOLD, M_STEP, M_DIRECT };
 static const char* const MODE_NAME[5] = {"ONCE", "ON/OFF", "HOLD", "STEP", ""};
-enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX, D_MPK, D_APC }; // (D_LPX appended: 2.3.0; D_MPK, D_APC: 5 Dec 2026)
+enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX, D_MPK, D_APC, D_LPM }; // (D_LPX appended: 2.3.0; D_MPK, D_APC: 5 Dec 2026; D_LPM: Launchpad Mini mk3, 10 Dec 2026)
 // MAP of a place: AUTO (by the device's name), FREE, or a ready-made map (only ever append: saved in patches)
-enum Profile { PF_AUTO, PF_FREE, PF_MIX, PF_LPX, PF_MPK, PF_APC, NUM_PROFILES };
-static const char* const PROFILE_NAME[NUM_PROFILES] = {"AUTO", "FREE", "MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
-static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D_MPK, D_APC};
-static const char* const TYPE_NAME[6] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
-static const char* const TYPE_SHORT[6] = {"MIX", "MPD", "", "LPX", "MPK", "APC"};
+enum Profile { PF_AUTO, PF_FREE, PF_MIX, PF_LPX, PF_MPK, PF_APC, PF_LPM, NUM_PROFILES }; // (only ever append: saved)
+static const char* const PROFILE_NAME[NUM_PROFILES] = {"AUTO", "FREE", "MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI"};
+static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D_MPK, D_APC, D_LPM};
+static const char* const TYPE_NAME[7] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI"};
+static const char* const TYPE_SHORT[7] = {"MIX", "MPD", "", "LPX", "MPK", "APC", "LPM"};
 static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
 // 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-custom3.png): GENRA CHOP BREAK's PERFORM grid on
 // the Launchpad X's Custom 3 and on the APC mini mk2's page 2 (its top scene button switches). Custom 3: pads on channel 1,
@@ -714,6 +715,19 @@ static const uint8_t STEP_COL[5] = {0, 2, 7, 49, 51};
 static const uint8_t STEP_COL_PLAY[5] = {1, 3, 5, 53, 3};
 static const char* const STEP_ROW[8] = {"KICK", "SNARE", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
 
+// Two Launchpad Mini mk3 in Programmer mode (10 Dec 2026, sketch Project-2501/entwuerfe/mapx/minis_step16.png): side by
+// side a step sequencer of 16 steps × 8 rows. Mini 1 steps 1-8, Mini 2 steps 9-16. Pads: notes 11-88 (row 1 at the
+// bottom), top buttons CC 91-98, right column CC 89 (top) … 19. Lights: a note / CC on channel 1, the velocity = the
+// colour of Novation's palette (base: full, base + 2: dim). Mode DRUMS edits SCHLAG DRAW, the others the main module's
+// pattern (as GRID: BASS, MELODY, PADS, CHOP; GENRA TECHNO: BASS, LEAD, ATMO, STAB).
+static const uint8_t MINI_SYSEX_PROG[9] = {0xf0, 0x00, 0x20, 0x29, 0x02, 0x0d, 0x0e, 0x01, 0xf7};
+static const uint8_t MINI_SYSEX_LIVE[9] = {0xf0, 0x00, 0x20, 0x29, 0x02, 0x0d, 0x0e, 0x00, 0xf7};
+enum MiniMode { MM_DRUMS, MM_BASS, MM_MEL, MM_PADS, MM_CHOP, NUM_MINI_MODES };
+static const uint8_t MINI_DRUM_COL[8] = {5, 9, 37, 45, 13, 21, 49, 57}; // SCHLAG DRAW's rows: KICK SNARE CH OH CLAP RIM TOM PERC
+static const uint8_t MINI_MODE_COL[NUM_MINI_MODES] = {5, 21, 37, 57, 9};
+static int miniNote(int rowTop, int col) { return 11 + 10 * (7 - rowTop) + col; }
+static int miniRowCC(int rowTop) { return 89 - 10 * rowTop; }
+
 /** Which ready-made map (right-click): from what is in the rack, or one of the two for good. */
 enum Engine { E_AUTO, E_GENRA, E_TECHNO, NUM_ENGINES };
 static const char* const ENGINE_NAME[NUM_ENGINES] = {"Automatic (what is in the rack)", "GENRA CHOP", "GENRA TECHNO"}; // (E_GENRA: GENRA CHOP since the Umbau 2026)
@@ -774,6 +788,14 @@ static std::string srcName(const Src& s, int devType) {
 		if (s.kind == K_CC && s.num >= 48 && s.num < 57)
 			return string::f("FADER %d", (int) s.num - 47);
 	}
+	if (devType == D_LPM) {
+		if (s.kind == K_NOTE && s.num >= 11 && s.num <= 88)
+			return string::f("R%d·%d", (int) s.num / 10, (int) s.num % 10);
+		if (s.kind == K_CC && s.num >= 91 && s.num <= 98)
+			return string::f("TOP %d", (int) s.num - 90);
+		if (s.kind == K_CC && s.num % 10 == 9 && s.num >= 19 && s.num <= 89)
+			return string::f("SIDE %d", 9 - (int) s.num / 10);
+	}
 	std::string in = string::f("IN%d ", s.dev + 1);
 	switch (s.kind) {
 		case K_NOTE: return in + string::f("NOTE %d", (int) s.num);
@@ -802,6 +824,8 @@ static int devTypeOfName(const std::string& name) {
 		return D_MPK;
 	if (n.find("APCMINI") != std::string::npos)
 		return D_APC;
+	if (n.find("LPMINI") != std::string::npos || n.find("LAUNCHPADMINI") != std::string::npos)
+		return D_LPM;
 	return D_OTHER;
 }
 
@@ -844,6 +868,38 @@ struct MapX : Module {
 	std::atomic<uint64_t> stepTaps{0};
 	std::atomic<bool> isApc[NDEV];   // the place is an APC mini mk2 (set on the UI thread)
 	std::atomic<int> apcPg[NDEV]; // its page: 0 the map, 1 BREAK's grid, 2 SCHLAG DRAW's steps (2.27.0)
+	// the Launchpad Minis (10 Dec 2026): what their pads and buttons did (audio thread -> UI thread)
+	std::atomic<bool> isLpm[NDEV];
+	struct MiniEv {
+		uint8_t d, cc, num, on;
+	};
+	static const int MQ = 256;
+	MiniEv mq[MQ];
+	std::atomic<uint32_t> mqW{0}, mqR{0};
+	bool progSent[NDEV] = {}; // Programmer mode sent to the place's output
+	// the step sequencer (UI thread; mode, FOLLOW and the octaves saved)
+	int miniMode = MM_DRUMS;
+	int miniPage = 0;       // the bar on the pads (0..bars-1)
+	bool miniFollow = true; // the pads go with the bar playing
+	int miniOct[NUM_MINI_MODES] = {};
+	int miniChop = 0;       // CHOP: the first chop of the rows (0, 8, …)
+	bool miniSwap = false;  // the second Mini is steps 1-8
+	struct Held {
+		bool on = false;
+		int s = 0;
+	} held[8];
+	struct MiniUndo {
+		bool draw = false;
+		int track = 0;
+		std::shared_ptr<gx::Pattern> p;
+		std::shared_ptr<schlagdraw::Grid> g;
+	};
+	std::vector<MiniUndo> miniUndo;
+	std::unique_ptr<gx::Host> gxKeep;
+	gx::Pattern gxP;
+	uint32_t gxVer = 0;
+	bool gxHave = false;
+	double noGridTime = -10.0;
 	int stepBase = 0; // the first step of the half shown (UI thread)
 
 	// the table of the audio thread (two buffers; the UI thread fills the other one and swaps)
@@ -879,8 +935,8 @@ struct MapX : Module {
 
 	// saved
 	std::vector<UserMap> users;
-	int profile[NDEV] = {PF_AUTO, PF_AUTO, PF_AUTO, PF_AUTO};
-	bool lightOn[NDEV] = {true, true, true, true};
+	int profile[NDEV] = {PF_AUTO, PF_AUTO, PF_AUTO, PF_AUTO, PF_AUTO};
+	bool lightOn[NDEV] = {true, true, true, true, true};
 	int engineSel = E_AUTO; // which ready-made map (right-click)
 	bool autoPicked = false;
 	bool linkOn = false, linkSS = true;
@@ -905,6 +961,7 @@ struct MapX : Module {
 			midiIn[d].setChannel(-1);
 			isLpx[d].store(false);
 			isApc[d].store(false);
+			isLpm[d].store(false);
 			apcPg[d].store(0);
 			midicycle::add(&midiIn[d]);
 		}
@@ -919,8 +976,11 @@ struct MapX : Module {
 	static int64_t packSrc(const Src& s) { return ((int64_t) s.dev << 40) | ((int64_t) s.kind << 32) | (uint32_t) s.num; }
 
 	~MapX() {
-		for (int d = 0; d < NDEV; d++)
+		for (int d = 0; d < NDEV; d++) {
+			if (progSent[d] && outs[d].getDeviceId() >= 0) // the Mini back to its normal (Live) mode
+				sendSysex(d, MINI_SYSEX_LIVE);
 			midicycle::remove(&midiIn[d]);
+		}
 		linkA.store(nullptr);
 		mapxlink::destroy(linkS);
 		for (int i = 0; i < MAXH; i++)
@@ -1018,6 +1078,26 @@ struct MapX : Module {
 		float v01 = 0.f;
 		bool press = false, release = false;
 		int ch = st & 0x0f;
+		if (isLpm[d].load(std::memory_order_relaxed)) { // a Launchpad Mini (Programmer mode): the UI thread does it
+			int hi = st >> 4;
+			if (msg.bytes.size() < 3 || (hi != 0x8 && hi != 0x9 && hi != 0xb))
+				return;
+			bool on = hi != 0x8 && msg.bytes[2] > 0;
+			uint32_t w = mqW.load(std::memory_order_relaxed);
+			if (w - mqR.load(std::memory_order_acquire) < (uint32_t) MQ) {
+				mq[w % MQ] = {(uint8_t) d, (uint8_t) (hi == 0xb), msg.bytes[1], (uint8_t) on};
+				mqW.store(w + 1, std::memory_order_release);
+			}
+			if (on) {
+				lastDev.store(d);
+				lastKind.store(hi == 0xb ? K_CC : K_NOTE);
+				lastNum.store(msg.bytes[1]);
+				lastCh.store(ch);
+				lastVal.store(msg.bytes[2]);
+				lastSeq.fetch_add(1);
+			}
+			return;
+		}
 		bool lpx = isLpx[d].load(std::memory_order_relaxed);
 		int chOff = lpx ? lpxPageOf(ch) * 128 : 0; // Launchpad: the Custom page (Custom 1 on channel 6)
 		switch (st >> 4) {
@@ -1223,7 +1303,7 @@ struct MapX : Module {
 		int presetIdx = -1;   // the entry of the ready-made map, -1: none
 	};
 	std::vector<Row> rows;
-	int devType[NDEV] = {D_OTHER, D_OTHER, D_OTHER, D_OTHER};
+	int devType[NDEV] = {D_OTHER, D_OTHER, D_OTHER, D_OTHER, D_OTHER};
 	int64_t genraId = -1;
 	bool genraFound = false;
 	int64_t loopId = -1;   // the looper SCHLEIFE (Launchpad Custom 2)
@@ -1378,7 +1458,29 @@ struct MapX : Module {
 			return outOk[d] = true;
 		int type = devTypeOfName(inName);
 		int best = -1, bestScore = -1;
+		if (type == D_LPM && outPick[d].empty()) {
+			// two Minis have the same port names (Rack only adds a number): the output of the same rank as the input
+			std::string k = normPort(inName);
+			int rank = 0;
+			for (int id : midiIn[d].getDeviceIds()) {
+				if (id == inId)
+					break;
+				if (normPort(midiIn[d].getDeviceName(id)) == k)
+					rank++;
+			}
+			int i = 0;
+			for (int id : outs[d].getDeviceIds())
+				if (normPort(outs[d].getDeviceName(id)) == k) {
+					if (i == rank) {
+						best = id, bestScore = 99;
+						break;
+					}
+					i++;
+				}
+		}
 		for (int id : outs[d].getDeviceIds()) {
+			if (bestScore >= 99)
+				break;
 			std::string on = outs[d].getDeviceName(id);
 			int score = -1;
 			if (!outPick[d].empty())
@@ -1401,6 +1503,7 @@ struct MapX : Module {
 		outName[d] = key;
 		std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
 		ledFull[d] = 0.0;
+		progSent[d] = false;
 		return outOk[d] = outs[d].getDeviceId() >= 0;
 	}
 	/** The name of the output the place's lights go to ("" none). */
@@ -1422,6 +1525,330 @@ struct MapX : Module {
 		msg.bytes[2] = vel;
 		outs[d].sendMessage(msg);
 	}
+	void sendSysex(int d, const uint8_t* b) {
+		midi::Message msg;
+		msg.setSize(9);
+		for (int i = 0; i < 9; i++)
+			msg.bytes[i] = b[i];
+		outs[d].sendMessage(msg);
+	}
+
+	// ---------------------------------------------------------------- the Launchpad Minis: a step sequencer
+	/** Which Mini a place is: 0 steps 1-8, 1 steps 9-16 (the first Mini in the places is 1-8; swapped by the menu). */
+	int miniSide(int d) const {
+		int n = 0;
+		for (int k = 0; k < d; k++)
+			if (devType[k] == D_LPM)
+				n++;
+		return std::min(1, n) ^ (miniSwap ? 1 : 0);
+	}
+	/** The track of the pattern a mode edits (GRID's tracks of the package). */
+	int miniTrack(int mode) const {
+		static const int CH[NUM_MINI_MODES] = {0, 1, 2, 3, 4}, TX[NUM_MINI_MODES] = {0, 1, 3, 4, 2};
+		return (techno ? TX : CH)[clamp(mode, 0, NUM_MINI_MODES - 1)];
+	}
+	gx::Host* gridHost() {
+		Module* g = genraId >= 0 ? APP->engine->getModule(genraId) : nullptr;
+		if (!g) {
+			gxKeep.reset();
+			gxHave = false;
+			return nullptr;
+		}
+		gx::Host* h = gx::attach(this, genraId, gxKeep);
+		if (!h) {
+			gxHave = false;
+			return nullptr;
+		}
+		if (h->pull(gxP, gxVer, !gxHave))
+			gxHave = true;
+		return gxHave ? h : nullptr;
+	}
+	/** Bars on the pads: DRUMS SCHLAG DRAW's length, else the main module's BARS. */
+	int miniBars(schlagdraw::SchlagDraw* dm, gx::Host* h) const {
+		if (miniMode == MM_DRUMS)
+			return dm ? dm->lenBars : 1;
+		return h ? clamp(h->bars(), 1, 4) : 1;
+	}
+	/** The bar of the pattern a page shows (BARS 2 plays bar 1 and bar 4). */
+	static int barOfPage(int page, int bars) { return bars == 2 ? (page == 0 ? 0 : 3) : page; }
+	/** The page that plays (-1: stopped) and the step of the pattern that plays (-1). */
+	int miniPlaying(schlagdraw::SchlagDraw* dm, gx::Host* h, int bars, int& step) const {
+		step = -1;
+		if (miniMode == MM_DRUMS) {
+			int i = dm ? dm->playIdx.load() : -1;
+			if (i < 0)
+				return -1;
+			step = i;
+			return i / 16;
+		}
+		float p = h ? h->pos() : -1.f;
+		if (p < 0.f)
+			return -1;
+		int sp = (int) p;
+		int pg = (sp / 16) % bars;
+		step = barOfPage(pg, bars) * 16 + sp % 16;
+		return pg;
+	}
+	/** The rows of a note track (top first): eight tones of the key from its root, OCTAVE up / down. */
+	void miniPitches(gx::Host* h, int t, int out[8]) const {
+		int base = 24 + (int) std::round(gx::pack().pitchBase[t] * 72.f) + 12 * miniOct[miniMode];
+		int root = h ? h->keyRoot() : 0;
+		int n = base;
+		while (((n % 12) + 12) % 12 != root)
+			n++;
+		int k = 7;
+		for (int guard = 0; k >= 0 && guard < 48; n++, guard++)
+			if (!h || h->inScale(n))
+				out[k--] = clamp(n, 0, 127);
+		for (; k >= 0; k--)
+			out[k] = clamp(n++, 0, 127);
+	}
+	void miniPushUndo(schlagdraw::SchlagDraw* dm, int t) {
+		MiniUndo u;
+		if (miniMode == MM_DRUMS) {
+			if (!dm)
+				return;
+			u.draw = true;
+			u.g = std::make_shared<schlagdraw::Grid>(dm->g);
+		} else {
+			u.track = t;
+			u.p = std::make_shared<gx::Pattern>(gxP);
+		}
+		miniUndo.push_back(u);
+		if (miniUndo.size() > 32)
+			miniUndo.erase(miniUndo.begin());
+	}
+	void miniDoUndo() {
+		if (miniUndo.empty())
+			return;
+		MiniUndo u = miniUndo.back();
+		miniUndo.pop_back();
+		if (u.draw) {
+			if (schlagdraw::SchlagDraw* dm = drawModule())
+				dm->g = *u.g;
+		} else if (gx::Host* h = gridHost()) {
+			gxP = *u.p;
+			h->push(gxP);
+		}
+	}
+	/** UI thread: the Minis' pads and buttons. */
+	void miniStep() {
+		uint32_t r = mqR.load(std::memory_order_relaxed), w = mqW.load(std::memory_order_acquire);
+		if (r == w)
+			return;
+		schlagdraw::SchlagDraw* dm = drawModule();
+		gx::Host* h = miniMode == MM_DRUMS ? nullptr : gridHost();
+		for (; r != w; r++) {
+			MiniEv e = mq[r % MQ];
+			int d = e.d;
+			if (d < 0 || d >= NDEV || devType[d] != D_LPM)
+				continue;
+			int side = miniSide(d);
+			int bars = miniBars(dm, h);
+			if (!e.cc) {
+				int row = 8 - e.num / 10, col = e.num % 10 - 1; // row from the top
+				if (row < 0 || row > 7 || col < 0 || col > 7)
+					continue;
+				int page = clamp(miniPage, 0, bars - 1);
+				if (miniMode == MM_DRUMS) {
+					if (!e.on)
+						continue;
+					if (!dm) {
+						noDrawTime = system::getTime();
+						continue;
+					}
+					miniPushUndo(dm, 0);
+					dm->tap(row, (page * 16 + side * 8 + col) % dm->len());
+					continue;
+				}
+				int s = barOfPage(page, bars) * 16 + side * 8 + col;
+				if (!e.on) {
+					if (held[row].on && held[row].s == s)
+						held[row].on = false;
+					continue;
+				}
+				if (!h) {
+					noGridTime = system::getTime();
+					continue;
+				}
+				int t = miniTrack(miniMode);
+				int val;
+				if (miniMode == MM_CHOP) {
+					val = miniChop + row;
+					if (val >= h->slots())
+						continue;
+				} else {
+					int pr[8];
+					miniPitches(h, t, pr);
+					val = pr[row];
+				}
+				miniPushUndo(dm, t);
+				if (held[row].on && s > held[row].s) { // a long note: from the pad held to this one
+					gx::padEdit(h, gxP, t, held[row].s, val, s - held[row].s + 1);
+					held[row].on = false;
+				} else {
+					gx::padEdit(h, gxP, t, s, val, 0);
+					held[row].on = true;
+					held[row].s = s;
+				}
+				continue;
+			}
+			if (!e.on)
+				continue;
+			int n = e.num;
+			if (n >= 91 && n <= 98) {
+				int b = n - 91;
+				if (side == 0) {
+					if (b == 0 || b == 1) { // ▲ ▼: the octave / the next eight chops
+						int dir = b == 0 ? 1 : -1;
+						if (miniMode == MM_CHOP) {
+							int maxC = h ? std::max(0, h->slots() - 1) / 8 * 8 : 8;
+							miniChop = clamp(miniChop + 8 * dir, 0, maxC);
+						} else if (miniMode != MM_DRUMS)
+							miniOct[miniMode] = clamp(miniOct[miniMode] + dir, -3, 3);
+					} else if (b == 2 || b == 3) { // ◀ ▶: the bar
+						miniFollow = false;
+						miniPage = clamp(miniPage + (b == 2 ? -1 : 1), 0, bars - 1);
+					} else
+						miniSetMode(b - 4); // DRUMS BASS MELODY PADS
+				} else {
+					if (b <= 3) { // T1-T4
+						if (b < bars) {
+							miniFollow = false;
+							miniPage = b;
+						}
+					} else if (b == 4)
+						miniFollow = !miniFollow;
+					else if (b == 5)
+						miniSetMode(MM_CHOP);
+					else if (b == 6) { // CLEAR: the drawing (DRUMS) / the track's notes
+						if (miniMode == MM_DRUMS) {
+							if (dm) {
+								miniPushUndo(dm, 0);
+								dm->clearAll();
+							}
+						} else if (h) {
+							int t = miniTrack(miniMode);
+							miniPushUndo(dm, t);
+							gx::padClear(h, gxP, t);
+						}
+					} else if (b == 7)
+						miniDoUndo();
+				}
+				h = miniMode == MM_DRUMS ? nullptr : gridHost();
+				continue;
+			}
+			if (n % 10 == 9 && n >= 19 && n <= 89 && side == 1 && miniMode == MM_DRUMS) { // MUTE of SCHLAG's track
+				int row = (89 - n) / 10;
+				Module* sm = schlagId >= 0 ? APP->engine->getModule(schlagId) : nullptr;
+				int pid = 3 * schlagdraw::DT + row; // SCHLAG: SAMPLE, RAND, BASIC, MUTE (8 each)
+				if (sm && pid < (int) sm->paramQuantities.size()) {
+					engine::ParamQuantity* pq = sm->paramQuantities[pid];
+					pq->setValue(pq->getValue() > 0.5f ? 0.f : 1.f);
+				}
+			}
+		}
+		mqR.store(r, std::memory_order_release);
+	}
+	void miniSetMode(int m) {
+		miniMode = clamp(m, 0, NUM_MINI_MODES - 1);
+		for (Held& x : held)
+			x.on = false;
+	}
+	/** UI thread: the Mini's lights. */
+	void ledsMini(int d, bool full) {
+		if (!progSent[d]) {
+			sendSysex(d, MINI_SYSEX_PROG);
+			progSent[d] = true;
+			std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
+			full = true;
+		}
+		int side = miniSide(d);
+		schlagdraw::SchlagDraw* dm = drawModule();
+		gx::Host* h = miniMode == MM_DRUMS ? nullptr : gridHost();
+		int bars = miniBars(dm, h);
+		int pstep = -1;
+		int playPg = miniPlaying(dm, h, bars, pstep);
+		if (miniFollow && playPg >= 0)
+			miniPage = playPg;
+		miniPage = clamp(miniPage, 0, bars - 1);
+		bool blink = ((int) (system::getTime() * 4.0)) % 2 == 0;
+		// the pads
+		int t = miniTrack(miniMode);
+		int pr[8] = {};
+		if (h && miniMode != MM_DRUMS && miniMode != MM_CHOP)
+			miniPitches(h, t, pr);
+		int root = h ? h->keyRoot() : 0;
+		for (int row = 0; row < 8; row++)
+			for (int c = 0; c < 8; c++) {
+				uint8_t col = 0;
+				if (miniMode == MM_DRUMS) {
+					if (dm) {
+						int s = (miniPage * 16 + side * 8 + c) % dm->len();
+						int lk = dm->look(row, s);
+						uint8_t b = MINI_DRUM_COL[row];
+						col = lk == 3 ? b : lk == 4 ? 1 : lk == 1 ? (uint8_t) (b + 2) : lk == 2 ? 1 : 0;
+						if (s == pstep)
+							col = lk == 0 ? 2 : 3;
+					}
+				} else if (h) {
+					int s = barOfPage(miniPage, bars) * 16 + side * 8 + c;
+					int val = miniMode == MM_CHOP ? miniChop + row : pr[row];
+					bool valid = miniMode != MM_CHOP || val < h->slots();
+					int lk = valid ? gx::padLook(gxP, t, s, val) : 0;
+					uint8_t b = MINI_MODE_COL[miniMode];
+					col = lk == 1 ? b : lk == 2 ? (uint8_t) (b + 2) : 0;
+					if (!lk && valid && miniMode != MM_CHOP && ((val % 12) + 12) % 12 == root)
+						col = 1; // the key's root: a faint row to find one's way
+					if (s == pstep)
+						col = lk ? 3 : 2;
+				}
+				led(d, 0x90, (uint8_t) miniNote(row, c), col, full);
+			}
+		// the buttons on top
+		for (int b = 0; b < 8; b++) {
+			uint8_t col = 0;
+			if (side == 0) {
+				if (b <= 1)
+					col = miniMode == MM_DRUMS ? 0 : 2;
+				else if (b <= 3)
+					col = bars > 1 ? 2 : 0;
+				else {
+					int m = b - 4;
+					col = miniMode == m ? MINI_MODE_COL[m] : (uint8_t) (MINI_MODE_COL[m] + 2);
+				}
+			} else {
+				if (b <= 3) {
+					if (b < bars) {
+						bool vis = b == miniPage, play = b == playPg;
+						col = vis ? 3 : 1;
+						if (play && blink)
+							col = vis ? 1 : 21;
+					}
+				} else if (b == 4)
+					col = miniFollow ? 13 : 15;
+				else if (b == 5)
+					col = miniMode == MM_CHOP ? MINI_MODE_COL[MM_CHOP] : (uint8_t) (MINI_MODE_COL[MM_CHOP] + 2);
+				else if (b == 6)
+					col = 7;
+				else
+					col = miniUndo.empty() ? 1 : 3;
+			}
+			led(d, 0xb0, (uint8_t) (91 + b), col, full);
+		}
+		// the right column: Mini 2, DRUMS: MUTE of SCHLAG's tracks
+		Module* sm = schlagId >= 0 ? APP->engine->getModule(schlagId) : nullptr;
+		for (int row = 0; row < 8; row++) {
+			uint8_t col = 0;
+			if (side == 1 && miniMode == MM_DRUMS && sm) {
+				int pid = 3 * schlagdraw::DT + row;
+				bool m = pid < (int) sm->params.size() && sm->params[pid].getValue() > 0.5f;
+				col = m ? 5 : 7;
+			}
+			led(d, 0xb0, (uint8_t) miniRowCC(row), col, full);
+		}
+	}
+
 	/** A step of SCHLAG DRAW on the Launchpad's Custom 4: the half (8 steps) the bar plays in. */
 	schlagdraw::SchlagDraw* drawModule() {
 		Module* m = drawId >= 0 ? APP->engine->getModule(drawId) : nullptr;
@@ -1458,14 +1885,16 @@ struct MapX : Module {
 		double now = system::getTime();
 		for (int d = 0; d < NDEV; d++) {
 			int ty = devType[d];
-			if (!lightOn[d] || midiIn[d].getDeviceId() < 0 || (ty != D_LPX && ty != D_APC && ty != D_MIX))
+			if (!lightOn[d] || midiIn[d].getDeviceId() < 0 || (ty != D_LPX && ty != D_APC && ty != D_MIX && ty != D_LPM))
 				continue;
 			if (!outFor(d))
 				continue;
 			bool full = now - ledFull[d] > 1.0;
 			if (full)
 				ledFull[d] = now;
-			if (ty == D_LPX)
+			if (ty == D_LPM)
+				ledsMini(d, full);
+			else if (ty == D_LPX)
 				ledsLpx(d, g, full);
 			else if (ty == D_APC)
 				ledsApc(d, g, full);
@@ -1576,6 +2005,7 @@ struct MapX : Module {
 			devType[d] = typeOf(d);
 			isLpx[d].store(devType[d] == D_LPX);
 			isApc[d].store(devType[d] == D_APC);
+			isLpm[d].store(devType[d] == D_LPM);
 		}
 		// the main module (Umbau 2026): the package's own first (GENRA CHOP in MAP-X CHOP, GENRA TECHNO in MAP-X TECHNO),
 		// else the other one, each with its own ready-made map
@@ -1819,7 +2249,7 @@ struct MapX : Module {
 	 *  second one, MIDIIN2); the APC's is its first one (not MIDIIN2 / "Notes"). */
 	void autoPick() {
 		autoPicked = true;
-		static const int ORDER[4] = {D_MIX, D_LPX, D_MPK, D_APC};
+		static const int ORDER[3] = {D_MIX, D_LPX, D_APC}; // (MPK mini put aside, 10 Dec 2026)
 		for (int type : ORDER) {
 			bool have = false;
 			for (int d = 0; d < NDEV; d++)
@@ -1857,6 +2287,64 @@ struct MapX : Module {
 					break;
 				}
 		}
+		pickMinis();
+		dirty = true;
+	}
+
+	/** The Launchpad Minis (up to two) onto places: their MIDI ports (Windows: MIDIIN2 …, Mac: … MIDI), not the DAW
+	 *  ports. A free place, else the MPK mini's. Also on loading a patch, once, if no Mini has a place yet. */
+	bool minisPicked = false;
+	void pickMinis() {
+		minisPicked = true;
+		int haveM = 0;
+		for (int d = 0; d < NDEV; d++)
+			if (midiIn[d].getDeviceId() >= 0 && devTypeOfName(deviceName(d)) == D_LPM)
+				haveM++;
+		struct Cand {
+			int drv, id, score;
+		};
+		std::vector<Cand> cs;
+		int top = -1;
+		for (int driverId : midi::getDriverIds()) {
+			midi::Driver* drv = midi::getDriver(driverId);
+			if (!drv)
+				continue;
+			for (int id : drv->getInputDeviceIds()) {
+				std::string name = drv->getInputDeviceName(id);
+				if (devTypeOfName(name) != D_LPM)
+					continue;
+				std::string u = upperNoSpace(name);
+				int score = u.find("DAW") != std::string::npos ? 0 : u.find("MIDIIN") != std::string::npos ? 2 : 1;
+				cs.push_back({driverId, id, score});
+				top = std::max(top, score);
+			}
+		}
+		for (const Cand& c : cs) {
+			if (haveM >= 2 || c.score != top)
+				continue;
+			bool taken = false;
+			for (int d = 0; d < NDEV; d++)
+				if (midiIn[d].getDriverId() == c.drv && midiIn[d].getDeviceId() == c.id)
+					taken = true;
+			if (taken)
+				continue;
+			int place = -1;
+			for (int d = 0; d < NDEV && place < 0; d++)
+				if (midiIn[d].getDeviceId() < 0)
+					place = d;
+			for (int d = 0; d < NDEV && place < 0; d++) // no free place: the MPK mini's (put aside, 10 Dec 2026)
+				if (devTypeOfName(deviceName(d)) == D_MPK)
+					place = d;
+			if (place < 0)
+				break;
+			midiIn[place].setDriverId(c.drv);
+			midiIn[place].setDeviceId(c.id);
+			midiIn[place].setChannel(-1);
+			profile[place] = PF_AUTO;
+			outs[place].setDeviceId(-1);
+			outName[place].clear();
+			haveM++;
+		}
 		dirty = true;
 	}
 
@@ -1867,6 +2355,7 @@ struct MapX : Module {
 		for (int d = 0; d < NDEV; d++) {
 			outs[d].setDeviceId(-1);
 			outName[d].clear();
+			progSent[d] = false;
 		}
 		dirty = true;
 	}
@@ -2025,6 +2514,13 @@ struct MapX : Module {
 		json_object_set_new(root, "link", json_boolean(linkOn));
 		json_object_set_new(root, "linkStartStop", json_boolean(linkSS));
 		json_object_set_new(root, "linkQuantum", json_integer(quantum));
+		json_object_set_new(root, "miniMode", json_integer(miniMode));
+		json_object_set_new(root, "miniFollow", json_boolean(miniFollow));
+		json_object_set_new(root, "miniSwap", json_boolean(miniSwap));
+		json_t* oc = json_array();
+		for (int k = 0; k < NUM_MINI_MODES; k++)
+			json_array_append_new(oc, json_integer(miniOct[k]));
+		json_object_set_new(root, "miniOct", oc);
 		json_t* arr = json_array();
 		for (const UserMap& u : users) {
 			json_t* o = json_object();
@@ -2069,6 +2565,13 @@ struct MapX : Module {
 		linkSS = !json_is_false(json_object_get(root, "linkStartStop"));
 		if (json_t* j = json_object_get(root, "linkQuantum"))
 			quantum = clamp((int) json_integer_value(j), 1, 8);
+		if (json_t* j = json_object_get(root, "miniMode"))
+			miniMode = clamp((int) json_integer_value(j), 0, NUM_MINI_MODES - 1);
+		miniFollow = !json_is_false(json_object_get(root, "miniFollow"));
+		miniSwap = json_is_true(json_object_get(root, "miniSwap"));
+		if (json_t* oc = json_object_get(root, "miniOct"))
+			for (int k = 0; k < NUM_MINI_MODES && k < (int) json_array_size(oc); k++)
+				miniOct[k] = clamp((int) json_integer_value(json_array_get(oc, k)), -3, 3);
 		bool lo = json_is_true(json_object_get(root, "link"));
 		users.clear();
 		if (json_t* arr = json_object_get(root, "maps")) {
@@ -2417,7 +2920,7 @@ struct MapXWidget : ModuleWidget {
 			}
 			return l;
 		};
-		static const char* DEMO_DEV[NDEV] = {"MIDI MIX", "LPX MIDI", "MPK MINI 3", "APC MINI MK2"};
+		static const char* DEMO_DEV[NDEV] = {"MIDI MIX", "LPX MIDI", "APC MINI MK2", "LPMINIMK3 MIDI", "LPMINIMK3 MIDI"};
 		for (int d = 0; d < NDEV; d++) {
 			Field* f = createWidget<Field>(Vec(L::DEVF[d][0], L::DEVF[d][1]));
 			f->box.size = Vec(L::DEVF[d][2], L::DEVF[d][3]);
@@ -2460,7 +2963,7 @@ struct MapXWidget : ModuleWidget {
 			};
 			f->dot = [=]() -> NVGcolor {
 				if (!module)
-					return d == 2 ? genra_ui::LAMP : nvgRGB(0x3c, 0xc8, 0x6a);
+					return nvgRGB(0x3c, 0xc8, 0x6a);
 				return module->midiIn[d].getDeviceId() >= 0 ? nvgRGB(0x3c, 0xc8, 0x6a) : genra_ui::LAMP;
 			};
 			addChild(f);
@@ -2476,10 +2979,12 @@ struct MapXWidget : ModuleWidget {
 					module->dirty = true;
 				}
 			};
-			static const char* DEMO_MAP[NDEV] = {"MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI"};
+			static const char* DEMO_MAP[NDEV] = {"MIDI MIX", "LAUNCHPAD X", "APC MINI", "LP MINI 1-8", "LP MINI 9-16"};
 			mf->text = [=]() -> std::string {
 				if (!module)
 					return DEMO_MAP[d];
+				if (module->devType[d] == D_LPM)
+					return module->miniSide(d) == 0 ? "LP MINI 1-8" : "LP MINI 9-16";
 				return TYPE_NAME[module->devType[d]];
 			};
 			mf->color = [=]() -> NVGcolor {
@@ -2524,9 +3029,9 @@ struct MapXWidget : ModuleWidget {
 			};
 			auto hasLight = [=]() {
 				if (!module)
-					return d != 2;
+					return true;
 				int t = module->devType[d];
-				return t == D_LPX || t == D_APC || t == D_MIX;
+				return t == D_LPX || t == D_APC || t == D_MIX || t == D_LPM;
 			};
 			lf->text = [=]() -> std::string {
 				if (!hasLight())
@@ -2649,6 +3154,15 @@ struct MapXWidget : ModuleWidget {
 			return;
 		if (!m->autoPicked)
 			m->autoPick();
+		else if (!m->minisPicked) {
+			bool any = false;
+			for (int d = 0; d < NDEV; d++)
+				any |= m->midiIn[d].getDeviceId() >= 0 && devTypeOfName(m->deviceName(d)) == D_LPM;
+			if (any)
+				m->minisPicked = true;
+			else
+				m->pickMinis();
+		}
 		if (m->linkWanted) {
 			m->linkWanted = false;
 			m->rebuild();
@@ -2656,6 +3170,7 @@ struct MapXWidget : ModuleWidget {
 		}
 		m->presetStep();
 		m->stepTapStep();
+		m->miniStep();
 		m->ledStep();
 
 		// the buttons (here, on the UI thread: they change the own mappings)
@@ -2754,6 +3269,13 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("MIDImix: factory settings. Launchpad X: Custom 1 ch 6, Custom 2 ch 2, Custom 3 BREAK"));
 		menu->addChild(createMenuLabel("(Custom 4: SCHLAG DRAW's steps). MPK mini: knobs CC 70-77 = SCHLAG RANDOM."));
 		menu->addChild(createMenuLabel("APC mini mk2: in its normal (session) mode, not Note or Drum."));
+		menu->addChild(new MenuSeparator);
+		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): step sequencer, 16 steps"));
+		menu->addChild(createBoolPtrMenuItem("Swap the Minis (the other one is steps 1-8)", "", &m->miniSwap));
+		menu->addChild(createMenuItem("Minis: Programmer mode again", "", [=]() {
+			for (int d = 0; d < NDEV; d++)
+				m->progSent[d] = false;
+		}));
 	}
 };
 

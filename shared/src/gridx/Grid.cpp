@@ -2369,6 +2369,91 @@ struct GxGridWidget : ModuleWidget, ml::LearnHost {
 	}
 };
 
+// ================================================================ MAP-X: the Launchpad Minis edit the pattern (10 Dec 2026)
+/** The start of the note of `row` that sounds at step s (starts there, or earlier and lasts): false if none. */
+static bool padFind(const Pattern& P, int t, int s, int row, int& s0) {
+	for (int a = s; a >= 0 && a > s - LEN; a--) {
+		Ref r(a, row);
+		if (!has(P, t, r))
+			continue;
+		if (a == s) {
+			s0 = a;
+			return true;
+		}
+		float len = kindOf(t) == K_DRUM ? 1.f : getItem(P, t, r).len;
+		if (a + len > s + 0.01f) {
+			s0 = a;
+			return true;
+		}
+		if (kindOf(t) != K_POLY)
+			return false; // one note per step: an earlier one that ends before s hides any further back
+	}
+	return false;
+}
+
+namespace gx {
+
+int padLook(const Pattern& P, int t, int s, int row) {
+	if (s < 0 || s >= LEN)
+		return 0;
+	int s0;
+	if (!padFind(P, t, s, row, s0))
+		return 0;
+	return s0 == s ? 1 : 2;
+}
+
+static void setLen(Pattern& P, int t, int s, float len) {
+	switch (kindOf(t)) {
+		case K_MONO: P.note[t][s].len = len; break;
+		case K_POLY: P.poly[t][s].len = len; break;
+		case K_SLOT: P.chop[s].len = len; break;
+		default: break;
+	}
+}
+
+void padEdit(Host* h, Pattern& P, int t, int s, int row, int len) {
+	if (!h || t <= 0 || t >= NUM_TRACKS || s < 0 || s >= LEN)
+		return;
+	bake(P, t, h->dens(t));
+	if (len <= 0) {
+		int s0;
+		if (padFind(P, t, s, row, s0))
+			erase(P, t, Ref(s0, row));
+		else {
+			Item it;
+			it.vel = kindOf(t) == K_POLY ? 0.7f : kindOf(t) == K_SLOT ? 0.9f : 0.8f;
+			it.len = 1.f;
+			bool fresh = kindOf(t) != K_POLY || P.poly[t][s].pitch[0] < 0; // (a chord keeps its length)
+			putItem(P, t, s, row, it);
+			if (fresh)
+				setLen(P, t, s, 1.f);
+		}
+	} else {
+		Item it;
+		if (has(P, t, Ref(s, row)))
+			it = getItem(P, t, Ref(s, row));
+		else
+			it.vel = kindOf(t) == K_POLY ? 0.7f : kindOf(t) == K_SLOT ? 0.9f : 0.8f;
+		it.len = (float) std::min(len, LEN - s);
+		putItem(P, t, s, row, it);
+		setLen(P, t, s, it.len);
+	}
+	h->push(P);
+}
+
+void padClear(Host* h, Pattern& P, int t) {
+	if (!h || t <= 0 || t >= NUM_TRACKS)
+		return;
+	bake(P, t, h->dens(t));
+	std::vector<Ref> rs;
+	items(P, t, rs);
+	for (const Ref& r : rs)
+		erase(P, t, r);
+	h->push(P);
+}
+
+} // namespace gx
+
 #if GENRA_LOOK == 1
 Model* modelChopGrid = createModel<GxGrid, GxGridWidget>("GenraChopGrid");
 #else

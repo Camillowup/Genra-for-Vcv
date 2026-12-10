@@ -125,6 +125,7 @@ struct ChopHost : Host {
 		h->putFromGrid(last);
 	}
 	float pos() override { return h->posPub.load(); }
+	int bars() override { return h->barsNow(); }
 	float dens(int t) override { return h->params[GenraChop::DENS_PARAM + t].getValue(); }
 	float swing() override { return h->params[GenraChop::SWING_PARAM].getValue() / 100.f; }
 	bool inScale(int n) override { return hh::inScale(n, hh::scaleOf(h->set), h->set.key.root); }

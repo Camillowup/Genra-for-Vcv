@@ -18,7 +18,8 @@ gpanel.ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 
 ACC = "#7b6cff"
 PLACES = [("MIDI MIX", "MIDI MIX", "LIGHT"), ("LPX MIDI", "LAUNCHPAD X", "LIGHT"), ("MPK MINI 3", "MPK MINI", "-"),
-          ("APC MINI MK2", "APC MINI", "LIGHT")]
+          ("APC MINI MK2", "APC MINI", "LIGHT"),
+          ("LPMINIMK3 MIDI", "LP MINI", "LIGHT")]
 
 SPEC = dict(
     name="MAP-X", sub="GENRA · MIDI MAPPER", subshort="GENRA · MAP", acc=ACC, hp=16, nojacks=True,
