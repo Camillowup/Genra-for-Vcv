@@ -3,6 +3,12 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.28.1 (10 Dec 2026, test build, no release)
+- **MAP-X: no SysEx to the Launchpad Minis by itself any more.** Sent at the start, it stopped all MIDI of Rack on Windows
+  (no lights, nothing received from any controller). Put the Minis in Programmer mode on the device: hold **Session**, tap
+  the **orange** button on the right (after every power-on). MAP-X then sets the colours, as on the APC. The SysEx stays as
+  a test in the right-click menu.
+
 ### GENRA CHOP 2.28.0 (10 Dec 2026, test build, no release)
 - **MAP-X: a fifth place** (the panel keeps its height; the display is a little smaller). The MPK mini is put aside: a new
   MAP-X no longer gives it a place (its map stays in the MAP list).

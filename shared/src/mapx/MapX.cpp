@@ -876,7 +876,8 @@ struct MapX : Module {
 	static const int MQ = 256;
 	MiniEv mq[MQ];
 	std::atomic<uint32_t> mqW{0}, mqR{0};
-	bool progSent[NDEV] = {}; // Programmer mode sent to the place's output
+	bool progSent[NDEV] = {}; // Programmer mode sent to the place's output (then Live again when the module goes)
+	bool progWant[NDEV] = {}; // the menu asks for it
 	// the step sequencer (UI thread; mode, FOLLOW and the octaves saved)
 	int miniMode = MM_DRUMS;
 	int miniPage = 0;       // the bar on the pads (0..bars-1)
@@ -1503,7 +1504,6 @@ struct MapX : Module {
 		outName[d] = key;
 		std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
 		ledFull[d] = 0.0;
-		progSent[d] = false;
 		return outOk[d] = outs[d].getDeviceId() >= 0;
 	}
 	/** The name of the output the place's lights go to ("" none). */
@@ -1757,7 +1757,10 @@ struct MapX : Module {
 	}
 	/** UI thread: the Mini's lights. */
 	void ledsMini(int d, bool full) {
-		if (!progSent[d]) {
+		// Programmer mode: only when asked (right-click). Sent by itself at the start, the SysEx stopped all MIDI of Rack on
+		// Bastian's Windows (no lights, no input from any controller; 10 Dec 2026). By hand: hold Session, the orange button.
+		if (progWant[d]) {
+			progWant[d] = false;
 			sendSysex(d, MINI_SYSEX_PROG);
 			progSent[d] = true;
 			std::memset(ledSent[d], 0xff, sizeof(ledSent[d]));
@@ -2355,7 +2358,6 @@ struct MapX : Module {
 		for (int d = 0; d < NDEV; d++) {
 			outs[d].setDeviceId(-1);
 			outName[d].clear();
-			progSent[d] = false;
 		}
 		dirty = true;
 	}
@@ -3272,9 +3274,11 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): step sequencer, 16 steps"));
 		menu->addChild(createBoolPtrMenuItem("Swap the Minis (the other one is steps 1-8)", "", &m->miniSwap));
-		menu->addChild(createMenuItem("Minis: Programmer mode again", "", [=]() {
+		menu->addChild(createMenuLabel("Minis in Programmer mode: hold Session, tap the orange button (after every power-on)"));
+		menu->addChild(createMenuItem("Minis: Programmer mode by SysEx (test)", "", [=]() {
 			for (int d = 0; d < NDEV; d++)
-				m->progSent[d] = false;
+				if (m->devType[d] == D_LPM)
+					m->progWant[d] = true;
 		}));
 	}
 };
