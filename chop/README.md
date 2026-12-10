@@ -433,7 +433,8 @@ sit in the break, bars 2 and 4 a little varied). **MIX:** **Layer with kit** (GE
 **Replace kit** (where the break plays, GENRA CHOP's triggers stay silent; with Loop and Chop all of them).
 
 **Waveform:** the break with the chop lines in their voices' colours, the yellow line shows what plays. **Click it**
-(with a break loaded) and it opens **large over the panel**: drag a cut line to move it, double-click a line to remove
+(with a break loaded) and it opens **large over the panel**, always the original break (unwarped, so a cut stays on
+the hit it is dropped on): drag a cut line to move it, double-click a line to remove
 that chop, double-click beside one for a new chop (16 at most), **SNAP 1/16** puts cuts on the 16th grid of the break's
 bars, **PLAY SLICE** plays the chop clicked last, **UNDO** takes back the last cut edit, the mouse wheel zooms (drag
 the wave to move along). **X** or a click beside it closes it; the voices keep their chops. Below it:
@@ -444,7 +445,7 @@ the break is cut anew).
 **Pads and voices:** 16 pads (1–8 at the bottom, 9–16 on top), each plays its chop; a coloured tag shows which voice
 it plays for. **Assign a voice:** tap the voice's button (e.g. KICK), it lights up, then tap the pad with the chop.
 Or **right-click a pad**: "Pad N plays" KICK / SNARE / CH / OH / CLAP / RIM / TOM / PERC / None (one pad per
-voice: the voice leaves its old pad). **Right-click on a voice:** mute (dark red), pick a chop from the list, all voices found again from the sound. Under
+voice: the voice leaves its old pad), and FREE 1–8 (which of the grid's FREE pads plays it). **Right-click on a voice:** mute (dark red), pick a chop from the list, all voices found again from the sound. Under
 every voice its **level**.
 
 **PATTERN:** **LOCK** (the pattern stays through NEW ALL and the song's parts; the NEW button here still rolls),
@@ -477,7 +478,8 @@ slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is s
 - **PRINT:** records the next bars from bar 1 (as many as the break has, 1–4), saves them as a WAV in the chop folder and
   loads them into a free slot (all used: the one after the shown one). Press again to cancel.
 - **The grid** (right-click › *MIDI input*, or MAP-X CHOP's Launchpad X Custom 3 / APC mini page 2), from the bottom
-  left, 8 per row (own MIDI input): notes 36–51 pads 1–16 (velocity), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
+  left, 8 per row (own MIDI input): notes 36–43 the voices KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC (each plays its
+  chop, velocity), 44–51 FREE 1–8 (a chop each: right-click a pad › FREE; at first chops 1–8), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
   PRINT, SNARE VARY, NEW, LOCK, 68–75 ROLL (held), UNDO, WARP, x2, /2, STRETCH/SLICE, LOOP FIX, REVERSE, 76–82 ROLL's
   RATE, 84–91 AUTO-CUT 0–7, 92–99 MORPH 1–8.
 
@@ -543,8 +545,10 @@ and GENRA TECHNO (it finds both, its own package first):
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the
   square top right holds the six part keys, seven FX DJ pads and MAKE SONG. **The top button on the right switches to
-  page 2: the BREAK PERFORM grid** (as on the Launchpad's Custom 3, with colours; the button lights on page 2). The 9
-  faders, the 8 buttons below and the other 7 on the right are free for LEARN.
+  page 2: the BREAK PERFORM grid** (as on the Launchpad's Custom 3, with colours; the button lights on page 2), **the
+  second one page 3: SCHLAG DRAW's steps** (as on the Launchpad's Custom 4: KICK at the top … PERC, the half of the bar
+  that plays; a pad sets or clears a hit). Pressing the lit button again: page 1. The 9 faders, the 8 buttons below and
+  the other 6 on the right are free for LEARN.
 
 Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
 CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own

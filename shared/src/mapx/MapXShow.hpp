@@ -196,8 +196,8 @@ struct ShowWindow : OpaqueWidget {
 		float s = 44.f, gx = PX + 60, gy = PY + 40;
 		if (page == 2) { // GENRA CHOP BREAK's PERFORM grid (channel 1, notes 11-88; fixed colours, green = active)
 			static const char* ROWS[8][8] = {
-			    {"PAD 1", "PAD 2", "PAD 3", "PAD 4", "PAD 5", "PAD 6", "PAD 7", "PAD 8"},
-			    {"PAD 9", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16"},
+			    {"KICK", "SNARE", "RIM", "CLAP", "CH", "OH", "TOM", "PERC"},
+			    {"FREE 1", "FREE 2", "FREE 3", "FREE 4", "FREE 5", "FREE 6", "FREE 7", "FREE 8"},
 			    {"REPEAT", "DRILL", "REVERSE", "TAPE", "HALF", "GATE", "THROW", "CRUSH"},
 			    {"BRK A", "BRK B", "BRK C", "BRK D", "PRINT", "SNR VARY", "NEW", "LOCK"},
 			    {"ROLL", "UNDO", "WARP", "WARP x2", "WARP /2", "SLICE", "LOOP FIX", "REVERSE"},

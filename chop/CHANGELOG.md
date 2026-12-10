@@ -3,6 +3,15 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.27.0 (10 Dec 2026, test build, no release)
+- **BREAK's grid (Launchpad Custom 3, APC page 2, own MIDI input):** the bottom row plays the **voices** in SCHLAG's
+  order KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC (each its chop, at its jack); the second row is **FREE 1–8**, a chop
+  each (right-click a pad › FREE 1–8; at first chops 1–8, kept in the patch).
+- **BREAK's big waveform:** always shows and cuts the original break (unwarped): WARP moved the cuts made on the warped
+  wave elsewhere. SNAP 1/16 is off at first.
+- **MAP-X CHOP, APC mini mk2: page 3 = SCHLAG DRAW's steps** (as the Launchpad's Custom 4), on the second scene button;
+  the lit button again = page 1.
+
 ### GENRA CHOP 2.26.0 (10 Dec 2026, test build, no release)
 - **MAP-X CHOP, Launchpad X Custom 3:** a normal Custom page now (channel 1, notes 11–88), each pad with a fixed colour
   of its own (slots and MORPH purple, gestures cyan, pads peach, CUT orange …), **green = active**. Novation's lighting

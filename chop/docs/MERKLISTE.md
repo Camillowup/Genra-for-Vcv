@@ -44,6 +44,10 @@ Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
+2.27.0 (10.12.2026): BREAK-Raster unten Stimmen (SCHLAG-Reihenfolge), Reihe 2 FREI 1–8 (Rechtsklick), grosses
+Wellenfenster schneidet am Original (SNAP aus), APC Seite 3 SCHLAG DRAW – in Rack testen. GENRA TECHNO noch nicht
+nachgeführt (MAP-X geteilt: beim nächsten TECHNO-Build Version + CHANGELOG).
+
 2.26.0 (10.12.2026): Launchpad Custom 3 feste Farben, grün = aktiv (springt nicht mehr zurück), BREAK Rechtsklick auf
 Pad = Stimme, PITCH nimmt Bass/Melodie/Pads mit – in Rack testen.
 

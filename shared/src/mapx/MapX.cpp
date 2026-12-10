@@ -85,6 +85,8 @@ static int lpxCell(int note) {
 	return r >= 1 && r <= 8 && c >= 1 && c <= 8 ? (r - 1) * 8 + (c - 1) : -1;
 }
 static const int APC_PAGE_NOTE = 112;
+// 2.27.0: the second scene button: page 3, SCHLAG DRAW's steps (as on the Launchpad's Custom 4); again = page 1
+static const int APC_PAGE3_NOTE = 113;
 enum Preset { P_OFF, P_BOTH, P_MIX, P_MPD, P_MIXLPX, P_LPX, NUM_PRESETS }; // (only ever append: saved in patches)
 static const char* const PRESET_NAME[NUM_PRESETS] = {"OFF", "MIDI MIX+MPD 218", "MIDI MIX", "MPD 218",
                                                      "MIDI MIX+LAUNCHPAD X", "LAUNCHPAD X"};
@@ -618,7 +620,7 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 		t.push_back({D_APC, K_CC, (int16_t) (48 + c), G_FREE, M_DIRECT, 1, nullptr, T_GENRA});
 	for (int c = 0; c < 8; c++) {
 		t.push_back({D_APC, K_NOTE, (int16_t) (100 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
-		if (!(chop && 112 + c == APC_PAGE_NOTE)) // GENRA CHOP: the top one switches to page 2 (BREAK PERFORM)
+		if (!(chop && (112 + c == APC_PAGE_NOTE || 112 + c == APC_PAGE3_NOTE))) // GENRA CHOP: page 2 BREAK, page 3 STEPS
 			t.push_back({D_APC, K_NOTE, (int16_t) (112 + c), G_FREE, M_HOLD, 1, nullptr, T_GENRA});
 	}
 }
@@ -841,7 +843,7 @@ struct MapX : Module {
 	// Launchpad Custom 4: the pads pressed (bit = note - 36), for the UI thread (SCHLAG DRAW)
 	std::atomic<uint64_t> stepTaps{0};
 	std::atomic<bool> isApc[NDEV];   // the place is an APC mini mk2 (set on the UI thread)
-	std::atomic<bool> apcPage2[NDEV]; // its page 2: the pads play BREAK's grid
+	std::atomic<int> apcPg[NDEV]; // its page: 0 the map, 1 BREAK's grid, 2 SCHLAG DRAW's steps (2.27.0)
 	int stepBase = 0; // the first step of the half shown (UI thread)
 
 	// the table of the audio thread (two buffers; the UI thread fills the other one and swaps)
@@ -903,7 +905,7 @@ struct MapX : Module {
 			midiIn[d].setChannel(-1);
 			isLpx[d].store(false);
 			isApc[d].store(false);
-			apcPage2[d].store(false);
+			apcPg[d].store(0);
 			midicycle::add(&midiIn[d]);
 		}
 		std::memset(ledSent, 0xff, sizeof(ledSent));
@@ -1041,14 +1043,21 @@ struct MapX : Module {
 					return;
 				}
 				if (isApc[d].load(std::memory_order_relaxed)) {
-					if (msg.bytes[1] == APC_PAGE_NOTE) {
+					if (chop && (msg.bytes[1] == APC_PAGE_NOTE || msg.bytes[1] == APC_PAGE3_NOTE)) {
+						int want = msg.bytes[1] == APC_PAGE_NOTE ? 1 : 2;
 						if (on)
-							apcPage2[d].store(!apcPage2[d].load());
+							apcPg[d].store(apcPg[d].load() == want ? 0 : want);
 						return;
 					}
-					if (apcPage2[d].load(std::memory_order_relaxed) && msg.bytes[1] < 64) {
+					int pg = apcPg[d].load(std::memory_order_relaxed);
+					if (pg == 1 && msg.bytes[1] < 64) {
 						if (breakgrid::Host* bh = breakgrid::Registry::get().first())
 							bh->push(msg.bytes[1], on ? msg.bytes[2] : 0);
+						return;
+					}
+					if (pg == 2 && msg.bytes[1] < 64) { // a step of SCHLAG DRAW (from the bottom left, as Custom 4)
+						if (on)
+							stepTaps.fetch_or(1ull << msg.bytes[1]);
 						return;
 					}
 				}
@@ -1498,9 +1507,30 @@ struct MapX : Module {
 			}
 	}
 	void ledsApc(int d, Module* g, bool full) {
-		// page 2 (BREAK PERFORM): the grid's colours, the page button lit
-		bool p2 = apcPage2[d].load();
-		led(d, 0x90, (uint8_t) APC_PAGE_NOTE, p2 ? 1 : 0, full);
+		// page 2 (BREAK PERFORM): the grid's colours; page 3: SCHLAG DRAW's steps; the page buttons lit
+		int pg = apcPg[d].load();
+		bool p2 = pg == 1;
+		if (chop) {
+			led(d, 0x90, (uint8_t) APC_PAGE_NOTE, p2 ? 1 : 0, full);
+			led(d, 0x90, (uint8_t) APC_PAGE3_NOTE, pg == 2 ? 1 : 0, full);
+		}
+		if (pg == 2) {
+			schlagdraw::SchlagDraw* dm = drawModule();
+			if (dm)
+				stepFollow(dm);
+			int play = dm ? dm->playIdx.load() : -1, len = dm ? dm->len() : 1;
+			for (int r = 0; r < 8; r++)
+				for (int c = 0; c < 8; c++) {
+					uint8_t col = 0;
+					if (dm) {
+						int st = (stepBase + c) % len;
+						int lk = dm->look(7 - r, st);
+						col = st == play ? STEP_COL_PLAY[lk] : STEP_COL[lk];
+					}
+					led(d, 0x96, (uint8_t) (8 * r + c), col, full);
+				}
+			return;
+		}
 		if (p2) {
 			breakgrid::Host* bh = breakgrid::Registry::get().first();
 			for (int n = 0; n < 64; n++)

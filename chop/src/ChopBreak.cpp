@@ -58,6 +58,8 @@ static const int SLOTS = 4;
 
 // the voices on the panel: GENRA CHOP's order of the drum jacks (DRUM_AT), their colours
 static const char* const VNAME[DRUMS] = {"KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
+// 2.27.0: the grid's first row, in SCHLAG's order: KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC (DrumVoice)
+static const int GRID_VOICE[8] = {KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC};
 static const NVGcolor VCOL[DRUMS] = {nvgRGB(0xc8, 0x31, 0x2b), nvgRGB(0xd6, 0xa6, 0x40), nvgRGB(0x9f, 0xd3, 0xff),
                                      nvgRGB(0x7f, 0xb3, 0xd8), nvgRGB(0xe0, 0x8a, 0x5a), nvgRGB(0xb4, 0x8a, 0xd8),
                                      nvgRGB(0x8f, 0xbf, 0x6a), nvgRGB(0xd8, 0x8a, 0xb4)};
@@ -145,6 +147,9 @@ struct ChopBreak : Module, breakgrid::Host {
 	bool fixOn = false; // 2.22.0 LOOP FIX
 	int fixBars = 2;    // 1, 2, 4, 8
 	int voicePad[DRUMS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // by DrumVoice
+	// 2.27.0: the grid's second row (Launchpad Custom 3 / APC page 2 / MIDI input): FREE 1-8, a chop each (right-click
+	// a pad › FREE); the first row plays the voices in SCHLAG's order
+	int freePad[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 	uint32_t muteMask = 0;            // bit per DrumVoice
 	std::atomic<bool> lock{false}, reverseOn{false};
 	int64_t linkedId = -1;            // the GENRA CHOP (-1: automatic)
@@ -767,10 +772,19 @@ struct ChopBreak : Module, breakgrid::Host {
 		bool press = vel > 0;
 		float v = vel / 127.f;
 		switch (r) {
-			case 0:
-			case 1: { // the 16 pads of the break shown
-				int pad = r * 8 + c;
-				if (press && chops && pad < countNow()) {
+			case 0: { // 2.27.0: the voices in SCHLAG's order, each plays its chop (at its jack)
+				int voice = GRID_VOICE[c];
+				int pad = voicePad[voice];
+				if (press && chops && pad >= 0 && pad < countNow()) {
+					Shot sh = padShot(pad, std::max(0.1f, v), semisNow(), false, params[DECAY_PARAM].getValue(), sr);
+					sh.voice = voice;
+					shoot(sh, 1, false, sr);
+				}
+				break;
+			}
+			case 1: { // FREE 1-8: the chop each was given
+				int pad = freePad[c];
+				if (press && chops && pad >= 0 && pad < countNow()) {
 					Shot sh = padShot(pad, std::max(0.1f, v), semisNow(), false, params[DECAY_PARAM].getValue(), sr);
 					shoot(sh, 1, false, sr);
 				}
@@ -833,9 +847,9 @@ struct ChopBreak : Module, breakgrid::Host {
 		switch (r) {
 			case 0:
 			case 1: {
-				int pad = r * 8 + c;
+				int pad = r == 0 ? voicePad[GRID_VOICE[c]] : freePad[c];
 				const ChopSet* cs = uiChops.load();
-				if (!cs || pad >= std::min(cs->info.count, BRK_PADS))
+				if (!cs || pad < 0 || pad >= std::min(cs->info.count, BRK_PADS))
 					return breakgrid::C_OFF;
 				return lastPad.load() == pad && tick - lastPadTick.load() < 6000 ? breakgrid::C_YELLOW : breakgrid::C_ORANGE_D;
 			}
@@ -1598,6 +1612,10 @@ struct ChopBreak : Module, breakgrid::Host {
 		}
 		json_object_set_new(r, "slots", js);
 		json_object_set_new(r, "snareVary", json_boolean(snareVary));
+		json_t* fp = json_array();
+		for (int k = 0; k < 8; k++)
+			json_array_append_new(fp, json_integer(freePad[k]));
+		json_object_set_new(r, "freePads", fp);
 		json_object_set_new(r, "instantGestures", json_boolean(instantGest));
 		json_object_set_new(r, "morphSeed", json_integer(morphSeed));
 		json_object_set_new(r, "cutSeed", json_integer(cutSeed));
@@ -1656,6 +1674,9 @@ struct ChopBreak : Module, breakgrid::Host {
 		patDirty = true;
 		// 2.24.0 PERFORM: the slots (an older patch: slot A is its break)
 		snareVary = json_is_true(json_object_get(r, "snareVary"));
+		if (json_t* fp = json_object_get(r, "freePads"))
+			for (int k = 0; k < 8 && k < (int) json_array_size(fp); k++)
+				freePad[k] = clamp((int) json_integer_value(json_array_get(fp, k)), -1, BRK_PADS - 1);
 		instantGest = json_is_true(json_object_get(r, "instantGestures"));
 		if (json_t* j = json_object_get(r, "morphSeed"))
 			morphSeed = (uint32_t) json_integer_value(j);
@@ -1941,7 +1962,7 @@ struct BrkWave : widget::OpaqueWidget {
 struct BrkBig : widget::OpaqueWidget {
 	ChopBreak* m = nullptr;
 	widget::Widget* shade = nullptr; // the catcher behind (a click there closes)
-	bool snap = true;
+	bool snap = false; // 2.27.0: off at first (a cut stays where it is dropped)
 	int sel = 0;             // the chop chosen (PLAY SLICE)
 	int dragLine = -1;       // the cut being dragged
 	bool panning = false;
@@ -1966,45 +1987,56 @@ struct BrkBig : widget::OpaqueWidget {
 		return Rect(Vec(x + 4.f, 6.f), Vec(W[i], 18.f));
 	}
 	const ChopSet* set() const { return m ? m->uiChops.load() : nullptr; }
+	/** 2.27.0: what the window shows and cuts: the original break (unwarped). WARP moves every hit to its place on the
+	 *  grid afterwards, so a cut made on the warped wave landed elsewhere. */
+	const ChopSet* view() const {
+		const ChopSet* c = set();
+		return c && c->source ? c->source.get() : c;
+	}
+	double ratio() const {
+		const ChopSet* c = set();
+		return c && c->source && c->warpRatio > 0.0 ? c->warpRatio : 1.0;
+	}
 	int count() const {
 		const ChopSet* c = set();
 		return c ? std::min(c->info.count, BRK_PADS) : 0;
 	}
 	float xOf(size_t f) const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		if (!c || !c->data.frames())
 			return wx0();
 		float t = (float) f / c->data.frames();
 		return wx0() + (t - v0) / (v1 - v0) * (wx1() - wx0());
 	}
 	size_t frameAt(float x) const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		if (!c || !c->data.frames())
 			return 0;
 		float t = v0 + clamp((x - wx0()) / (wx1() - wx0()), 0.f, 1.f) * (v1 - v0);
 		return std::min(c->data.frames() - 1, (size_t) (t * c->data.frames()));
 	}
 	int lineAt(float x) const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		int best = -1;
 		float bd = 5.f;
 		for (int p = 0; c && p < count(); p++) {
-			float d = std::fabs(xOf(c->start[p]) - x);
+			float d = std::fabs(xOf(c->cutStart[p]) - x);
 			if (d <= bd)
 				bd = d, best = p;
 		}
 		return best;
 	}
 	int sliceAt(size_t f) const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		int s = 0;
 		for (int p = 0; c && p < count(); p++)
-			if (c->start[p] <= f)
+			if (c->cutStart[p] <= f)
 				s = p;
 		return s;
 	}
+	/** The cuts in the original's frames (what the window shows). */
 	std::vector<size_t> cuts() const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		std::vector<size_t> st;
 		for (int p = 0; c && p < count(); p++)
 			st.push_back(c->cutStart[p]);
@@ -2012,7 +2044,7 @@ struct BrkBig : widget::OpaqueWidget {
 	}
 	/** SNAP: the nearest 16th of the break's bars. */
 	size_t snapped(size_t f) const {
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		if (!snap || !c || !c->data.frames())
 			return f;
 		double steps = 16.0 * brkBars(*c);
@@ -2021,6 +2053,14 @@ struct BrkBig : widget::OpaqueWidget {
 		return std::min(c->data.frames() - 1, g);
 	}
 	bool busy() const { return !m || m->loader->busy; }
+	/** The original's frames to the set's (startEdit takes them warped and goes back by the ratio). */
+	std::vector<size_t> toSet(const std::vector<size_t>& st) const {
+		double r = ratio();
+		std::vector<size_t> o;
+		for (size_t x : st)
+			o.push_back((size_t) std::llround(x * r));
+		return o;
+	}
 	void edit(std::vector<size_t> st, int kind, int idx) {
 		const ChopSet* c = set();
 		if (!c || busy())
@@ -2028,7 +2068,7 @@ struct BrkBig : widget::OpaqueWidget {
 		undo.push_back(cuts());
 		if (undo.size() > 32)
 			undo.erase(undo.begin());
-		startEdit(m->loader, c, st, kind, idx);
+		startEdit(m->loader, c, toSet(st), kind, idx);
 	}
 	void close() {
 		hide();
@@ -2068,7 +2108,7 @@ struct BrkBig : widget::OpaqueWidget {
 				if (i == 0 && !undo.empty() && set() && !busy()) {
 					std::vector<size_t> st = undo.back();
 					undo.pop_back();
-					startEdit(m->loader, set(), st, Loader::EDIT_RESTORE, -1);
+					startEdit(m->loader, set(), toSet(st), Loader::EDIT_RESTORE, -1);
 				}
 				else if (i == 1)
 					snap = !snap;
@@ -2111,7 +2151,7 @@ struct BrkBig : widget::OpaqueWidget {
 		int p = dragLine;
 		dragLine = -1;
 		panning = false;
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		if (p < 0 || !c || std::fabs(dragX - pressX) < 1.5f || busy())
 			return;
 		std::vector<size_t> st = cuts();
@@ -2130,7 +2170,7 @@ struct BrkBig : widget::OpaqueWidget {
 	}
 	void onDoubleClick(const DoubleClickEvent& e) override {
 		e.consume(this);
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		if (!c || busy() || pressX < wx0() || pressX > wx1())
 			return;
 		std::vector<size_t> st = cuts();
@@ -2177,10 +2217,11 @@ struct BrkBig : widget::OpaqueWidget {
 		nvgStrokeColor(vg, C_YELLOW);
 		nvgStrokeWidth(vg, 1.5f);
 		nvgStroke(vg);
-		const ChopSet* c = set();
+		const ChopSet* c = view();
 		std::string title = m ? string::f("BREAK %c", 'A' + m->cur) : "BREAK";
 		if (c)
-			title += string::f(" · %s · %d CHOPS", string::uppercase(c->data.name).c_str(), count());
+			title += string::f(" · %s · %d CHOPS%s", string::uppercase(c->data.name).c_str(), count(),
+			                   ratio() != 1.0 ? " · ORIGINAL (UNWARPED)" : "");
 		label(vg, uiBold(), 10.f, 12.f, title, 9.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		label(vg, uiBold(), 10.f, 24.f,
 		      "DRAG = MOVE A CUT · DOUBLE-CLICK ON A LINE = REMOVE · BESIDE = NEW · WHEEL = ZOOM", 6.f,
@@ -2210,7 +2251,7 @@ struct BrkBig : widget::OpaqueWidget {
 		int n = count();
 		// the chosen chop, lit
 		if (sel >= 0 && sel < n) {
-			float a = std::max(x0, xOf(c->start[sel])), b = std::min(x1, xOf(sel + 1 < n ? c->start[sel + 1] : total));
+			float a = std::max(x0, xOf(c->cutStart[sel])), b = std::min(x1, xOf(sel + 1 < n ? c->cutStart[sel + 1] : total));
 			if (b > a) {
 				nvgBeginPath(vg);
 				nvgRect(vg, a, y0, b - a, y1 - y0);
@@ -2241,7 +2282,7 @@ struct BrkBig : widget::OpaqueWidget {
 		nvgFill(vg);
 		// the cut lines (dragged: where it goes)
 		for (int p = 0; p < n; p++) {
-			float x = (p == dragLine) ? dragX : xOf(c->start[p]);
+			float x = (p == dragLine) ? dragX : xOf(c->cutStart[p]);
 			if (x < x0 - 1.f || x > x1 + 1.f)
 				continue;
 			NVGcolor lc = p == dragLine ? nvgRGB(0xff, 0xdc, 0x5a) : p == sel ? C_YELLOW : nvgRGB(0xcf, 0xca, 0xbb);
@@ -2363,6 +2404,11 @@ struct BrkPad : widget::OpaqueWidget {
 					if (mm->voicePad[v] == pad)
 						mm->voicePad[v] = -1;
 			}));
+			menu->addChild(new ui::MenuSeparator);
+			menu->addChild(createMenuLabel("On the grid's FREE row (Launchpad / APC)"));
+			for (int k = 0; k < 8; k++)
+				menu->addChild(createCheckMenuItem(string::f("FREE %d", k + 1), "", [=]() { return mm->freePad[k] == pad; },
+				                                   [=]() { mm->freePad[k] = pad; }));
 		}
 	}
 };
