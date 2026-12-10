@@ -238,7 +238,7 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 				int s = src(i, tr, -1);
 				const Note& nt = ln[s];
 				if (nt.pitch >= 0)
-					t.note(at(i, s, nt.off), (int) (nt.len * STEP), ch, nt.pitch,
+					t.note(at(i, s, nt.off), (int) (nt.len * STEP), ch, clamp(nt.pitch + globalPitch, 0, 127),
 					       std::min(127, (int) (nt.vel * 127.f) + (nt.acc ? 20 : 0)));
 			}
 		};
@@ -250,7 +250,7 @@ std::vector<uint8_t> midiSong(const std::vector<MidiPart>& parts, float bpm, flo
 			const PadEv& e = r.pad[s];
 			for (int q = 0; q < PAD_VOICES; q++)
 				if (e.pitch[q] >= 0)
-					pad.note(at(i, s, e.off), (int) (e.len * STEP), 2, e.pitch[q], (int) (e.vel * 127.f));
+					pad.note(at(i, s, e.off), (int) (e.len * STEP), 2, clamp(e.pitch[q] + globalPitch, 0, 127), (int) (e.vel * 127.f));
 		}
 		curT = T_CHOP, curV = -1;
 		for (int i = 0; i < n && want(T_CHOP); i++) {

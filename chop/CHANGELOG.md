@@ -3,6 +3,14 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.26.0 (10 Dec 2026, test build, no release)
+- **MAP-X CHOP, Launchpad X Custom 3:** a normal Custom page now (channel 1, notes 11–88), each pad with a fixed colour
+  of its own (slots and MORPH purple, gestures cyan, pads peach, CUT orange …), **green = active**. Novation's lighting
+  page showed the colours sent but pulled the Launchpad back to Custom 3 with every light (from any page). The Launchpad
+  was set up for this. The APC's page 2 keeps its real colours.
+- **BREAK: right-click a pad** = which voice it plays (KICK, SNARE, CH, OH, CLAP, RIM, TOM, PERC, None); one pad per voice.
+- **PITCH** moves bass, melody and pads with the chops (also in the MIDI export): the music stays in tune with them.
+
 ### GENRA CHOP 2.25.0 (9 Dec 2026, test build, no release)
 - **BREAK: the waveform large.** Click the waveform (with a break loaded): it opens over the panel. Drag a cut line to
   move it, double-click a line to remove that chop, double-click beside one for a new chop (16 at most); **SNAP 1/16**

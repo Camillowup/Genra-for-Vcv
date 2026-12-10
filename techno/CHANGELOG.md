@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.12.0 (10 Dec 2026, test build, no release)
+
+- **MAP-X TECHNO:** shared with GENRA CHOP: the Launchpad's Custom 3 (GENRA CHOP BREAK) only sends on / off now.
+
 ## 2.11.0 (9 Dec 2026, test build, no release)
 
 - **MAP-X TECHNO, Launchpad X:** Custom 1 (tracks) is on **channel 6** now (channel 1 belongs to GENRA CHOP BREAK's

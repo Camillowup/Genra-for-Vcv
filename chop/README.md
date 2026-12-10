@@ -114,7 +114,7 @@ on the controller).
   the sample is re-sliced (like a new MODE: the chop pattern is re-rolled). If Transient finds fewer hits, the longest
   slices are halved; whatever is still missing stays empty (the display shows the count).
 - **MUTATE:** how much of the chop track changes every four bars (0 = fixed).
-- **PITCH:** all chops together, in semitones. (DUST is gone: vinyl, bits and dust live in GENRA CHOP FX.)
+- **PITCH:** all chops together, in semitones, and with them bass, melody and pads (since 2.26.0; also in the MIDI export). (DUST is gone: vinyl, bits and dust live in GENRA CHOP FX.)
 - **MOVE:** shifts the start of the chop you last tapped (mouse or MIDI) by ±250 ms and snaps to the nearest zero
   crossing. The chop before it ends where the moved one begins. In the waveform window the chop gets a yellow frame;
   the knob always shows the value of the tapped pad. UNDO takes back one turn. A new sample or a new MODE resets all
@@ -443,7 +443,8 @@ the break is cut anew).
 
 **Pads and voices:** 16 pads (1–8 at the bottom, 9–16 on top), each plays its chop; a coloured tag shows which voice
 it plays for. **Assign a voice:** tap the voice's button (e.g. KICK), it lights up, then tap the pad with the chop.
-**Right-click on a voice:** mute (dark red), pick a chop from the list, all voices found again from the sound. Under
+Or **right-click a pad**: "Pad N plays" KICK / SNARE / CH / OH / CLAP / RIM / TOM / PERC / None (one pad per
+voice: the voice leaves its old pad). **Right-click on a voice:** mute (dark red), pick a chop from the list, all voices found again from the sound. Under
 every voice its **level**.
 
 **PATTERN:** **LOCK** (the pattern stays through NEW ALL and the song's parts; the NEW button here still rolls),
@@ -533,11 +534,12 @@ device's name, FREE, or a ready-made map) and LIGHT (sends the states back to th
 and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
 - **Novation Launchpad X**: Custom 1 tracks (**channel 6**, since 2.25.0), Custom 2 song (channel 2), **Custom 3 BREAK
-  PERFORM** (Novation's lighting page "Factory Custom Mode 4": global channel 1, notes 11–88 as in Programmer mode; the
-  grid of GENRA CHOP BREAK in its real colours), **Custom 4 a step sequencer for SCHLAG DRAW** (channel 4; 8 drum rows
+  PERFORM** (channel 1, notes 11–88 as in Programmer mode; each pad with a fixed colour of its own, **green = active**:
+  the slot chosen, gestures held, the pad playing, RATE, AUTO-CUT, MORPH …), **Custom 4 a step sequencer for SCHLAG DRAW** (channel 4; 8 drum rows
   KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow the bar; the pads light with the hits and a running light).
-  Only a lighting page shows the colours sent to it; pages with colours of their own only know off and on. Note mode
-  also listens on channel 1: set its channel elsewhere (hold Note, choose a channel), or BREAK's colours show there.
+  Custom pages only know off and on (their own colour / their "on colour"); Novation's lighting page shows the colours
+  sent, but it pulls the Launchpad back to itself with every light, so it is not used. Note mode listens on channel 1
+  by default: set it elsewhere (hold Note, the two bottom rows are channels 1–16; e.g. 16).
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the
   square top right holds the six part keys, seven FX DJ pads and MAKE SONG. **The top button on the right switches to
@@ -567,7 +569,6 @@ Hide name, Blink with its track, Width. Copy name and colour to another BLANK wi
 
 ## Not in yet (to-do list)
 
-- The PITCH knob shifts the chops, but not yet the detected chords used for bass and pads.
 
 ## Technical notes
 

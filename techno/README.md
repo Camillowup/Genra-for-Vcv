@@ -212,7 +212,7 @@ device's name, FREE, or a ready-made map) and LIGHT (sends the states back to th
 and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
 - **Novation Launchpad X**: Custom 1 tracks (**channel 6**, since 2.11.0), Custom 2 song (channel 2), Custom 3 is
-  GENRA CHOP BREAK's grid (Novation's lighting page, channel 1), **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
+  GENRA CHOP BREAK's grid (channel 1, fixed colours, green = active), **Custom 4 a step sequencer for SCHLAG DRAW** (8 drum rows KICK at the top … PERC × 8 steps, steps 1–8 / 9–16 follow
   the bar; the pads light with the hits and a running light).
 - **Akai MPK mini MK3:** knobs CC 70–77 or 21–28 = SCHLAG RANDOM per track; the pads play SCHLAG through its own MIDI input.
 - **Akai APC mini mk2** (in its normal session mode): the 8×8 pads are Custom 1 of the Launchpad, with colours; the

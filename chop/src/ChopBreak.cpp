@@ -2344,6 +2344,26 @@ struct BrkPad : widget::OpaqueWidget {
 				clicked(idx);
 			e.consume(this);
 		}
+		// 2.26.0: right-click = which voice this pad plays (one pad per voice: the voice leaves its old pad)
+		if (m && e.button == GLFW_MOUSE_BUTTON_RIGHT && e.action == GLFW_PRESS) {
+			e.consume(this);
+			ChopBreak* mm = m;
+			int pad = idx;
+			static const char* const FULL[DRUMS] = {"KICK", "SNARE", "CH (closed hat)", "OH (open hat)", "CLAP", "RIM", "TOM",
+			                                        "PERC"};
+			ui::Menu* menu = createMenu();
+			menu->addChild(createMenuLabel(string::f("Pad %d plays", pad + 1)));
+			for (int col = 0; col < DRUMS; col++) {
+				int v = DRUM_AT[col];
+				menu->addChild(createCheckMenuItem(FULL[col], "", [=]() { return mm->voicePad[v] == pad; },
+				                                   [=]() { mm->voicePad[v] = pad; }));
+			}
+			menu->addChild(createMenuItem("None", "", [=]() {
+				for (int v = 0; v < DRUMS; v++)
+					if (mm->voicePad[v] == pad)
+						mm->voicePad[v] = -1;
+			}));
+		}
 	}
 };
 

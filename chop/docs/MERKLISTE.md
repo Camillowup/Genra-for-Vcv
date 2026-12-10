@@ -44,6 +44,9 @@ Zu testen (01.12.2026, TECHNO 2.3.2 / CHOP 2.14.1): **MOTIV-DENS** – 0 = keine
 einzelne Töne und Pausen-Takte, Mitte ~5 Töne/Takt, oben dicht (TECHNO gemessen: 0 / 1.0 / 3.4 / 4.9 / 7.4 / 10.2 Töne
 pro Takt bei 0 / 5 / 30 / 50 / 75 / 100 %). TECHNO erzeugt neu beim Drehen, CHOP dünnt live aus.
 
+2.26.0 (10.12.2026): Launchpad Custom 3 feste Farben, grün = aktiv (springt nicht mehr zurück), BREAK Rechtsklick auf
+Pad = Stimme, PITCH nimmt Bass/Melodie/Pads mit – in Rack testen.
+
 2.25.0 (9.12.2026): BREAK grosses Wellenfenster (Klick auf die Wellenform: Slices ziehen, Doppelklick löschen/neu, SNAP
 1/16, PLAY SLICE, UNDO, Zoom) und MAP-X: BREAK auf Launchpad Custom 3 (Farbseite, Kanal 1, Noten 11–88), Custom 1 auf
 Kanal 6 – in Rack testen (Farben auf Custom 3? Custom 1 geht noch? Note-Modus auf anderen Kanal stellen).
@@ -86,4 +89,3 @@ Offen (Details in `README.md`):
   ihn hat (32 Drückregler mit LED-Ringen, 20 Tasten): Ringe zeigen die Werte (Rückmeldung über MAP-X wie die
   Launchpad-Lichter), z. B. pro Spur DENS/VARY/OCT…, Drücken = NEW/LOCK. Skizze der Belegung zuerst.
 - FX-Effekte und -Presets nach Gehör feinstimmen (Pegel sind gemessen angeglichen).
-- Der PITCH-Regler verschiebt die Chops, aber noch nicht die erkannten Akkorde für Bass und Pads.

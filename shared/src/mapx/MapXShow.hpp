@@ -194,7 +194,7 @@ struct ShowWindow : OpaqueWidget {
 			text(PX + i * 150 + 72, PY + 12, PN[i], 8.f, TXT);
 		}
 		float s = 44.f, gx = PX + 60, gy = PY + 40;
-		if (page == 2) { // GENRA CHOP BREAK's PERFORM grid (Novation's lighting page, notes 11-88; the colours come from BREAK)
+		if (page == 2) { // GENRA CHOP BREAK's PERFORM grid (channel 1, notes 11-88; fixed colours, green = active)
 			static const char* ROWS[8][8] = {
 			    {"PAD 1", "PAD 2", "PAD 3", "PAD 4", "PAD 5", "PAD 6", "PAD 7", "PAD 8"},
 			    {"PAD 9", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16"},
@@ -213,7 +213,7 @@ struct ShowWindow : OpaqueWidget {
 					rect(x, y, s, s, RC[r]);
 					text(x + s / 2, y + s / 2, ROWS[r][c], 7.f, TXT);
 				}
-			text(gx + 4 * (s + 6), gy + 8 * (s + 6) + 6, "GENRA CHOP BREAK: Novation's lighting page (Factory Custom Mode 4), "
+			text(gx + 4 * (s + 6), gy + 8 * (s + 6) + 6, "GENRA CHOP BREAK: channel 1, notes 11-88, fixed colours (green = active), "
 			     "the same grid as the APC's page 2.", 8.f, DIMC);
 			return;
 		}

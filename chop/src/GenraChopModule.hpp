@@ -861,7 +861,7 @@ struct GenraChop : Module {
 		configParam(VOL_PARAM, 0.f, 1.f, 0.8f, "Chop level", "%", 0.f, 100.f);
 		configParam(BRK_PARAM, 0.f, 1.f, 0.8f, "Break level (unused since 2.7.0: GENRA CHOP BREAK)", "%", 0.f, 100.f);
 		configParam(MUTATE_PARAM, 0.f, 1.f, 0.f, "Mutate (chops changed every 4 bars)", "%", 0.f, 100.f);
-		configParam(PITCH_PARAM, -12.f, 12.f, 0.f, "Pitch of all chops", " semitones")->snapEnabled = true;
+		configParam(PITCH_PARAM, -12.f, 12.f, 0.f, "Pitch of all chops, bass, melody and pads", " semitones")->snapEnabled = true;
 		configParam(CHOPS_PARAM, (float) MIN_CHOPS, (float) PADS, (float) DEFAULT_CHOPS, "Chops (how many the sample is cut into)")
 		    ->snapEnabled = true;
 		configParam(MOVE_PARAM, -250.f, 250.f, 0.f, "Move the start of the chop last played (hit a pad first)", " ms");
@@ -1273,7 +1273,8 @@ struct GenraChop : Module {
 			case 2: {
 				const Note& n = (p.kind == 1 ? ren.bass : ren.mel)[s];
 				Gate& g = p.kind == 1 ? bassGate : melGate;
-				float v = (n.pitch - 60) / 12.f;
+				// 2.26.0: PITCH moves bass and melody with the chops (the music stays in tune with them)
+				float v = (n.pitch + (int) params[PITCH_PARAM].getValue() - 60) / 12.f;
 				bool slide = n.slide;
 				(p.kind == 1 ? bassTarget : melTarget) = v;
 				if (!slide)
@@ -1291,7 +1292,7 @@ struct GenraChop : Module {
 				for (int i = 0; i < PAD_VOICES; i++) {
 					if (e.pitch[i] < 0)
 						continue;
-					padV[i] = (e.pitch[i] - 60) / 12.f;
+					padV[i] = (e.pitch[i] + (int) params[PITCH_PARAM].getValue() - 60) / 12.f; // PITCH (2.26.0)
 					padGate[i].left = len;
 					padGate[i].v = 10.f;
 				}

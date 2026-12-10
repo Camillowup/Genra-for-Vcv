@@ -7,8 +7,8 @@
 //    controller's pads). Ready-made maps for GENRA CHOP and GENRA TECHNO (found in the rack by themselves):
 //      Akai MIDImix (factory settings): the tracks' knobs and faders, the buttons.
 //      Novation Launchpad X: Custom 1 on channel 6 (the tracks; channel 1 until 9 Dec 2026), Custom 2 on channel 2
-//      (SCHLEIFE and SONG), Custom 3 = Novation's lighting page (global channel 1, notes 11-88: GENRA CHOP BREAK's
-//      PERFORM grid in real colours), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum rows, the
+//      (SCHLEIFE and SONG), Custom 3 on channel 1 (notes 11-88: GENRA CHOP BREAK's PERFORM grid, fixed colours,
+//      green = active), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum rows, the
 //      half of the bar that plays). Its messages carry the page (Src.num = page*128 + n; page 0 = Custom 1 = channel 6).
 //      Akai MPK mini MK3: the 8 knobs (CC 70-77) are SCHLAG's RANDOM of its 8 tracks (its pads play SCHLAG directly).
 //      Akai APC mini mk2: the 8x8 pads are Custom 1 of the Launchpad (the same pads, the same colours); faders and the
@@ -70,10 +70,10 @@ static const char* const TYPE_NAME[6] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHP
 static const char* const TYPE_SHORT[6] = {"MIX", "MPD", "", "LPX", "MPK", "APC"};
 static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
 // 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-custom3.png): GENRA CHOP BREAK's PERFORM grid on
-// the Launchpad X's Custom 3 and on the APC mini mk2's page 2 (its top scene button switches). Custom 3 is Novation's
-// lighting page ("Factory Custom Mode 4"): pads on the global channel 1, notes 11-88 as in Programmer mode (row*10 +
-// column, from the bottom left); only such a page takes colours (a note on channel 1, velocity = palette). Pages with
-// their own colours or channel only know off / on (their "on colour"): tested on the device, 9 Dec 2026.
+// the Launchpad X's Custom 3 and on the APC mini mk2's page 2 (its top scene button switches). Custom 3: pads on channel 1,
+// notes 11-88 as in Programmer mode (row*10 + column, from the bottom left), fixed colours of their own (sketch
+// entwuerfe/launchpad/launchpad-break-custom3-wegA2.png), green "on colour" = active. Only Novation's lighting page
+// (global channel) shows the colours sent, but it pulls the Launchpad back to itself with every light: 10 Dec 2026.
 static const int BREAK_CH = 0;
 // Custom 1 (page 0) is on channel 6 since 9 Dec 2026, so channel 1 is BREAK's alone
 static const int CUSTOM1_CH = 5;
@@ -1476,10 +1476,13 @@ struct MapX : Module {
 			if (g)
 				for (const Led& e : *L)
 					led(d, (uint8_t) (0x90 | lpxChOf(e.ch)), (uint8_t) (36 + 8 * e.row + e.col), stateCol(g, e), full);
-		// Custom 3: BREAK PERFORM's grid (channel 1 = static colour, velocity = palette, notes 11-88)
+		// Custom 3: BREAK PERFORM's grid, notes 11-88 on channel 1: only on / off (the page's own colours at rest, its green
+		// "on colour" = active). Novation's lighting page took real colours but pulled the Launchpad back to itself with
+		// every light sent, from any page (tested 10 Dec 2026): so a normal Custom page with fixed colours.
 		if (breakgrid::Host* bh = breakgrid::Registry::get().first())
 			for (int cell = 0; cell < 64; cell++)
-				led(d, (uint8_t) (0x90 | BREAK_CH), (uint8_t) (11 + 10 * (cell / 8) + cell % 8), bh->colour(cell), full);
+				led(d, (uint8_t) (0x90 | BREAK_CH), (uint8_t) (11 + 10 * (cell / 8) + cell % 8),
+				    breakgrid::lit(bh->colour(cell)) ? 127 : 0, full);
 		// Custom 4: SCHLAG DRAW's steps, the half that plays, the step playing brighter
 		schlagdraw::SchlagDraw* dm = drawModule();
 		if (!dm)

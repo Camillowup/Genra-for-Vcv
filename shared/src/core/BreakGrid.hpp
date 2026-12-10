@@ -77,5 +77,11 @@ struct Registry {
 static const uint8_t C_OFF = 0, C_WHITE = 3, C_GREY = 1, C_RED = 5, C_RED_D = 7, C_ORANGE = 9, C_ORANGE_D = 11,
                      C_YELLOW = 13, C_YELLOW_D = 15, C_GREEN = 21, C_GREEN_D = 23, C_MINT = 29, C_MINT_D = 31,
                      C_CYAN = 37, C_CYAN_D = 39, C_BLUE = 45, C_BLUE_D = 47, C_GOLD = 96, C_GOLD_D = 125;
+/** A bright colour = something active (the dim ones, grey and off = at rest). The Launchpad's Custom 3 only knows on /
+ *  off (fixed colours of its own, green = on): MAP-X sends this (2.26.0). */
+inline bool lit(uint8_t c) {
+	return c == C_WHITE || c == C_RED || c == C_ORANGE || c == C_YELLOW || c == C_GREEN || c == C_MINT || c == C_CYAN ||
+	       c == C_BLUE || c == C_GOLD;
+}
 
 } // namespace breakgrid
