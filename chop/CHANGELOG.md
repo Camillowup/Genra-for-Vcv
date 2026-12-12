@@ -3,6 +3,19 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.29.0 (12 Dec 2026, test build, no release)
+- **MAP-X: each Launchpad Mini chooses its page** with the top four keys of its right column (sketch Project-2501
+  entwuerfe/mapx/minis_seiten.png): **STEPS** (the step sequencer), **SPUREN** and **SONG** (the Launchpad X's Custom 1
+  and 2: same pads, same functions, each pad in its colour, the states lit), **BREAK** (BREAK PERFORM's grid, as the APC's
+  page 2). E.g. APC = the main page, Mini 1 = BREAK, Mini 2 = SONG.
+  - Both Minis on STEPS: 16 steps. One alone: 8 steps; ◀ ▶ (or its bar key T1–T4 again) shows the other half, FOLLOW
+    goes with the half that plays.
+  - The MUTE keys of SCHLAG's tracks on Mini 2's right column are gone (the column is the page now).
+- **DRUMS follows BARS:** SCHLAG DRAW's length follows GENRA CHOP's BARS (1/2/4), so no empty bars come after the ones
+  drawn.
+- MAP-X: the light output chosen by hand is found again after plugging devices in or out (Rack's number after the name
+  is ignored); Windows' new port names ("… (Port 2)") count as the second port.
+
 ### GENRA CHOP 2.28.1 (10 Dec 2026, test build, no release)
 - **MAP-X: no SysEx to the Launchpad Minis by itself any more.** Sent at the start, it stopped all MIDI of Rack on Windows
   (no lights, nothing received from any controller). Put the Minis in Programmer mode on the device: hold **Session**, tap

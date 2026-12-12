@@ -358,6 +358,11 @@ static std::vector<PEntry> technoTable() {
 /** Novation Launchpad X, the Custom Modes of the drawing entwuerfe/launchpad (Project-2501): every pad a note, momentary;
  * the notes count from 36 at the bottom left, 8 per row (row r, column c: 36 + 8 r + c). */
 static int16_t lpx(int ch, int row, int col) { return (int16_t) (ch * 128 + 36 + 8 * row + col); }
+static void addMini(std::vector<PEntry>& t);
+enum MiniPage { MP_STEPS, MP_SPUREN, MP_SONG, MP_BREAK, NUM_MINI_PAGES };
+static const uint8_t MINI_PAGE_COL[NUM_MINI_PAGES] = {5, 9, 45, 49};
+/** A Mini's pad on SPUREN / SONG: the map's number (page 1 or 2 × 128 + the Programmer note 11..88). */
+static int16_t miniMapNum(int page, int note) { return (int16_t) (page * 128 + note); }
 
 // GENRA TECHNO ABLAUF's buttons (BTN_PARAM = 4, then its table BTNS in src/TechnoAblauf.cpp; only ever appended there)
 enum AblaufBtn {
@@ -505,6 +510,7 @@ static std::vector<PEntry> chopTable() {
 	addLaunchpadChop(t);
 	addMpk(t);
 	addApc(t, true);
+	addMini(t);
 	return t;
 }
 
@@ -626,6 +632,24 @@ static void addApc(std::vector<PEntry>& t, bool chop) {
 	}
 }
 
+/** The Launchpad Minis (12 Dec 2026): pages SPUREN and SONG = the Launchpad X's Custom 1 and 2 (same pads, same functions),
+ *  numbered page * 128 + the Programmer note. */
+static void addMini(std::vector<PEntry>& t) {
+	size_t n = t.size();
+	for (size_t i = 0; i < n; i++) {
+		PEntry e = t[i];
+		if (e.dev != D_LPX || e.kind != K_NOTE)
+			continue;
+		int pg = e.num / 128, note = e.num % 128;
+		if (pg > 1 || note < 36 || note >= 100)
+			continue;
+		int r = (note - 36) / 8, c = (note - 36) % 8;
+		e.dev = D_LPM;
+		e.num = miniMapNum(pg == 0 ? MP_SPUREN : MP_SONG, 11 + 10 * r + c);
+		t.push_back(e);
+	}
+}
+
 static const std::vector<PEntry>& CHOPMAP() {
 	static std::vector<PEntry> t = chopTable();
 	return t;
@@ -726,6 +750,10 @@ enum MiniMode { MM_DRUMS, MM_BASS, MM_MEL, MM_PADS, MM_CHOP, NUM_MINI_MODES };
 static const uint8_t MINI_DRUM_COL[8] = {5, 9, 37, 45, 13, 21, 49, 57}; // SCHLAG DRAW's rows: KICK SNARE CH OH CLAP RIM TOM PERC
 static const uint8_t MINI_MODE_COL[NUM_MINI_MODES] = {5, 21, 37, 57, 9};
 static int miniNote(int rowTop, int col) { return 11 + 10 * (7 - rowTop) + col; }
+// 12 Dec 2026 (sketch Project-2501 entwuerfe/mapx/minis_seiten.png): each Mini's right column chooses its page (the top
+// four keys): STEPS (the step sequencer), SPUREN and SONG (the Launchpad X's Custom 1 and 2, same pads), BREAK (Custom 3:
+// BREAK PERFORM's grid). Both Minis on STEPS: 16 steps; one alone: 8, ◀ ▶ (or its bar key again) for the other half.
+// (MiniPage, MINI_PAGE_COL, miniMapNum: above, by lpx())
 static int miniRowCC(int rowTop) { return 89 - 10 * rowTop; }
 
 /** Which ready-made map (right-click): from what is in the rack, or one of the two for good. */
@@ -789,6 +817,10 @@ static std::string srcName(const Src& s, int devType) {
 			return string::f("FADER %d", (int) s.num - 47);
 	}
 	if (devType == D_LPM) {
+		if (s.kind == K_NOTE && s.num >= 128) {
+			int note = s.num % 128;
+			return string::f("%s R%d·%d", s.num / 128 == MP_SONG ? "SONG" : "SPUR", note / 10, note % 10);
+		}
 		if (s.kind == K_NOTE && s.num >= 11 && s.num <= 88)
 			return string::f("R%d·%d", (int) s.num / 10, (int) s.num % 10);
 		if (s.kind == K_CC && s.num >= 91 && s.num <= 98)
@@ -876,6 +908,8 @@ struct MapX : Module {
 	static const int MQ = 256;
 	MiniEv mq[MQ];
 	std::atomic<uint32_t> mqW{0}, mqR{0};
+	std::atomic<int> lpmPg[NDEV]; // each Mini's page (MiniPage), set by its right column (audio thread), saved
+	int miniHalf = 0;              // one Mini alone on STEPS: which 8 steps of the bar it shows
 	bool progSent[NDEV] = {}; // Programmer mode sent to the place's output (then Live again when the module goes)
 	bool progWant[NDEV] = {}; // the menu asks for it
 	// the step sequencer (UI thread; mode, FOLLOW and the octaves saved)
@@ -963,6 +997,7 @@ struct MapX : Module {
 			isLpx[d].store(false);
 			isApc[d].store(false);
 			isLpm[d].store(false);
+			lpmPg[d].store(MP_STEPS);
 			apcPg[d].store(0);
 			midicycle::add(&midiIn[d]);
 		}
@@ -1079,10 +1114,30 @@ struct MapX : Module {
 		float v01 = 0.f;
 		bool press = false, release = false;
 		int ch = st & 0x0f;
-		if (isLpm[d].load(std::memory_order_relaxed)) { // a Launchpad Mini (Programmer mode): the UI thread does it
+		bool lpmMap = false; // a Mini on SPUREN / SONG: its pad goes through the map below
+		if (isLpm[d].load(std::memory_order_relaxed)) { // a Launchpad Mini (Programmer mode): the UI thread does the steps
 			int hi = st >> 4;
 			if (msg.bytes.size() < 3 || (hi != 0x8 && hi != 0x9 && hi != 0xb))
 				return;
+			bool on = hi != 0x8 && msg.bytes[2] > 0;
+			int nn = msg.bytes[1];
+			int pg = lpmPg[d].load(std::memory_order_relaxed);
+			bool pad = hi != 0xb && lpxCell(nn) >= 0;
+			if (hi == 0xb && nn % 10 == 9 && nn >= 59 && nn <= 89) { // the right column's top four: the page
+				if (on)
+					lpmPg[d].store((89 - nn) / 10);
+				return;
+			}
+			if (pad && pg == MP_BREAK) { // BREAK PERFORM, as on the Launchpad's Custom 3
+				if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+					bh->push(lpxCell(nn), on ? msg.bytes[2] : 0);
+				return;
+			}
+			if (pad && (pg == MP_SPUREN || pg == MP_SONG))
+				lpmMap = true;
+		}
+		if (isLpm[d].load(std::memory_order_relaxed) && !lpmMap) {
+			int hi = st >> 4;
 			bool on = hi != 0x8 && msg.bytes[2] > 0;
 			uint32_t w = mqW.load(std::memory_order_relaxed);
 			if (w - mqR.load(std::memory_order_acquire) < (uint32_t) MQ) {
@@ -1108,6 +1163,8 @@ struct MapX : Module {
 					return;
 				s.kind = K_NOTE;
 				s.num = msg.bytes[1] + chOff;
+				if (lpmMap)
+					s.num = miniMapNum(lpmPg[d].load(std::memory_order_relaxed), msg.bytes[1]);
 				bool on = (st >> 4) == 0x9 && msg.bytes[2] > 0;
 				press = on;
 				release = !on;
@@ -1426,6 +1483,22 @@ struct MapX : Module {
 	/** The output of place d: the one that belongs to its input (Windows "MIDIIN2 (LPX MIDI)" > "MIDIOUT2 (LPX MIDI)",
 	 *  Mac "... In" > "... Out"), else the first output of the same kind of controller. */
 	/** A name without what tells inputs from outputs and without the number Rack adds on Windows ("... 2"). */
+	/** A port's name without the number Rack adds on Windows ("APC mini mk2 6" -> "APC mini mk2"): it moves when a
+	 *  device is plugged in or out (11 Dec 2026). */
+	static std::string noNum(std::string n) {
+		while (!n.empty()) {
+			size_t sp = n.find_last_of(' ');
+			if (sp == std::string::npos || sp + 1 >= n.size())
+				break;
+			bool num = true;
+			for (size_t i = sp + 1; i < n.size(); i++)
+				num &= std::isdigit((unsigned char) n[i]) != 0;
+			if (!num)
+				break;
+			n.erase(sp);
+		}
+		return n;
+	}
 	static std::string normPort(std::string n) {
 		n = string::uppercase(n);
 		while (!n.empty() && (std::isdigit((unsigned char) n.back()) || n.back() == ' ')) {
@@ -1485,12 +1558,12 @@ struct MapX : Module {
 			std::string on = outs[d].getDeviceName(id);
 			int score = -1;
 			if (!outPick[d].empty())
-				score = on == outPick[d] ? 9 : -1;
+				score = on == outPick[d] ? 9 : noNum(on) == noNum(outPick[d]) ? 8 : -1;
 			else if (normPort(on) == normPort(inName))
 				score = 5;
 			else if (type != D_OTHER && devTypeOfName(on) == type) {
 				std::string u = upperNoSpace(on);
-				bool second = u.find("MIDIOUT2") != std::string::npos;
+				bool second = u.find("MIDIOUT2") != std::string::npos || u.find("(PORT2)") != std::string::npos;
 				bool daw = u.find("DAW") != std::string::npos;
 				score = type == D_LPX ? (second ? 4 : daw ? 1 : 2) : (second ? 1 : 2);
 			}
@@ -1542,6 +1615,16 @@ struct MapX : Module {
 				n++;
 		return std::min(1, n) ^ (miniSwap ? 1 : 0);
 	}
+	/** How many Minis show STEPS (2: 16 steps; 1: 8 steps, the half chosen). */
+	int miniStepsCount() {
+		int n = 0;
+		for (int k = 0; k < NDEV; k++)
+			if (devType[k] == D_LPM && midiIn[k].getDeviceId() >= 0 && lpmPg[k].load() == MP_STEPS)
+				n++;
+		return n;
+	}
+	/** Which 8 steps of the bar a Mini on STEPS shows: its side (both on STEPS), else the half chosen. */
+	int miniStepSide(int d) { return miniStepsCount() >= 2 ? miniSide(d) : miniHalf; }
 	/** The track of the pattern a mode edits (GRID's tracks of the package). */
 	int miniTrack(int mode) const {
 		static const int CH[NUM_MINI_MODES] = {0, 1, 2, 3, 4}, TX[NUM_MINI_MODES] = {0, 1, 3, 4, 2};
@@ -1645,7 +1728,9 @@ struct MapX : Module {
 				continue;
 			int side = miniSide(d);
 			int bars = miniBars(dm, h);
+			bool alone = miniStepsCount() < 2;
 			if (!e.cc) {
+				side = miniStepSide(d);
 				int row = 8 - e.num / 10, col = e.num % 10 - 1; // row from the top
 				if (row < 0 || row > 7 || col < 0 || col > 7)
 					continue;
@@ -1706,16 +1791,27 @@ struct MapX : Module {
 							miniChop = clamp(miniChop + 8 * dir, 0, maxC);
 						} else if (miniMode != MM_DRUMS)
 							miniOct[miniMode] = clamp(miniOct[miniMode] + dir, -3, 3);
-					} else if (b == 2 || b == 3) { // ◀ ▶: the bar
+					} else if (b == 2 || b == 3) { // ◀ ▶: the bar (one Mini alone on STEPS: the half bar)
 						miniFollow = false;
-						miniPage = clamp(miniPage + (b == 2 ? -1 : 1), 0, bars - 1);
+						int dir = b == 2 ? -1 : 1;
+						if (alone) {
+							int idx = clamp(miniPage * 2 + miniHalf + dir, 0, 2 * bars - 1);
+							miniPage = idx / 2;
+							miniHalf = idx % 2;
+						} else
+							miniPage = clamp(miniPage + dir, 0, bars - 1);
 					} else
 						miniSetMode(b - 4); // DRUMS BASS MELODY PADS
 				} else {
-					if (b <= 3) { // T1-T4
+					if (b <= 3) { // T1-T4 (one Mini alone on STEPS: the bar's key again = its other half)
 						if (b < bars) {
 							miniFollow = false;
-							miniPage = b;
+							if (alone && b == miniPage)
+								miniHalf ^= 1;
+							else {
+								miniPage = b;
+								miniHalf = 0;
+							}
 						}
 					} else if (b == 4)
 						miniFollow = !miniFollow;
@@ -1738,15 +1834,6 @@ struct MapX : Module {
 				h = miniMode == MM_DRUMS ? nullptr : gridHost();
 				continue;
 			}
-			if (n % 10 == 9 && n >= 19 && n <= 89 && side == 1 && miniMode == MM_DRUMS) { // MUTE of SCHLAG's track
-				int row = (89 - n) / 10;
-				Module* sm = schlagId >= 0 ? APP->engine->getModule(schlagId) : nullptr;
-				int pid = 3 * schlagdraw::DT + row; // SCHLAG: SAMPLE, RAND, BASIC, MUTE (8 each)
-				if (sm && pid < (int) sm->paramQuantities.size()) {
-					engine::ParamQuantity* pq = sm->paramQuantities[pid];
-					pq->setValue(pq->getValue() > 0.5f ? 0.f : 1.f);
-				}
-			}
 		}
 		mqR.store(r, std::memory_order_release);
 	}
@@ -1756,9 +1843,9 @@ struct MapX : Module {
 			x.on = false;
 	}
 	/** UI thread: the Mini's lights. */
-	void ledsMini(int d, bool full) {
+	void ledsMini(int d, Module* g, bool full) {
 		// Programmer mode: only when asked (right-click). Sent by itself at the start, the SysEx stopped all MIDI of Rack on
-		// Bastian's Windows (no lights, no input from any controller; 10 Dec 2026). By hand: hold Session, the orange button.
+		// Bastian's Windows (no lights, no input from any controller; 10 Dec 2026). By hand: hold Session, Programmer.
 		if (progWant[d]) {
 			progWant[d] = false;
 			sendSysex(d, MINI_SYSEX_PROG);
@@ -1767,55 +1854,91 @@ struct MapX : Module {
 			full = true;
 		}
 		int side = miniSide(d);
+		int pg = clamp(lpmPg[d].load(), 0, NUM_MINI_PAGES - 1);
 		schlagdraw::SchlagDraw* dm = drawModule();
+		// 12 Dec 2026: SCHLAG DRAW's length follows GENRA's BARS (no empty bars after the ones drawn)
+		if (dm)
+			if (gx::Host* hb = gridHost()) {
+				int b = clamp(hb->bars(), 1, 4);
+				if (b == 3)
+					b = 4;
+				if (dm->lenBars != b)
+					dm->lenBars = b;
+			}
 		gx::Host* h = miniMode == MM_DRUMS ? nullptr : gridHost();
 		int bars = miniBars(dm, h);
 		int pstep = -1;
 		int playPg = miniPlaying(dm, h, bars, pstep);
-		if (miniFollow && playPg >= 0)
+		bool alone = miniStepsCount() < 2;
+		if (miniFollow && playPg >= 0) {
 			miniPage = playPg;
+			if (alone && pstep >= 0)
+				miniHalf = (pstep % 16) / 8;
+		}
 		miniPage = clamp(miniPage, 0, bars - 1);
 		bool blink = ((int) (system::getTime() * 4.0)) % 2 == 0;
 		// the pads
-		int t = miniTrack(miniMode);
-		int pr[8] = {};
-		if (h && miniMode != MM_DRUMS && miniMode != MM_CHOP)
-			miniPitches(h, t, pr);
-		int root = h ? h->keyRoot() : 0;
-		for (int row = 0; row < 8; row++)
-			for (int c = 0; c < 8; c++) {
-				uint8_t col = 0;
-				if (miniMode == MM_DRUMS) {
-					if (dm) {
-						int s = (miniPage * 16 + side * 8 + c) % dm->len();
-						int lk = dm->look(row, s);
-						uint8_t b = MINI_DRUM_COL[row];
-						col = lk == 3 ? b : lk == 4 ? 1 : lk == 1 ? (uint8_t) (b + 2) : lk == 2 ? 1 : 0;
-						if (s == pstep)
-							col = lk == 0 ? 2 : 3;
+		if (pg == MP_STEPS) {
+			int sside = miniStepSide(d);
+			int t = miniTrack(miniMode);
+			int pr[8] = {};
+			if (h && miniMode != MM_DRUMS && miniMode != MM_CHOP)
+				miniPitches(h, t, pr);
+			int root = h ? h->keyRoot() : 0;
+			for (int row = 0; row < 8; row++)
+				for (int c = 0; c < 8; c++) {
+					uint8_t col = 0;
+					if (miniMode == MM_DRUMS) {
+						if (dm) {
+							int st = (miniPage * 16 + sside * 8 + c) % dm->len();
+							int lk = dm->look(row, st);
+							uint8_t b = MINI_DRUM_COL[row];
+							col = lk == 3 ? b : lk == 4 ? 1 : lk == 1 ? (uint8_t) (b + 2) : lk == 2 ? 1 : 0;
+							if (st == pstep)
+								col = lk == 0 ? 2 : 3;
+						}
+					} else if (h) {
+						int st = barOfPage(miniPage, bars) * 16 + sside * 8 + c;
+						int val = miniMode == MM_CHOP ? miniChop + row : pr[row];
+						bool valid = miniMode != MM_CHOP || val < h->slots();
+						int lk = valid ? gx::padLook(gxP, t, st, val) : 0;
+						uint8_t b = MINI_MODE_COL[miniMode];
+						col = lk == 1 ? b : lk == 2 ? (uint8_t) (b + 2) : 0;
+						if (!lk && valid && miniMode != MM_CHOP && ((val % 12) + 12) % 12 == root)
+							col = 1; // the key's root: a faint row to find one's way
+						if (st == pstep)
+							col = lk ? 3 : 2;
 					}
-				} else if (h) {
-					int s = barOfPage(miniPage, bars) * 16 + side * 8 + c;
-					int val = miniMode == MM_CHOP ? miniChop + row : pr[row];
-					bool valid = miniMode != MM_CHOP || val < h->slots();
-					int lk = valid ? gx::padLook(gxP, t, s, val) : 0;
-					uint8_t b = MINI_MODE_COL[miniMode];
-					col = lk == 1 ? b : lk == 2 ? (uint8_t) (b + 2) : 0;
-					if (!lk && valid && miniMode != MM_CHOP && ((val % 12) + 12) % 12 == root)
-						col = 1; // the key's root: a faint row to find one's way
-					if (s == pstep)
-						col = lk ? 3 : 2;
+					led(d, 0x90, (uint8_t) miniNote(row, c), col, full);
 				}
-				led(d, 0x90, (uint8_t) miniNote(row, c), col, full);
-			}
-		// the buttons on top
+		} else if (pg == MP_BREAK) { // BREAK PERFORM's grid in its colours (as the APC's page 2)
+			breakgrid::Host* bh = breakgrid::Registry::get().first();
+			for (int cell = 0; cell < 64; cell++)
+				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), bh ? bh->colour(cell) : 0, full);
+		} else { // SPUREN / SONG: the Launchpad's Custom 1 / 2, each pad in its colour, the states as there
+			uint8_t want[64];
+			std::memset(want, 0, sizeof(want));
+			for (const PEntry& e : table())
+				if (e.dev == D_LPM && e.kind == K_NOTE && e.num / 128 == pg && e.param != G_FREE) {
+					int cell = lpxCell(e.num % 128);
+					if (cell >= 0)
+						want[cell] = apcColour(e.name) ? apcColour(e.name) : 1;
+				}
+			if (const std::vector<Led>* L = ledTable())
+				for (const Led& e : *L)
+					if (e.ch == (pg == MP_SPUREN ? 0 : 1) && e.row >= 0 && e.row < 8 && e.col >= 0 && e.col < 8)
+						want[e.row * 8 + e.col] = stateCol(g, e);
+			for (int cell = 0; cell < 64; cell++)
+				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), want[cell], full);
+		}
+		// the buttons on top (the step sequencer's, on every page)
 		for (int b = 0; b < 8; b++) {
 			uint8_t col = 0;
 			if (side == 0) {
 				if (b <= 1)
 					col = miniMode == MM_DRUMS ? 0 : 2;
 				else if (b <= 3)
-					col = bars > 1 ? 2 : 0;
+					col = bars > 1 || alone ? 2 : 0;
 				else {
 					int m = b - 4;
 					col = miniMode == m ? MINI_MODE_COL[m] : (uint8_t) (MINI_MODE_COL[m] + 2);
@@ -1839,15 +1962,11 @@ struct MapX : Module {
 			}
 			led(d, 0xb0, (uint8_t) (91 + b), col, full);
 		}
-		// the right column: Mini 2, DRUMS: MUTE of SCHLAG's tracks
-		Module* sm = schlagId >= 0 ? APP->engine->getModule(schlagId) : nullptr;
+		// the right column: the page (the top four), the rest dark
 		for (int row = 0; row < 8; row++) {
 			uint8_t col = 0;
-			if (side == 1 && miniMode == MM_DRUMS && sm) {
-				int pid = 3 * schlagdraw::DT + row;
-				bool m = pid < (int) sm->params.size() && sm->params[pid].getValue() > 0.5f;
-				col = m ? 5 : 7;
-			}
+			if (row < NUM_MINI_PAGES)
+				col = row == pg ? MINI_PAGE_COL[row] : (uint8_t) (MINI_PAGE_COL[row] + 2);
 			led(d, 0xb0, (uint8_t) miniRowCC(row), col, full);
 		}
 	}
@@ -1896,7 +2015,7 @@ struct MapX : Module {
 			if (full)
 				ledFull[d] = now;
 			if (ty == D_LPM)
-				ledsMini(d, full);
+				ledsMini(d, g, full);
 			else if (ty == D_LPX)
 				ledsLpx(d, g, full);
 			else if (ty == D_APC)
@@ -2047,9 +2166,15 @@ struct MapX : Module {
 		const std::vector<PEntry>& T = table();
 		for (int pi = 0; pi < (int) T.size(); pi++) {
 			const PEntry& e = T[pi];
-			int d = devOfType(e.dev);
-			if (d < 0)
-				continue;
+			int places[NDEV], np = 0;
+			if (e.dev == D_LPM) { // the Minis: each its own page, so the map on every Mini
+				for (int k = 0; k < NDEV; k++)
+					if (devType[k] == D_LPM && midiIn[k].getDeviceId() >= 0)
+						places[np++] = k;
+			} else if (devOfType(e.dev) >= 0)
+				places[np++] = devOfType(e.dev);
+			for (int qi = 0; qi < np; qi++) {
+			int d = places[qi];
 			Row r;
 			r.src.dev = d;
 			r.src.kind = e.kind;
@@ -2079,6 +2204,7 @@ struct MapX : Module {
 					r.to += " ·";
 			}
 			nr.push_back(r);
+			}
 		}
 		for (int u = 0; u < (int) users.size(); u++)
 			if (!userShown[u]) {
@@ -2270,7 +2396,7 @@ struct MapX : Module {
 					if (devTypeOfName(name) != type)
 						continue;
 					std::string u = upperNoSpace(name);
-					bool second = u.find("MIDIIN2") != std::string::npos;
+					bool second = u.find("MIDIIN2") != std::string::npos || u.find("(PORT2)") != std::string::npos;
 					int score = 1;
 					if (type == D_LPX)
 						score = u.find("DAW") != std::string::npos ? 0 : second ? 2 : 1;
@@ -2317,7 +2443,8 @@ struct MapX : Module {
 				if (devTypeOfName(name) != D_LPM)
 					continue;
 				std::string u = upperNoSpace(name);
-				int score = u.find("DAW") != std::string::npos ? 0 : u.find("MIDIIN") != std::string::npos ? 2 : 1;
+				int score = u.find("DAW") != std::string::npos ? 0
+				            : (u.find("MIDIIN") != std::string::npos || u.find("(PORT2)") != std::string::npos) ? 2 : 1;
 				cs.push_back({driverId, id, score});
 				top = std::max(top, score);
 			}
@@ -2523,6 +2650,10 @@ struct MapX : Module {
 		for (int k = 0; k < NUM_MINI_MODES; k++)
 			json_array_append_new(oc, json_integer(miniOct[k]));
 		json_object_set_new(root, "miniOct", oc);
+		json_t* mp = json_array();
+		for (int k = 0; k < NDEV; k++)
+			json_array_append_new(mp, json_integer(lpmPg[k].load()));
+		json_object_set_new(root, "miniPages", mp);
 		json_t* arr = json_array();
 		for (const UserMap& u : users) {
 			json_t* o = json_object();
@@ -2574,6 +2705,9 @@ struct MapX : Module {
 		if (json_t* oc = json_object_get(root, "miniOct"))
 			for (int k = 0; k < NUM_MINI_MODES && k < (int) json_array_size(oc); k++)
 				miniOct[k] = clamp((int) json_integer_value(json_array_get(oc, k)), -3, 3);
+		if (json_t* mp = json_object_get(root, "miniPages"))
+			for (int k = 0; k < NDEV && k < (int) json_array_size(mp); k++)
+				lpmPg[k].store(clamp((int) json_integer_value(json_array_get(mp, k)), 0, NUM_MINI_PAGES - 1));
 		bool lo = json_is_true(json_object_get(root, "link"));
 		users.clear();
 		if (json_t* arr = json_object_get(root, "maps")) {
@@ -3272,7 +3406,7 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("(Custom 4: SCHLAG DRAW's steps). MPK mini: knobs CC 70-77 = SCHLAG RANDOM."));
 		menu->addChild(createMenuLabel("APC mini mk2: in its normal (session) mode, not Note or Drum."));
 		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): step sequencer, 16 steps"));
+		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): right column = page (STEPS, SPUREN, SONG, BREAK)"));
 		menu->addChild(createBoolPtrMenuItem("Swap the Minis (the other one is steps 1-8)", "", &m->miniSwap));
 		menu->addChild(createMenuLabel("Minis in Programmer mode: hold Session, tap the orange button (after every power-on)"));
 		menu->addChild(createMenuItem("Minis: Programmer mode by SysEx (test)", "", [=]() {
