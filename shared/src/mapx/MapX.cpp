@@ -1842,6 +1842,85 @@ struct MapX : Module {
 		for (Held& x : held)
 			x.on = false;
 	}
+	/** A light of the main module: 0 off, 1 half, 2 on (as the Launchpad reads it). */
+	static int lightState(Module* g, int light) {
+		if (!g || light < 0 || light >= (int) g->lights.size())
+			return 0;
+		float v = g->lights[light].getBrightness();
+		return v > 0.75f ? 2 : v > 0.25f ? 1 : 0;
+	}
+	/** GENRA CHOP on a Mini: the colour of a pad of SPUREN / SONG (row from the bottom). Novation's palette: the base is
+	 *  bright, base + 2 dim. Tracks: DRUMS violet, BASS green, MELODY cyan, PADS pink, CHOP yellow (GENRA's). */
+	uint8_t miniPageCol(int pg, int row, int col, Module* g, gx::Host* hs) {
+		static const uint8_t TR[5] = {49, 21, 37, 57, 13};
+		static const uint8_t PART[6] = {37, 21, 13, 49, 57, 5}; // INTRO VERSE HOOK BRIDGE BREAK OUTRO
+		const uint8_t NEUT = 1, RED = 5, YEL = 13, GRN = 21, ORG = 9, BLU = 45, MAG = 53, WHT = 3, SKY = 41;
+		auto dim = [](uint8_t c) { return (uint8_t) (c + 2); };
+		auto st = [&](int light) { return lightState(g, light); };
+		if (!chop)
+			return 0;
+		if (pg == MP_SPUREN) {
+			if (row == 0) {
+				switch (col) {
+					case 0: return st(CL_RUN) == 2 ? GRN : dim(GRN);       // PLAY
+					case 1: return dim(GRN);                               // STOP
+					case 3: return st(CL_LOCKCH) == 2 ? YEL : dim(YEL);    // LOCK CHORDS
+					case 4: return ORG;                                    // NEW ALL
+					case 5: return st(CL_PAGE) == 2 ? BLU : dim(BLU);      // MAIN/SONG
+					case 6: return st(CL_REC) == 2 ? RED : dim(RED);       // REC
+					default: return NEUT;                                  // UNDO, SAMPLE
+				}
+			}
+			if (row == 1 && col < 5)
+				return TR[col];                                            // NEW per track
+			if (row == 1 && col == 5)
+				return st(CL_LOCKALL) == 2 ? YEL : dim(YEL);               // LOCK ALL
+			if (row == 2 && col < 5)
+				return st(CL_MUTE + col) == 2 ? RED : dim(TR[col]);        // MUTE
+			if (row == 3 && col < 5)
+				return st(CL_TLOCK + col) == 2 ? YEL : dim(TR[col]);       // LOCK
+			if (row == 4 && col < 4)
+				return dim(TR[col]);                                       // CLEAR
+			if (row == 5 && col < 4)
+				return 57;                                                 // WARP, WARP x2, WARP /2, LOOP
+			return 0;
+		}
+		// SONG
+		if (col >= 4 && row < 4) { // the 16 pattern pads: the colour of their part (an original orange)
+			int i = row * 4 + (col - 4);
+			int s = st(CL_SPAD + i);
+			int part = hs ? hs->padPart(i) : -3;
+			if (part == -3) // unknown: as on the Launchpad
+				return s == 2 ? YEL : s == 1 ? dim(YEL) : 0;
+			if (part == -2)
+				return s == 2 ? WHT : 0;
+			uint8_t b = part < 0 ? ORG : PART[clamp(part, 0, 5)];
+			return s == 2 ? b : dim(b);
+		}
+		if (row <= 2 && col < 4) // SCHLEIFE: REC/DUB red, UNDO, CLEAR
+			return row == 0 ? RED : NEUT;
+		if (row == 3) {
+			if (col == 0) return BLU;                                  // CLR ALL (SCHLEIFE)
+			if (col == 1) return st(CL_RUN) == 2 ? GRN : dim(GRN);     // PLAY
+			if (col == 2) return dim(GRN);                             // STOP
+			return 0;
+		}
+		if (row == 5) { // INSERT DELETE MIDI CLEAR CLR ALL UNDO
+			if (col == 3 || col == 4) return RED;
+			if (col == 5) return SKY;
+			return col < 3 ? NEUT : 0;
+		}
+		if (row == 6) {
+			if (col < 6) return PART[col];                             // the parts
+			return col == 6 ? WHT : NEUT;                              // MAKE SONG, GO
+		}
+		if (row == 7) {
+			if (col < 4) return st(CL_SBANK + col) == 2 ? BLU : dim(BLU);  // banks
+			if (col == 4) return st(CL_SMODE) == 2 ? MAG : dim(MAG);       // PATT/SONG
+			if (col == 6) return st(CL_SLOOP) == 2 ? MAG : dim(MAG);       // SONG LOOP
+		}
+		return 0;
+	}
 	/** UI thread: the Mini's lights. */
 	void ledsMini(int d, Module* g, bool full) {
 		// Programmer mode: only when asked (right-click). Sent by itself at the start, the SysEx stopped all MIDI of Rack on
@@ -1915,21 +1994,10 @@ struct MapX : Module {
 			breakgrid::Host* bh = breakgrid::Registry::get().first();
 			for (int cell = 0; cell < 64; cell++)
 				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), bh ? bh->colour(cell) : 0, full);
-		} else { // SPUREN / SONG: the Launchpad's Custom 1 / 2, each pad in its colour, the states as there
-			uint8_t want[64];
-			std::memset(want, 0, sizeof(want));
-			for (const PEntry& e : table())
-				if (e.dev == D_LPM && e.kind == K_NOTE && e.num / 128 == pg && e.param != G_FREE) {
-					int cell = lpxCell(e.num % 128);
-					if (cell >= 0)
-						want[cell] = apcColour(e.name) ? apcColour(e.name) : 1;
-				}
-			if (const std::vector<Led>* L = ledTable())
-				for (const Led& e : *L)
-					if (e.ch == (pg == MP_SPUREN ? 0 : 1) && e.row >= 0 && e.row < 8 && e.col >= 0 && e.col < 8)
-						want[e.row * 8 + e.col] = stateCol(g, e);
+		} else { // SPUREN / SONG: the Launchpad's Custom 1 / 2 (13 Dec 2026: own colours, sketches minis_farben.png, mini_song.png)
+			gx::Host* hs = pg == MP_SONG ? gridHost() : nullptr;
 			for (int cell = 0; cell < 64; cell++)
-				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), want[cell], full);
+				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), miniPageCol(pg, cell / 8, cell % 8, g, hs), full);
 		}
 		// the buttons on top (the step sequencer's, on every page)
 		for (int b = 0; b < 8; b++) {

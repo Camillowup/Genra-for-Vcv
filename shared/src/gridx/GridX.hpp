@@ -119,6 +119,9 @@ struct Host {
 	virtual std::string saveToPad() = 0;
 	/** A MIDI file of the pattern (all tracks, or only one). */
 	virtual std::vector<uint8_t> midiFile(const Pattern& P, int only) = 0;
+	/** The page SONG's pattern pad i (0..15) of the bank shown: -2 empty, -1 an original, 0..5 its part (INTRO VERSE
+	 *  HOOK BRIDGE BREAK OUTRO); -3 unknown (no song page). MAP-X's Minis colour the pads by it (13 Dec 2026). */
+	virtual int padPart(int i) { return -3; }
 	/** BARS of the main module (1, 2 or 4; 2 plays bar 1 and bar 4). MAP-X's Launchpad Minis (10 Dec 2026). */
 	virtual int bars() { return 4; }
 	/** The key's root as a pitch class (0 = C), from keyName() ("F#m", "Eb"). */

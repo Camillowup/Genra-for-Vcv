@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.30.0 (13 Dec 2026, test build, no release)
+- **MAP-X, the Minis' pages SPUREN and SONG in colour** (sketches Project-2501 entwuerfe/mapx/minis_farben.png,
+  mini_song.png) instead of the APC's greys (that lit almost white):
+  - SPUREN: each track its GENRA colour (DRUMS violet, BASS green, MELODY cyan, PADS pink, CHOP yellow): NEW bright,
+    MUTE / LOCK / CLEAR dim (MUTE on red, LOCK on yellow); PLAY green, REC red, NEW ALL orange, MAIN/SONG blue.
+  - SONG: each part its colour (INTRO cyan, VERSE green, HOOK yellow, BRIDGE violet, BREAK pink, OUTRO red); **the
+    pattern pads in the colour of their part** (an original orange; dim = holds a pattern, bright = plays, dark = empty);
+    PATT/SONG and SONG LOOP magenta, MAKE SONG white, CLEAR and CLR ALL red, UNDO light blue, SCHLEIFE's REC/DUB red.
+- GENRA CHOP tells MAP-X which part each pattern pad of the bank holds (nothing on the panel).
+
 ### GENRA CHOP 2.29.0 (12 Dec 2026, test build, no release)
 - **MAP-X: each Launchpad Mini chooses its page** with the top four keys of its right column (sketch Project-2501
   entwuerfe/mapx/minis_seiten.png): **STEPS** (the step sequencer), **SPUREN** and **SONG** (the Launchpad X's Custom 1

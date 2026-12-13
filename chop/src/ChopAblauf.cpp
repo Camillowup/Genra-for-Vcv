@@ -1553,6 +1553,20 @@ void songLeds(ChopAblauf* s, int* bank, bool* songMode, bool* loop, int* playing
 	*used = last;
 }
 
+bool songPadParts(ChopAblauf* s, int8_t out[16]) {
+	if (!s)
+		return false;
+	int b = clamp(s->bank, 0, SLOTS / 16 - 1);
+	std::unique_lock<std::mutex> lk(s->dataM, std::try_to_lock);
+	if (!lk.owns_lock())
+		return false;
+	for (int i = 0; i < 16; i++) {
+		const Slot& sl = s->slots[b * 16 + i];
+		out[i] = (int8_t) (!sl.used ? -2 : sl.part < 0 ? -1 : clamp(sl.part, 0, 5));
+	}
+	return true;
+}
+
 void songToggleLoop(ChopAblauf* s) {
 	if (s)
 		s->loop = !s->loop;

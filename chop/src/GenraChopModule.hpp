@@ -504,6 +504,8 @@ void songToggleLoop(ChopAblauf* s); // SONG LOOP from MIDI-MAP (2.10.0)
 /** The page SONG's state for the controller's lights (2.12.0): bank 0..3, SONG mode, loop, the pad playing (in the
  *  bank, -1: none) and which of the bank's 16 pads hold a pattern (bit per pad). Audio thread (try_lock). */
 void songLeds(ChopAblauf* s, int* bank, bool* songMode, bool* loop, int* playing, uint32_t* used);
+/** The bank's 16 pattern pads: -2 empty, -1 an original, 0..5 the part (MAP-X's Minis; false: editing, keep the last). */
+bool songPadParts(ChopAblauf* s, int8_t out[16]);
 /** 2.14.0, the display's song strip (UI thread): the song list's rows (part, -1: an original pattern; bars), the row
  *  playing (-1: none), the bar in it, whether the song plays (SONG mode). */
 struct SongStrip {
@@ -656,6 +658,7 @@ struct GenraChop : Module {
 	bool dirty = true;
 	std::atomic<bool> running{false};
 	std::atomic<int> reqJump{-1};    // GENRA CHOP ABLAUF: the next tick plays this step (a new song row starts at 0)
+	std::atomic<int8_t> padPartPub[16]; // the page SONG's pads of the bank shown: -2 empty, -1 original, 0..5 part (for MAP-X)
 	std::atomic<int> songPart{-1};   // GENRA CHOP ABLAUF: the part playing (for the display), -1: none
 	std::atomic<int> step{-1};
 	float phase = 0.f, stepPeriod = 5000.f, sinceTick = 0.f;
@@ -804,6 +807,8 @@ struct GenraChop : Module {
 	std::atomic<int> undoCount{0};
 
 	GenraChop() {
+		for (auto& x : padPartPub)
+			x.store(-2);
 		for (auto& b : laneBits)
 			b = 0;
 		config(ALL_PARAMS, NUM_INPUTS, NUM_OUTPUTS, NUM_LIGHTS);
@@ -1213,6 +1218,13 @@ struct GenraChop : Module {
 			lights[SBANK_LIGHT + b].setBrightness(b == bank ? 1.f : 0.f);
 		for (int i = 0; i < 16; i++)
 			lights[SPAD_LIGHT + i].setBrightness(i == playing ? 1.f : ((used >> i) & 1) ? 0.5f : 0.f);
+		int8_t pp[16];
+		if (song && songPadParts(song, pp))
+			for (int i = 0; i < 16; i++)
+				padPartPub[i].store(pp[i]);
+		else if (!song)
+			for (int i = 0; i < 16; i++)
+				padPartPub[i].store(-2);
 	}
 	/** After NEW ALL / a new style: the locked tracks get back what they had (the chords may be new). */
 	void keepLocked(const Pattern& before) {
