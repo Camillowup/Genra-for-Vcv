@@ -14,10 +14,12 @@
 #include "hh/BreakFx.hpp"
 #include "../../shared/src/core/BreakGrid.hpp"
 
+// 2.31.0: the WARP button is gone (it is in the STRETCH / SLICE field now); its param stays, at no place
+static const float NO_PLACE[4] = {-1000.f, -1000.f, 1.f, 1.f};
 // MIDI-MAP (2.8): the buttons and fields by their place on the panel (BTN_PARAM + i, FLD_PARAM + i; only ever append)
 static const MapCtl MAP_BTNS[] = {
     {cbl::LOAD, "LOAD BREAK"},
-    {cbl::WARP, "WARP"},
+    {NO_PLACE, "WARP"},
     {cbl::WX2, "WARP x2"},
     {cbl::WD2, "WARP /2"},
     {cbl::VSEL0, "VOICE 1"},
@@ -53,8 +55,10 @@ static const MapCtl PERF_BTNS[] = {{cbl::SLOT0, "BREAK A"}, {cbl::SLOT1, "BREAK 
                                    {cbl::GEST4, "HALFTIME"}, {cbl::GEST5, "GATE"},   {cbl::GEST6, "THROW"},   {cbl::GEST7, "CRUSH"},
                                    {cbl::PSNR, "SNARE VARY"}, {cbl::PPRINT, "PRINT"}};
 static const int NUM_PERF_BTNS = 14;
-static const MapCtl PERF_FLDS[] = {{cbl::WSTR, "STRETCH / SLICE"}};
-static const int SLOTS = 4;
+static const MapCtl PERF_FLDS[] = {{cbl::WSTR, "WARP: OFF / STRETCH / SLICE"}};
+// 2.31.0 (14 Dec 2026): eight breaks A-H (params after the others: SLOT2_BTN_PARAM)
+static const MapCtl SLOT2_BTNS[] = {{cbl::SLOT4, "BREAK E"}, {cbl::SLOT5, "BREAK F"}, {cbl::SLOT6, "BREAK G"}, {cbl::SLOT7, "BREAK H"}};
+static const int SLOTS = 8;
 
 // the voices on the panel: GENRA CHOP's order of the drum jacks (DRUM_AT), their colours
 static const char* const VNAME[DRUMS] = {"KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
@@ -122,7 +126,8 @@ struct ChopBreak : Module, breakgrid::Host {
 		PUNCH_PARAM,
 		PERF_BTN_PARAM,
 		PERF_FLD_PARAM = PERF_BTN_PARAM + NUM_PERF_BTNS,
-		ALL_PARAMS
+		SLOT2_BTN_PARAM, // 2.31.0 BREAK E-H (MIDI-MAP)
+		ALL_PARAMS = SLOT2_BTN_PARAM + 4
 	};
 	enum InputId {
 		CLK_INPUT,
@@ -153,14 +158,14 @@ struct ChopBreak : Module, breakgrid::Host {
 	uint32_t muteMask = 0;            // bit per DrumVoice
 	std::atomic<bool> lock{false}, reverseOn{false};
 	int64_t linkedId = -1;            // the GENRA CHOP (-1: automatic)
-	// 2.24.0 the slots A-D: the current one is `path`, `warpMul`, `voicePad`, `loader`, `chops` (the UI thread's `cur`,
+	// 2.24.0 the slots A-H: the current one is `path`, `warpMul`, `voicePad`, `loader`, `chops` (the UI thread's `cur`,
 	// the audio thread's `curA`); the others keep theirs here. A slot of its own break: used with an empty path (A only)
 	int cur = 0;
 	std::atomic<int> reqSlot{-1};
 	int curA = 0;
 	std::string slotPath[SLOTS];
-	bool slotUsed[SLOTS] = {true, false, false, false};
-	float slotMul[SLOTS] = {1.f, 1.f, 1.f, 1.f};
+	bool slotUsed[SLOTS] = {true, false, false, false, false, false, false, false};
+	float slotMul[SLOTS] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
 	bool slotSlice[SLOTS] = {};
 	int slotVoice[SLOTS][DRUMS];
 	std::shared_ptr<Loader> loaders[SLOTS];
@@ -314,10 +319,11 @@ struct ChopBreak : Module, breakgrid::Host {
 		configOutput(MIXL_OUTPUT, "Mix left");
 		configOutput(MIXR_OUTPUT, "Mix right");
 		// 2.24.0 PERFORM
-		configParam(MORPH_PARAM, 0.f, 1.f, 0.f, "Morph (left: the break shown; right: every step from any slot A-D)", "%", 0.f, 100.f);
+		configParam(MORPH_PARAM, 0.f, 1.f, 0.f, "Morph (left: the break shown; right: every step from any slot A-H)", "%", 0.f, 100.f);
 		configParam(CUT_PARAM, 0.f, 1.f, 0.f, "Auto-cut (how often it cuts in: jumps, stutters, reverses, repeats)", "%", 0.f, 100.f);
 		configParam(PUNCH_PARAM, 0.f, 1.f, 0.f, "Punch (every hit shorter, with a short fade)", "%", 0.f, 100.f);
 		configMapCtls(this, PERF_BTN_PARAM, NUM_PERF_BTNS, PERF_FLD_PARAM, 1);
+		configMapCtls(this, SLOT2_BTN_PARAM, 4, 0, 0);
 		configInput(MORPH_INPUT, "Morph (CV, ±5 V = ± half the range)");
 		configInput(CUT_INPUT, "Auto-cut (CV, ±5 V = ± half the range)");
 		configInput(GEST_INPUT, "Gesture (1 V REPEAT … 8 V CRUSH, held while the voltage stays; 0 V: none)");
@@ -790,54 +796,46 @@ struct ChopBreak : Module, breakgrid::Host {
 				}
 				break;
 			}
-			case 2: fx.hold(c, press ? v : 0.f); break; // the gestures, held
-			case 3:
-				if (!press)
-					break;
-				if (c < SLOTS)
+			// 2.31.0 (14 Dec 2026, sketch Project-2501 entwuerfe/break-perform/break_neu_mini.png): row 3 the breaks A-H,
+			// 4 the gestures, 5 CUT, 6 MORPH, 7 LOOP FIX / ROLL / SNARE VARY / REVERSE / - / - / UNDO / LOCK, 8 RATE + NEW
+			case 2:
+				if (press && c < SLOTS)
 					uiSlotReq = c;
-				else if (c == 4)
-					uiReq.fetch_or(UR_PRINT);
-				else if (c == 5)
-					snareVary = !snareVary;
-				else if (c == 6)
-					reqNew = true;
-				else
-					lock = !lock;
 				break;
+			case 3: fx.hold(c, press ? v : 0.f); break; // the gestures, held
 			case 4:
-				if (c == 0) {
+				if (press)
+					params[CUT_PARAM].setValue(c / 7.f);
+				break;
+			case 5:
+				if (press)
+					params[MORPH_PARAM].setValue(c / 7.f);
+				break;
+			case 6:
+				if (c == 1) {
 					rollHeld = press;
 					break;
 				}
 				if (!press)
 					break;
-				if (c == 1)
-					reqUndo = true;
-				else if (c == 2)
-					uiReq.fetch_or(UR_WARP);
-				else if (c == 3)
-					uiReq.fetch_or(UR_X2);
-				else if (c == 4)
-					uiReq.fetch_or(UR_D2);
-				else if (c == 5)
-					uiReq.fetch_or(UR_SLICE);
-				else if (c == 6)
+				if (c == 0)
 					uiReq.fetch_or(UR_FIX);
-				else
+				else if (c == 2)
+					snareVary = !snareVary;
+				else if (c == 3)
 					reverseOn = !reverseOn;
-				break;
-			case 5:
-				if (press && c < NUM_RATES)
-					params[RATE_PARAM].setValue((float) c);
-				break;
-			case 6:
-				if (press)
-					params[CUT_PARAM].setValue(c / 7.f);
+				else if (c == 6)
+					reqUndo = true;
+				else if (c == 7)
+					lock = !lock;
 				break;
 			default:
-				if (press)
-					params[MORPH_PARAM].setValue(c / 7.f);
+				if (!press)
+					break;
+				if (c < NUM_RATES)
+					params[RATE_PARAM].setValue((float) c);
+				else
+					reqNew = true;
 				break;
 		}
 	}
@@ -851,31 +849,29 @@ struct ChopBreak : Module, breakgrid::Host {
 				const ChopSet* cs = uiChops.load();
 				if (!cs || pad < 0 || pad >= std::min(cs->info.count, BRK_PADS))
 					return breakgrid::C_OFF;
-				return lastPad.load() == pad && tick - lastPadTick.load() < 6000 ? breakgrid::C_YELLOW : breakgrid::C_ORANGE_D;
+				return lastPad.load() == pad && tick - lastPadTick.load() < 6000 ? breakgrid::C_VIOLET : breakgrid::C_VIOLET_D;
 			}
-			case 2: return (gestHeld.load() >> c) & 1 ? breakgrid::C_CYAN : breakgrid::C_CYAN_D;
-			case 3:
-				if (c < SLOTS)
-					return c == cur ? breakgrid::C_GREEN : slotUsed[c] ? breakgrid::C_GREEN_D : breakgrid::C_GREY;
-				if (c == 4)
-					return printState.load() ? breakgrid::C_YELLOW : breakgrid::C_YELLOW_D;
-				if (c == 5)
-					return snareVary ? breakgrid::C_WHITE : breakgrid::C_GREY;
-				if (c == 6)
-					return breakgrid::C_ORANGE_D;
-				return lock ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
-			case 4: {
-				bool on = c == 0 ? rollHeld.load() : c == 2 ? warpOn : c == 5 ? slotSlice[cur] : c == 6 ? fixOn : c == 7 ? reverseOn.load() : false;
-				if (c == 0)
-					return on ? breakgrid::C_RED : breakgrid::C_RED_D;
-				return on ? breakgrid::C_WHITE : breakgrid::C_GREY;
-			}
-			case 5:
-				if (c >= NUM_RATES)
+			case 2:
+				if (c >= SLOTS)
 					return breakgrid::C_OFF;
+				return c == cur ? breakgrid::C_GREEN : slotUsed[c] ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
+			case 3: return (gestHeld.load() >> c) & 1 ? breakgrid::C_CYAN : breakgrid::C_CYAN_D;
+			case 4: return (int) std::round(params[CUT_PARAM].getValue() * 7.f) >= c && (c > 0 || params[CUT_PARAM].getValue() < 0.01f) ? breakgrid::C_GOLD : breakgrid::C_GOLD_D;
+			case 5: return (int) std::round(params[MORPH_PARAM].getValue() * 7.f) >= c ? breakgrid::C_PINK : breakgrid::C_PINK_D;
+			case 6:
+				switch (c) {
+					case 0: return fixOn ? breakgrid::C_GREEN : breakgrid::C_GREY;
+					case 1: return rollHeld.load() ? breakgrid::C_RED : breakgrid::C_RED_D;
+					case 2: return snareVary ? breakgrid::C_GREEN : breakgrid::C_GREY;
+					case 3: return reverseOn.load() ? breakgrid::C_ORANGE : breakgrid::C_ORANGE_D;
+					case 6: return breakgrid::C_UNDO_D;
+					case 7: return lock ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
+					default: return breakgrid::C_OFF;
+				}
+			default:
+				if (c >= NUM_RATES)
+					return breakgrid::C_ORANGE_D; // NEW
 				return (int) std::round(params[RATE_PARAM].getValue()) == c ? breakgrid::C_WHITE : breakgrid::C_GREY;
-			case 6: return (int) std::round(params[CUT_PARAM].getValue() * 7.f) >= c && (c > 0 || params[CUT_PARAM].getValue() < 0.01f) ? breakgrid::C_GOLD : breakgrid::C_GOLD_D;
-			default: return (int) std::round(params[MORPH_PARAM].getValue() * 7.f) >= c ? breakgrid::C_MINT : breakgrid::C_MINT_D;
 		}
 	}
 
@@ -891,7 +887,7 @@ struct ChopBreak : Module, breakgrid::Host {
 	void process(const ProcessArgs& args) override {
 		float sr = args.sampleRate;
 		tick++;
-		// ---- another slot shown (the panel's A-D): its set plays now
+		// ---- another slot shown (the panel's A-H): its set plays now
 		int rs = reqSlot.exchange(-1);
 		if (rs >= 0 && rs < SLOTS && rs != curA) {
 			slotCs[curA] = chops;
@@ -1334,7 +1330,7 @@ struct ChopBreak : Module, breakgrid::Host {
 			if (i != cur)
 				reloadSlot(i, keep);
 	}
-	/** The panel's A-D: another slot shown (and played; MORPH mixes the others in). */
+	/** The panel's A-H: another slot shown (and played; MORPH mixes the others in). */
 	void selectSlot(int i) {
 		if (i < 0 || i >= SLOTS || i == cur)
 			return;
@@ -2503,6 +2499,10 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			if (HHField* y = dynamic_cast<HHField*>(w))
 				if (y->box.pos.equals(rectOf(FIX_FLDS[0].rect).pos) && y->box.size.equals(rectOf(FIX_FLDS[0].rect).size))
 					addTarget(FIX_FLDS[0].name, nullptr, y);
+			for (const MapCtl& c : SLOT2_BTNS) // 2.31.0 BREAK E-H
+				if (HHButton* x = dynamic_cast<HHButton*>(w))
+					if (x->box.pos.equals(rectOf(c.rect).pos) && x->box.size.equals(rectOf(c.rect).size))
+						addTarget(c.name, x, nullptr);
 			for (int k = 0; k < NUM_PERF_BTNS; k++) // 2.24.0 PERFORM
 				if (HHButton* x = dynamic_cast<HHButton*>(w))
 					if (x->box.pos.equals(rectOf(PERF_BTNS[k].rect).pos) && x->box.size.equals(rectOf(PERF_BTNS[k].rect).size))
@@ -2645,11 +2645,6 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			m->chopMode = i;
 			m->recut();
 		};
-		HHButton* warp = button(cbl::WARP, "WARP", GREY, [=]() {
-			if (m)
-				m->toggleWarp();
-		});
-		warp->colOf = [=]() { return m && m->warpEff(m->cur) ? C_RED : GREY; };
 		BrkBpm* bb = at<BrkBpm>(cbl::WBPM);
 		bb->m = m;
 		button(cbl::WX2, "x2", GREY, [=]() {
@@ -2693,21 +2688,35 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		knobS(cbl::LSTART, M::LSTART_PARAM);
 		knobS(cbl::LEND, M::LEND_PARAM);
 		knobS(cbl::CHOPSK, M::CHOPS_PARAM);
-		// 2.24.0 STRETCH / SLICE (the shown slot) and the slots A-D
+		// 2.24.0 STRETCH / SLICE (the shown slot) and the slots A-H
+		// 2.31.0: WARP and STRETCH / SLICE in one field (with more than one break, WARP is on anyway)
 		HHField* str = at<FitField>(cbl::WSTR);
-		str->value = [=]() { return std::string(m && m->slotSlice[m->cur] ? "SLICE" : "STRETCH"); };
-		str->count = []() { return 2; };
-		str->current = [=]() { return m && m->slotSlice[m->cur] ? 1 : 0; };
+		auto wmode = [=]() { return !m ? 0 : m->slotSlice[m->cur] ? 2 : m->warpEff(m->cur) ? 1 : 0; };
+		str->value = [=]() {
+			static const char* const N[3] = {"WARP OFF", "STRETCH", "SLICE"};
+			return std::string(N[wmode()]);
+		};
+		str->count = []() { return 3; };
+		str->current = [=]() { return wmode(); };
 		str->item = [](int i) {
-			return std::string(i == 0 ? "Stretch (WARP: the break stretched to the tempo)" : "Slice (only its hits moved, not stretched: gaps when slower)");
+			return std::string(i == 0 ? "Warp off (the break at its own tempo; with two breaks or more: always warped)"
+			                          : i == 1 ? "Stretch (the break stretched to the tempo)"
+			                                   : "Slice (only its hits moved, not stretched: gaps when slower)");
 		};
 		str->choose = [=](int i) {
-			if (m && (i == 1) != m->slotSlice[m->cur])
+			if (!m)
+				return;
+			if ((i == 2) != m->slotSlice[m->cur])
 				m->toggleSlice();
+			if (i == 0 && m->warpOn)
+				m->toggleWarp();
+			if (i == 1 && !m->warpEff(m->cur))
+				m->toggleWarp();
 		};
-		const float* SL[SLOTS] = {cbl::SLOT0, cbl::SLOT1, cbl::SLOT2, cbl::SLOT3};
+		const float* SL[SLOTS] = {cbl::SLOT0, cbl::SLOT1, cbl::SLOT2, cbl::SLOT3, cbl::SLOT4, cbl::SLOT5, cbl::SLOT6, cbl::SLOT7};
 		for (int i = 0; i < SLOTS; i++) {
-			HHButton* b = button(SL[i], i == 0 ? "A" : i == 1 ? "B" : i == 2 ? "C" : "D", GREY, [=]() {
+			static const char* const SLN[SLOTS] = {"A", "B", "C", "D", "E", "F", "G", "H"};
+			HHButton* b = button(SL[i], SLN[i], GREY, [=]() {
 				if (m)
 					m->selectSlot(i);
 			});
@@ -2955,6 +2964,8 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				mapCtls(this, mm, ChopBreak::LFIX_BTN_PARAM, FIX_BTNS, 1, ChopBreak::LBARS_FLD_PARAM, FIX_FLDS, 1, &mm->mapCode);
 			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
 				mapCtls(this, mm, ChopBreak::PERF_BTN_PARAM, PERF_BTNS, NUM_PERF_BTNS, ChopBreak::PERF_FLD_PARAM, PERF_FLDS, 1, &mm->mapCode);
+			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
+				mapCtls(this, mm, ChopBreak::SLOT2_BTN_PARAM, SLOT2_BTNS, 4, 0, nullptr, 0, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;

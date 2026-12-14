@@ -42,8 +42,13 @@ static void rrect(NVGcontext* vg, float x, float y, float w, float h, float r, N
 	nvgFillColor(vg, c);
 	nvgFill(vg);
 }
+// 2.31.0 (14 Dec 2026, sketch Project-2501 entwuerfe/schlag-draw/schlag_draw_schrift_vergleich.png): the writing
+// about 1.6 times larger (the title stays), same width
+static const float TXT = 1.6f;
 static void label(NVGcontext* vg, float x, float y, const std::string& s, float size, NVGcolor c,
                   int align = NVG_ALIGN_CENTER) {
+	if (size < 3.f)
+		size *= TXT;
 	auto f = gui::boldFont();
 	if (!f || f->handle < 0)
 		return;
@@ -268,7 +273,7 @@ struct Btn : widget::OpaqueWidget {
 		auto f = gui::boldFont();
 		if (f && f->handle >= 0 && text) {
 			nvgFontFaceId(vg, f->handle);
-			nvgFontSize(vg, mm2px(size * 1.25f));
+			nvgFontSize(vg, mm2px(size * 1.25f * TXT));
 			nvgTextLetterSpacing(vg, 0.3f);
 			nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 			nvgFillColor(vg, nvgRGB(0xf2, 0xef, 0xe8));

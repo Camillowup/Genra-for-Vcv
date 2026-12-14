@@ -3,6 +3,19 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.31.0 (14 Dec 2026, test build, no release)
+- **BREAK: eight breaks A-H** (was A-D). Only the shown one plays; the others wait in memory (MORPH mixes them in).
+  Old patches load as before (their breaks in A-D).
+- **BREAK panel:** WARP and STRETCH / SLICE are one field: WARP OFF / STRETCH / SLICE (with two breaks or more it is
+  always warped). The row moved left, the buttons A-H fit in.
+- **BREAK grid new** (Mini BREAK page, APC page 2, BREAK's own MIDI input; sketch Project-2501
+  entwuerfe/break-perform/break_neu_mini.png), bottom to top:
+  1-2 the pads (violet), 3 BREAK A-H (green = shown, blue = loaded), 4 the gestures (cyan), 5 CUT, 6 MORPH (pink),
+  7 LOOP FIX, ROLL (hold), SNARE VARY, REVERSE, two free, UNDO (blue as on the SONG page), LOCK, 8 RATE and NEW.
+  WARP, x2, /2, STRETCH / SLICE and PRINT are only on the panel now.
+- **SCHLAG DRAW: the writing about 1.6 times larger** (sketch Project-2501
+  entwuerfe/schlag-draw/schlag_draw_schrift_vergleich.png), same width.
+
 ### GENRA CHOP 2.30.0 (13 Dec 2026, test build, no release)
 - **MAP-X, the Minis' pages SPUREN and SONG in colour** (sketches Project-2501 entwuerfe/mapx/minis_farben.png,
   mini_song.png) instead of the APC's greys (that lit almost white):

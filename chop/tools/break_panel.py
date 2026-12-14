@@ -107,7 +107,8 @@ comp("MIX", W * 0.62 + 0.5, 21.6, W * 0.38 - 3.5, 6.0)
 rect(3, 29.6, W - 6, 20.0, GRAPH, 1.0)
 rect(4.2, 30.6, W - 8.4, 11.6, "#2a2928", 0.4)
 comp("WAVE", 4.2, 30.6, W - 8.4, 11.6)
-bw = [("LOAD", 26.0), ("CMODE", 20.0), ("WARP", 11.0), ("WSTR", 14.0), ("WBPM", 22.0), ("WX2", 7.0), ("WD2", 7.0)]
+# 2.31.0 (14 Dec 2026): WARP and STRETCH/SLICE are one field (OFF / STRETCH / SLICE), room for the breaks A-H
+bw = [("LOAD", 26.0), ("CMODE", 20.0), ("WSTR", 17.0), ("WBPM", 22.0), ("WX2", 7.0), ("WD2", 7.0)]
 x = 4.2
 for k, w in bw:
     if k in ("CMODE", "WSTR"):
@@ -122,8 +123,8 @@ x += 17.0
 rect(x, 43.2, 12.0, 5.2, "#55534f", 0.6)
 comp("LBARS", x, 43.2, 12.0, 5.2)
 x += 14.0
-for i in range(4):
-    comp(f"SLOT{i}", x + i * 7.0, 43.2, 6.2, 5.2)
+for i in range(8):
+    comp(f"SLOT{i}", x + i * 6.4, 43.2, 5.8, 5.2)
 for name, kx, label in (("LSTART", W - 44.4, "START"), ("LEND", W - 29.4, "END"), ("CHOPSK", W - 15.4, "CHOPS")):
     comp(name, kx, 45.8)
     text(kx + 3.6, 46.4, label, 1.3, CREAM, 700, "start")
@@ -343,7 +344,7 @@ if "--preview" in sys.argv:
         elif k.startswith("SLOT"):
             i = int(k[4:])
             rect(x, y, w, h, LCD if i == 0 else "#55534f", 0.6)
-            text(x + w / 2, y + h / 2 + 0.6, "ABCD"[i], 1.5, "#2a2416" if i == 0 else CREAM, 700, check=False)
+            text(x + w / 2, y + h / 2 + 0.6, "ABCDEFGH"[i], 1.5, "#2a2416" if i == 0 else CREAM, 700, check=False)
         elif k == "LBARS":
             rect(x, y, w, h, "#55534f", 0.6)
             text(x + w / 2, y + h / 2 + 0.6, "2 BARS v", 1.4, CREAM, 700, check=False)
