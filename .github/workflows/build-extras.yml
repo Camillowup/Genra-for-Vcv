@@ -1,7 +1,7 @@
 name: Build GENRA Extras
 
 # 14 Dec 2026: GENRA Extras (extras/): KRATZ, SCHLEIFE and DRUM-X, out of GENRA CHOP and GENRA TECHNO. Runs on the branch
-# "umbau" when extras/ or the shared code changes, or by hand. No release from this workflow.
+# "umbau" when extras/ or the shared code changes (by hand only once the file is on the default branch). No release.
 
 on:
   push:
