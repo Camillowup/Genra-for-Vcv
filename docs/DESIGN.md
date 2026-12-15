@@ -71,6 +71,13 @@ bedient wie die anderen. Stand: GENRA und GENRA Instruments 2.29.1.
   auf einem dunklen Feld (keine Buchsenleiste unten). Ein/Aus-Taster links oben in jeder Sektion, LINK-Anzeige im Kopf.
   Instrumente selbst behalten die GENRA-Leiste unten.
 
+### Dark Mode (GENRA CHOP, seit 2.32.0)
+
+- Jedes Modul von GENRA CHOP (und GENRA Extras) auch im dunklen Look von GENRA TECHNO: Rechtsklick › Look (Auto / Hell /
+  Dunkel). Ein neues Modul: `genraModel<>` statt `createModel<>`, sein Panel auch als `res/dark/<Name>.svg`
+  (`tools/panels/dark.py`). Im Dunkeln: Pads hellgrau mit dunkler Schrift, Wellenformen hell und etwas dicker,
+  Auswahlfelder der Spuren und Transient hellgrau, sonst mehr Kontrast (Bastian, 14. Dez. 2026).
+
 ## Buchsen
 
 - **GENRA-Leiste** unten links an jedem Instrument (`panellib.genra_strip`): Ablage `#141519`, Raster 9,4 mm,

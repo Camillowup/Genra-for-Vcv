@@ -77,10 +77,9 @@ jobs:
         run: |
           ls -la techno/dist/GenraTechno techno/dist/GenraTechno/res
           test -f techno/dist/GenraTechno/plugin.dll
-          for f in GenraTechno TechnoGrid TechnoFx TechnoMod TechnoKugel Schlag Splitter JiantDrumX GenraMono Funke Schmelz MapX knob/medium knob/small knob/large; do
+          for f in GenraTechno TechnoGrid TechnoFx TechnoMod TechnoKugel Schlag Splitter Beben GenraMono Funke Schmelz MapX knob/medium knob/small knob/large; do
             test -f techno/dist/GenraTechno/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }
           done
-          test -f techno/dist/GenraTechno/res/drumcore.dll || { echo "missing res/drumcore.dll"; exit 1; }
           if [ -f techno/dist/GenraTechno/res/TechnoAblauf.svg ]; then echo "TechnoAblauf.svg should be gone (page SONG)"; exit 1; fi
           if objdump -p techno/dist/GenraTechno/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 

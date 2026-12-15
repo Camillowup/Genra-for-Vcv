@@ -16,22 +16,26 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **GRID** | The grid editor: drum and chop raster, piano roll, velocity, chance and ratchet lanes |
 | **FX** | Two effect buses to play live (after the SP-404), 39 effects, HALL and ECHO in detail, DJ pads |
 | **BREAK** | A drum break to load and mangle: cut at its hits, every hit a drum voice |
-| **KRATZ** | A scratch module with one record: mouse or two faders, 23 scratch patterns in time |
-| **SCHLEIFE** | A four-track looper in step with the clock (after the Boss RC-505) |
 | **SCHLAG** | Sample drum machine after the Polyend Play: 8 tracks with a WAV folder each |
 | **SCHLAG DRAW** | Expander right of SCHLAG: draw your own hits on its 8 tracks, with GENRA CHOP's pattern |
 | **SPLITTER** | Fractal drums without samples: 8 voices, every sound computed from a fractal; click for a new set |
-| **DRUM-X** | 8 synthesized drums with A/B morph and 9 kits, for a quick start without samples |
+| **BEBEN** | Bass synth with three layers (SUB, BODY, TOP), filter with eight models, LFO, four FX slots, MONO / LEGATO / POLY |
 | **GENRA MONO** | Monophonic bass synth after the Moog Minitaur |
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s with a polyphonic solo section |
 | **MAP-X CHOP** | MIDI mapper for 4 controllers (MIDImix, Launchpad X, MPK mini, APC mini), LEARN, Ableton Link |
 | **BLANK CHOP** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 
-GRID, FX, BREAK, KRATZ, SCHLEIFE and the instruments connect to GENRA CHOP without cables (automatically to the only
-one in the patch; otherwise right-click › Connect to … or Follow). Every knob, button and field can be learned with
-Rack's **MIDI-MAP**. GRID, FX, SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ and MAP-X are the same code as in GENRA
-TECHNO (`shared/src`), here in GENRA CHOP's retro look.
+GRID, FX, BREAK and the instruments connect to GENRA CHOP without cables (automatically to the only one in the patch;
+otherwise right-click › Connect to … or Follow). Every knob, button and field can be learned with Rack's **MIDI-MAP**.
+GRID, FX, SCHLAG, SPLITTER, BEBEN, GENRA MONO, FUNKE, SCHMELZ and MAP-X are the same code as in GENRA TECHNO
+(`shared/src`), here in GENRA CHOP's retro look.
+
+**Dark mode:** every module can also be drawn in GENRA TECHNO's dark look: right-click › **Look** › Auto (follows
+Rack's View › "Use dark panels if available"), Light or Dark. The choice is kept in the patch.
+
+**KRATZ** (scratch), **SCHLEIFE** (looper) and **DRUM-X** (drum synth) are in the plugin **GENRA Extras** since
+GENRA CHOP 2.32.0 (same modules; they still follow GENRA CHOP).
 
 ## Installing
 
@@ -488,21 +492,7 @@ slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is s
 CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the break along. PERFORM: **MORPH**, **CUT**
 (CV, ±5 V = ± half the knob), **GEST** (1 V REPEAT … 8 V CRUSH, held while the voltage stays).
 
-## KRATZ: scratching
-
-![KRATZ](../docs/readme/chop/kratz.jpg)
-
-A scratch module with one record: scratch with the mouse on the platter or with two faders (record and crossfader),
-23 scratch patterns in time, cue points, **SYNC** to GENRA CHOP (tempo and bar). In GENRA CHOP's retro look.
-
-## SCHLEIFE: looper
-
-![SCHLEIFE](../docs/readme/chop/schleife.jpg)
-
-A four-track looper in step with the clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR and the length in bars per
-track, tempo and start from GENRA CHOP.
-
-## SCHLAG, DRUM-X, GENRA MONO, FUNKE, SCHMELZ: the instruments
+## SCHLAG, SPLITTER, BEBEN, GENRA MONO, FUNKE, SCHMELZ: the instruments
 
 | | |
 |---|---|
@@ -519,7 +509,7 @@ selected hit: away; mouse wheel: its VEL. Knobs **VEL, CHANCE, TUNE (±12), DECA
 step)** for the selected hit (or the next ones drawn), **SWING** (middle: as the GENRA CHOP, measured from its hits).
 COPY BAR / PASTE, CLEAR ROW (the selected row; click a row's name), UNDO, CLEAR ALL. Inputs CLEAR, BAR (next bar on
 the screen), VEL (0–10 V: level of the drawn hits); outputs TRIG and VEL (poly 8) of the drawn hits.
-| ![DRUM-X](../docs/readme/chop/drumx.jpg) | **DRUM-X** – 8 synthesized drums (from Juan Jiant's JIANT FM firmware) with A/B morph and 9 kits, for a quick start without samples. |
+| | **BEBEN** – bass synth with three layers: SUB (sine, 808, triangle, square sub, clean FM), BODY (analog, reese, acid, upright, e-bass, pick, slap) and TOP (FM growl, wavetable, wobble, formant, noise, hoover); filter with eight models and its own envelope, LFO with three targets, four FX slots, MONO / LEGATO / POLY (4 voices), SUB out. |
 | ![GENRA MONO](../docs/readme/chop/mono.jpg) | **GENRA MONO** – monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models, two ADSRs, LFO. |
 | ![FUNKE](../docs/readme/chop/funke.jpg) | **FUNKE** – melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute), glide, vibrato, lo-fi, echo, reverb. |
 | ![SCHMELZ](../docs/readme/chop/schmelz.jpg) | **SCHMELZ** – string machine of the 70s/80s with a polyphonic solo section, animate, phaser and reverb. |
@@ -585,8 +575,8 @@ Hide name, Blink with its track, Width. Copy name and colour to another BLANK wi
   `src/ChopAblauf.cpp`: the page SONG, `src/ChopUI.hpp`: shared look, `src/MidiLearn.hpp`: MIDI learn, `src/Export.*`:
   MIDI file (whole songs too) and folders.
 - Shared with GENRA TECHNO (`../shared/src`): GRID (`gridx/`, host `src/GridHost.cpp`), FX (`fxx/`, the 39 effects,
-  host `src/FxHost.cpp`; tested without Rack in `test/fx_test.cpp`), SCHLAG, DRUM-X (`jiant/`), GENRA MONO, FUNKE,
-  SCHMELZ, MAP-X; compiled here through `src/shared_*.cpp` with `GENRA_LOOK=1` (the retro look).
+  host `src/FxHost.cpp`; tested without Rack in `test/fx_test.cpp`), SCHLAG, SPLITTER, BEBEN (`beben/`; click test
+  `test/beben_click_test.cpp`), GENRA MONO, FUNKE, SCHMELZ, MAP-X; compiled here through `src/shared_*.cpp` with `GENRA_LOOK=1` (the retro look).
 - `src/warp/Stretch.*`: WARP with Rubber Band (R3) or Signalsmith Stretch, both unmodified in `dep/`; origin and
   licenses in `licenses/` (Rubber Band GPL-2.0-or-later, Signalsmith MIT). Tempo detection in `src/hh/Chop.*`
   (`findTempo`, in the test).
@@ -594,4 +584,6 @@ Hide name, Blink with its track, Width. Copy name and colour to another BLANK wi
   overlaps.
 - BREAK: `src/hh/Break.*` (pattern and dice, voices from the sound, its own break; in the test),
   `src/ChopBreak.cpp` (module and panel); `tools/break_panel.py` writes `res/ChopBreak.svg` and
-  `src/ChopBreakLayout.hpp`. KRATZ in `src/kratz/`, SCHLEIFE in `src/schleife/`.
+  `src/ChopBreakLayout.hpp`.
+- The dark mode: `../shared/src/core/Look.hpp` (the menu, the switch of the SVGs) and `palette::toLook`
+  (`../shared/src/core/Palette.hpp`); the dark panels in `res/dark/` (`../tools/panels/dark.py`).

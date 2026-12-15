@@ -7,7 +7,7 @@
 //    controller's pads). Ready-made maps for GENRA CHOP and GENRA TECHNO (found in the rack by themselves):
 //      Akai MIDImix (factory settings): the tracks' knobs and faders, the buttons.
 //      Novation Launchpad X: Custom 1 on channel 6 (the tracks; channel 1 until 9 Dec 2026), Custom 2 on channel 2
-//      (SCHLEIFE and SONG), Custom 3 on channel 1 (notes 11-88: GENRA CHOP BREAK's PERFORM grid, fixed colours,
+//      (SONG; SCHLEIFE's keys left with SCHLEIFE on 14 Dec 2026), Custom 3 on channel 1 (notes 11-88: GENRA CHOP BREAK's PERFORM grid, fixed colours,
 //      green = active), Custom 4 on channel 4 ("Genra Steps": a step grid of SCHLAG DRAW's 8 drum rows, the
 //      half of the bar that plays). Its messages carry the page (Src.num = page*128 + n; page 0 = Custom 1 = channel 6).
 //      Akai MPK mini MK3: the 8 knobs (CC 70-77) are SCHLAG's RANDOM of its 8 tracks (its pads play SCHLAG directly).
@@ -54,7 +54,7 @@ using MapXLight = jiant::AccentLight<0xc8, 0x31, 0x2b>;
 #else
 using MapXLight = jiant::AccentLight<0xff, 0x4a, 0x4a>;
 #endif
-static const NVGcolor ACC = palette::HIGHLIGHT; // MAP-X is red in both packages (Umbau 2026)
+static const NVGcolor& ACC = palette::HIGHLIGHT; // MAP-X is red in both packages (Umbau 2026)
 static const int NDEV = 5;    // the places (5 Dec 2026: four; 10 Dec 2026: five, for two Launchpad Minis)
 static const int MAXH = 160;  // parameter handles (targets; 160 since GENRA CHOP 2.10.0: MIDImix + Launchpad need more than 112)
 static const int MAXA = 240;  // active mappings
@@ -153,7 +153,6 @@ enum LoopParam { S_REC = 8, S_UNDO = 12, S_CLEAR = 16, S_CLRALL = 21 };
 static const int MIX_KNOB[8] = {16, 20, 24, 28, 46, 50, 54, 58}; // + 0, 1, 2 the knobs, + 3 the fader
 static const int MPD_KNOB[6] = {3, 9, 12, 13, 14, 15};
 
-static void addLoopBank(std::vector<PEntry>& t, int16_t run, int16_t stop, int8_t mode);
 static void addLaunchpad(std::vector<PEntry>& t);
 static void addLaunchpadChop(std::vector<PEntry>& t);
 static void addMpk(std::vector<PEntry>& t);
@@ -222,25 +221,7 @@ static std::vector<PEntry> presetTable() {
 	for (int i = 0; i < 6; i++)
 		t.push_back({D_MPD, K_CC, (int16_t) MPD_KNOB[i], MK[i], M_DIRECT, 1, MKN[i], T_GENRA});
 
-	addLoopBank(t, G_RUN, G_STOP, M_ONCE);
 	return t;
-}
-
-/** MPD218 bank B (notes 52-67): the looper SCHLEIFE. A column per track: REC/DUB, UNDO, CLEAR from the bottom; the top
- * row CLR ALL (press twice), RUN and STOP of the main module (GENRA: RUN / STOP, GENRA TECHNO: PLAY / STOP), one free. */
-static void addLoopBank(std::vector<PEntry>& t, int16_t run, int16_t stop, int8_t mode) {
-	static const char* RN[4] = {"T1 REC/DUB", "T2 REC/DUB", "T3 REC/DUB", "T4 REC/DUB"};
-	static const char* UN[4] = {"T1 UNDO", "T2 UNDO", "T3 UNDO", "T4 UNDO"};
-	static const char* CN[4] = {"T1 CLEAR", "T2 CLEAR", "T3 CLEAR", "T4 CLEAR"};
-	for (int i = 0; i < 4; i++) {
-		t.push_back({D_MPD, K_NOTE, (int16_t) (52 + i), (int16_t) (S_REC + i), M_ONCE, 1, RN[i], T_LOOP});
-		t.push_back({D_MPD, K_NOTE, (int16_t) (56 + i), (int16_t) (S_UNDO + i), M_ONCE, 1, UN[i], T_LOOP});
-		t.push_back({D_MPD, K_NOTE, (int16_t) (60 + i), (int16_t) (S_CLEAR + i), M_ONCE, 1, CN[i], T_LOOP});
-	}
-	t.push_back({D_MPD, K_NOTE, 64, S_CLRALL, M_ONCE, 1, "CLR ALL", T_LOOP});
-	t.push_back({D_MPD, K_NOTE, 65, run, mode, 1, "RUN", T_GENRA});
-	t.push_back({D_MPD, K_NOTE, 66, stop, mode, 1, "STOP", T_GENRA});
-	t.push_back({D_MPD, K_NOTE, 67, G_FREE, M_ONCE, 1, nullptr, T_GENRA});
 }
 
 static const std::vector<PEntry>& PRESET() {
@@ -328,8 +309,7 @@ static std::vector<PEntry> technoTable() {
 	for (int i = 0; i < 6; i++)
 		t.push_back({D_MPD, K_CC, (int16_t) MPD_KNOB[i], MK[i], M_DIRECT, 1, MKN[i], T_GENRA});
 
-	// bank B: SCHLEIFE, RUN / STOP = TECHNO's PLAY / STOP
-	addLoopBank(t, X_BTN + XB_PLAY, X_BTN + XB_STOP, M_HOLD);
+	// bank B: free (SCHLEIFE's keys went with SCHLEIFE to GENRA Extras, 14 Dec 2026)
 
 	// bank C (notes 68-83): BUILD DROP BREAK FILL (held: they stay) · LOCK of four tracks · NEW STAB, LOCK STAB, LOCK ALL,
 	// free · PREV, NEXT, free, free
@@ -394,17 +374,8 @@ static void addLaunchpad(std::vector<PEntry>& t) {
 	for (int c = 0; c < 4; c++)
 		t.push_back({D_LPX, K_NOTE, lpx(0, 5, c), R6[c], M_HOLD, 1, R6N[c], T_GENRA});
 
-	// Custom 2 (channel 2): SCHLEIFE bottom left like MPD218 bank B (a column per track: REC/DUB, UNDO, CLEAR; above
-	// CLR ALL, PLAY, STOP), ABLAUF on top: row 6 edit, row 7 variations + MAKE SONG, TAKE LIVE, row 8 banks + modes
-	static const char* RN[4] = {"T1 REC/DUB", "T2 REC/DUB", "T3 REC/DUB", "T4 REC/DUB"};
-	static const char* UN[4] = {"T1 UNDO", "T2 UNDO", "T3 UNDO", "T4 UNDO"};
-	static const char* CN[4] = {"T1 CLEAR", "T2 CLEAR", "T3 CLEAR", "T4 CLEAR"};
-	for (int i = 0; i < 4; i++) {
-		t.push_back({D_LPX, K_NOTE, lpx(1, 0, i), (int16_t) (S_REC + i), M_ONCE, 1, RN[i], T_LOOP});
-		t.push_back({D_LPX, K_NOTE, lpx(1, 1, i), (int16_t) (S_UNDO + i), M_ONCE, 1, UN[i], T_LOOP});
-		t.push_back({D_LPX, K_NOTE, lpx(1, 2, i), (int16_t) (S_CLEAR + i), M_ONCE, 1, CN[i], T_LOOP});
-	}
-	t.push_back({D_LPX, K_NOTE, lpx(1, 3, 0), S_CLRALL, M_ONCE, 1, "CLR ALL", T_LOOP});
+	// Custom 2 (channel 2): PLAY, STOP bottom left (SCHLEIFE's keys went with SCHLEIFE to GENRA Extras, 14 Dec 2026),
+	// ABLAUF on top: row 6 edit, row 7 variations + MAKE SONG, TAKE LIVE, row 8 banks + modes
 	t.push_back({D_LPX, K_NOTE, lpx(1, 3, 1), X_BTN + XB_PLAY, M_HOLD, 1, "PLAY", T_GENRA});
 	t.push_back({D_LPX, K_NOTE, lpx(1, 3, 2), X_BTN + XB_STOP, M_HOLD, 1, "STOP", T_GENRA});
 	static const int R6A[6] = {AB_INSERT, AB_DELETE, AB_COPY, AB_CLEAR, AB_CLEARALL, AB_UNDO};
@@ -501,8 +472,8 @@ static std::vector<PEntry> chopTable() {
 	static const char* MKN[6] = {"STYLE", "MUTATE", "PITCH", "CHOPS", "SWING", "ERA"};
 	for (int i = 0; i < 6; i++)
 		t.push_back({D_MPD, K_CC, (int16_t) MPD_KNOB[i], MK[i], M_DIRECT, 1, MKN[i], T_GENRA});
-	// bank B: SCHLEIFE (PLAY / STOP of GENRA CHOP); bank C (notes 68-83): the 16 pattern pads of the page SONG
-	addLoopBank(t, C_BTN + CB_PLAY, C_BTN + CB_STOP, M_ONCE);
+	// bank B: free (SCHLEIFE's keys went with SCHLEIFE to GENRA Extras, 14 Dec 2026); bank C (notes 68-83): the 16
+	// pattern pads of the page SONG
 	for (int i = 0; i < 16; i++) {
 		t.push_back({D_MPD, K_NOTE, (int16_t) (68 + i), (int16_t) (C_SPAD + i), M_ONCE, 1, nullptr, T_GENRA});
 		t.back().name = strdup(string::f("PATT %d", i + 1).c_str());
@@ -545,31 +516,22 @@ static void addLaunchpadChop(std::vector<PEntry>& t) {
 	for (int c = 0; c < 4; c++)
 		add(0, 5, c, R6[c], M_HOLD, R6N[c]);
 
-	// Custom 2 (channel 2): SCHLEIFE bottom left as for GENRA TECHNO (CLR ALL, PLAY, STOP above it), the 16 pattern pads
-	// of the page SONG bottom right (4 x 4, pad 1 bottom left), the page SONG on top
-	static const char* RN[4] = {"T1 REC/DUB", "T2 REC/DUB", "T3 REC/DUB", "T4 REC/DUB"};
-	static const char* UN[4] = {"T1 UNDO", "T2 UNDO", "T3 UNDO", "T4 UNDO"};
-	static const char* CN[4] = {"T1 CLEAR", "T2 CLEAR", "T3 CLEAR", "T4 CLEAR"};
-	for (int i = 0; i < 4; i++) {
-		add(1, 0, i, S_REC + i, M_ONCE, RN[i], T_LOOP);
-		add(1, 1, i, S_UNDO + i, M_ONCE, UN[i], T_LOOP);
-		add(1, 2, i, S_CLEAR + i, M_ONCE, CN[i], T_LOOP);
-	}
-	add(1, 3, 0, S_CLRALL, M_ONCE, "CLR ALL", T_LOOP);
-	add(1, 3, 1, C_BTN + CB_PLAY, M_HOLD, "PLAY");
-	add(1, 3, 2, C_BTN + CB_STOP, M_HOLD, "STOP");
+	// Custom 2 (channel 2) = the Minis' page SONG. 14 Dec 2026 (Bastian, sketch Project-2501
+	// entwuerfe/mapx/minis_song_ohne_schleife.png): SCHLEIFE's block (bottom left) is gone with SCHLEIFE; there now the
+	// parts: row 4 VAR INTRO VERSE HOOK BRIDGE, row 3 VAR BREAK OUTRO, MAKE SONG, GO (rows 1-2 free); bottom right the
+	// 16 pattern pads in the colour of their part (4 x 4, pad 1 bottom left); on top row 8 banks A-D, PATT/SONG,
+	// SONG LOOP, row 7 the edit keys (rows 5-6 free)
 	for (int i = 0; i < 16; i++)
 		add(1, i / 4, 4 + i % 4, C_SPAD + i, M_HOLD, strdup(string::f("PATT %d", i + 1).c_str()));
-	// row 6 edit, row 7 the parts + MAKE SONG + GO, row 8 banks A-D, PATT/SONG, SONG LOOP
 	static const int R6A[6] = {CS_INSERT, CS_DELETE, CS_MIDI, CS_CLEAR, CS_CLRALL, CS_UNDO};
 	static const char* R6AN[6] = {"SONG INSERT", "SONG DELETE", "SONG MIDI", "SONG CLEAR", "SONG CLR ALL", "SONG UNDO"};
 	for (int c = 0; c < 6; c++)
-		add(1, 5, c, C_SBTN + R6A[c], M_HOLD, R6AN[c]);
+		add(1, 6, c, C_SBTN + R6A[c], M_HOLD, R6AN[c]);
 	static const char* VN[6] = {"VAR INTRO", "VAR VERSE", "VAR HOOK", "VAR BRIDGE", "VAR BREAK", "VAR OUTRO"};
 	for (int c = 0; c < 6; c++)
-		add(1, 6, c, C_SBTN + CS_PART + c, M_HOLD, VN[c]);
-	add(1, 6, 6, C_SBTN + CS_MAKE, M_HOLD, "MAKE SONG");
-	add(1, 6, 7, C_SGO, M_HOLD, "GO");
+		add(1, c < 4 ? 3 : 2, c < 4 ? c : c - 4, C_SBTN + CS_PART + c, M_HOLD, VN[c]);
+	add(1, 2, 2, C_SBTN + CS_MAKE, M_HOLD, "MAKE SONG");
+	add(1, 2, 3, C_SGO, M_HOLD, "GO");
 	static const char* BN[4] = {"SONG BANK A", "SONG BANK B", "SONG BANK C", "SONG BANK D"};
 	for (int c = 0; c < 4; c++)
 		add(1, 7, c, C_SBTN + CS_BANK + c, M_HOLD, BN[c]);
@@ -1897,22 +1859,17 @@ struct MapX : Module {
 			uint8_t b = part < 0 ? ORG : PART[clamp(part, 0, 5)];
 			return s == 2 ? b : dim(b);
 		}
-		if (row <= 2 && col < 4) // SCHLEIFE: REC/DUB red, UNDO, CLEAR
-			return row == 0 ? RED : NEUT;
-		if (row == 3) {
-			if (col == 0) return BLU;                                  // CLR ALL (SCHLEIFE)
-			if (col == 1) return st(CL_RUN) == 2 ? GRN : dim(GRN);     // PLAY
-			if (col == 2) return dim(GRN);                             // STOP
-			return 0;
+		// 14 Dec 2026: the parts bottom left (where SCHLEIFE was), the edit keys one row higher
+		if (row == 3 && col < 4)
+			return PART[col];                                          // VAR INTRO VERSE HOOK BRIDGE
+		if (row == 2 && col < 4) {
+			if (col < 2) return PART[4 + col];                         // VAR BREAK OUTRO
+			return col == 2 ? WHT : NEUT;                              // MAKE SONG, GO
 		}
-		if (row == 5) { // INSERT DELETE MIDI CLEAR CLR ALL UNDO
+		if (row == 6) { // INSERT DELETE MIDI CLEAR CLR ALL UNDO
 			if (col == 3 || col == 4) return RED;
 			if (col == 5) return SKY;
 			return col < 3 ? NEUT : 0;
-		}
-		if (row == 6) {
-			if (col < 6) return PART[col];                             // the parts
-			return col == 6 ? WHT : NEUT;                              // MAKE SONG, GO
 		}
 		if (row == 7) {
 			if (col < 4) return st(CL_SBANK + col) == 2 ? BLU : dim(BLU);  // banks
@@ -3485,4 +3442,4 @@ struct MapXWidget : ModuleWidget {
 	}
 };
 
-Model* modelMapX = createModel<MapX, MapXWidget>("GenraMapX");
+Model* modelMapX = genraModel<MapX, MapXWidget>("GenraMapX");

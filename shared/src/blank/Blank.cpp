@@ -45,7 +45,7 @@ static NVGcolor colour(int c) {
 /** The colour blinks with a track of the main module: drums, bass, melody, pads; in GENRA CHOP orange (the chop), in
  *  GENRA TECHNO light blue (STAB, its colour there; 1 Dec 2026). */
 static bool isTrack(int c) {
-	bool retro = palette::LOOK == palette::RETRO;
+	bool retro = palette::HOME == palette::RETRO;
 	return c == C_DRUMS || c == C_BASS || c == C_MELODY || c == C_PADS || (retro ? c == C_ORANGE : c == C_LIGHTBLUE);
 }
 static const char* trackName(int c) {
@@ -449,7 +449,7 @@ struct BlankWidget : ModuleWidget {
 					if (now && follow::isSource(now))
 						want = now;
 					for (int pass = 0; pass < 2 && !want; pass++) {
-						bool chopFirst = palette::LOOK == palette::RETRO;
+						bool chopFirst = palette::HOME == palette::RETRO;
 						bool wantChop = (pass == 0) == chopFirst;
 						for (int64_t id : APP->engine->getModuleIds()) {
 							Module* o = APP->engine->getModule(id);
@@ -523,4 +523,4 @@ struct BlankWidget : ModuleWidget {
 
 } // namespace genra_blank
 
-Model* modelBlank = createModel<genra_blank::Blank, genra_blank::BlankWidget>("GenraBlank");
+Model* modelBlank = genraModel<genra_blank::Blank, genra_blank::BlankWidget>("GenraBlank");

@@ -3,6 +3,22 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.32.0 (15 Dec 2026, test build, no release)
+- **Dark mode:** every module of GENRA CHOP can also be drawn in GENRA TECHNO's dark look. Right-click › **Look**:
+  Auto (follows Rack's View › "Use dark panels if available"), Light or Dark; kept in the patch. In the dark look the
+  pads are light grey with dark writing, the waveforms bright and a little bolder, the fields of the tracks' types
+  (STYLE / FOLLOW / MOTIV / SUSTAIN) and Transient light grey (sketches Project-2501 entwuerfe/dark-mode).
+- **BEBEN** (the bass synth with three layers and four FX slots) is now part of GENRA CHOP and GENRA TECHNO (it was a
+  test plugin of its own, GENRA Beben VCV). New in 2.0.1: no more clicks when a note strikes a sounding voice (the old
+  note fades out in ~4 ms, the new one starts from silence; LEGATO unchanged); DRIVE › FUZZ with a slightly rounded,
+  antialiased edge. GENRA MONO stays. For now BEBEN keeps its dark panel in both looks.
+- **KRATZ, SCHLEIFE and DRUM-X moved to the new plugin GENRA Extras** (same modules, same slugs; old patches need the
+  modules taken from GENRA Extras). The drums of GENRA CHOP: SCHLAG, BREAK, SPLITTER.
+- **MAP-X:** SCHLEIFE's keys are gone (MPD218 bank B free; the Launchpad's Custom 2 and the Minis' page SONG).
+  **The Minis' page SONG new** (sketch Project-2501 entwuerfe/mapx/minis_song_ohne_schleife.png): bottom left the parts
+  (row 4 VAR INTRO VERSE HOOK BRIDGE, row 3 VAR BREAK OUTRO, MAKE SONG, GO), bottom right the 16 pattern pads, on top
+  row 8 the banks, PATT/SONG, SONG LOOP and row 7 the edit keys (INSERT … UNDO).
+
 ### GENRA CHOP 2.31.0 (14 Dec 2026, test build, no release)
 - **BREAK: eight breaks A-H** (was A-D). Only the shown one plays; the others wait in memory (MORPH mixes them in).
   Old patches load as before (their breaks in A-D).

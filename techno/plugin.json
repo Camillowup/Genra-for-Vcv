@@ -1,7 +1,7 @@
 {
   "slug": "GenraTechno",
   "name": "GENRA TECHNO",
-  "version": "2.12.0",
+  "version": "2.13.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -71,16 +71,6 @@
         "Drum",
         "Sampler",
         "Random"
-      ]
-    },
-    {
-      "slug": "DrumX",
-      "name": "JIANT DRUM-X",
-      "description": "The JIANT FM firmware's DRUM-X drum synth: 8 synthesized sounds with A/B morph, 9 kits, individual outputs, its kit of creatures drawn live",
-      "tags": [
-        "Drum",
-        "Synth voice",
-        "Polyphonic"
       ]
     },
     {
@@ -156,6 +146,18 @@
         "Synth Voice",
         "Random",
         "Polyphonic"
+      ]
+    },
+    {
+      "slug": "Beben",
+      "name": "BEBEN",
+      "description": "Bass synth with three layers: SUB (sine, 808, triangle, square sub, clean FM), BODY (analog, reese, acid, upright, e-bass, pick, slap) and TOP (FM growl, wavetable, wobble, formant, noise, hoover); filter with eight models and its own envelope, LFO with three targets (free or in time, 1 bar to 1/64, dotted and triplets), four FX slots (drive, crush, mod, EQ, space, dynamics) with FX macros, MONO / LEGATO / POLY (4 voices), SUB out; follows GENRA CHOP and GENRA TECHNO without cables",
+      "tags": [
+        "Synth Voice",
+        "Polyphonic",
+        "Effect",
+        "Oscillator",
+        "Filter"
       ]
     }
   ]

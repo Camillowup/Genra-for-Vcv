@@ -1401,7 +1401,7 @@ struct ChopFxWidget : ModuleWidget, ml::LearnHost {
 };
 
 #if GENRA_LOOK == 1
-Model* modelChopFx = createModel<ChopFx, ChopFxWidget>("GenraChopFx");
+Model* modelChopFx = genraModel<ChopFx, ChopFxWidget>("GenraChopFx");
 #else
-Model* modelTechnoFx = createModel<ChopFx, ChopFxWidget>("TechnoFx");
+Model* modelTechnoFx = genraModel<ChopFx, ChopFxWidget>("TechnoFx");
 #endif

@@ -91,7 +91,7 @@ struct HHPad : widget::OpaqueWidget {
 		}
 		else
 			snprintf(name, sizeof(name), "%s", c->info.chop[idx].kind == 2 ? "HIT" : "-");
-		labelFit(vg, uiBold(), box.size.x / 2, box.size.y / 2 + 2.f, name, 10.5f, box.size.x - 5.f, ps.chordQ >= 0 ? C_RED : C_INK);
+		labelFit(vg, uiBold(), box.size.x / 2, box.size.y / 2 + 2.f, name, 10.5f, box.size.x - 5.f, ps.chordQ >= 0 ? C_RED : C_PADINK);
 		std::string tags;
 		if (ps.lock)
 			tags += "L ";
@@ -489,9 +489,9 @@ struct HHWave : widget::OpaqueWidget {
 		size_t n = c->peaks.size();
 		for (size_t i = 0; i < n; i++) {
 			float x = w * i / (n - 1), a = c->peaks[i] * h * 0.48f;
-			nvgRect(vg, x, h / 2 - a, std::max(0.6f, w / n), 2 * a);
+			nvgRect(vg, x, h / 2 - a, waveMin(w / n), 2 * a);
 		}
-		nvgFillColor(vg, C_LCD);
+		nvgFillColor(vg, waveCol());
 		nvgFill(vg);
 		// SAMPLE: where the whole sample is playing
 		float sp2 = module->samplePos.load();
@@ -880,6 +880,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		}
 		// CHOP: the cut (narrow since 2.7.0: its text shrinks to fit) and the kind of chop pattern next to it
 		HHField* mode = at<LoopBarsField>(hhl::MODE);
+		mode->light = true; // dark mode: light grey (Transient, 14 Dec 2026)
 		mode->value = [=]() { return std::string(CHOP_MODES[m ? m->chopMode : 0]); };
 		mode->count = []() { return (int) NUM_CHOP_MODES; };
 		mode->current = [=]() { return m ? m->chopMode : 0; };
@@ -1091,6 +1092,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		const float* CL[4] = {hhl::TCLR0, hhl::TCLR1, hhl::TCLR2, hhl::TCLR3};
 		for (int t = 0; t < 4; t++) {
 			HHField* f = at<HHField>(TM[t]);
+			f->light = true; // dark mode: light grey (STYLE, FOLLOW, MOTIV, SUSTAIN; 14 Dec 2026)
 			if (t == T_MEL) { // 2.11.0: MOTIV - the field picks the group the motifs come from; NEW rolls a motif
 				f->count = []() { return motivGroupCount() + 1; };
 				f->item = [](int i) {
@@ -1476,7 +1478,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 	}
 };
 
-Model* modelGenraChop = createModel<GenraChop, GenraChopWidget>("GenraChop");
+Model* modelGenraChop = genraModel<GenraChop, GenraChopWidget>("GenraChop");
 
 // MAP-X's ready-made map for GENRA CHOP (shared/src/mapx/MapX.cpp: ChopParam) counts on these ids
 static_assert(GenraChop::BTN_PARAM == 16 && GenraChop::FLD_PARAM == 43 && GenraChop::PAGE_PARAM == 54 &&

@@ -40,11 +40,12 @@ static const int PPB[NCLOCK] = {16, 8, 4, 96}; // clock pulses per 4/4 bar
 static const char* const CLOCK_NAME[NCLOCK] = {"16THS · 4 PPQN", "8THS · 2 PPQN", "QUARTERS · 1 PPQN", "24 PPQN"};
 static const float CLR_ALL_WAIT = 2.f; // CLR ALL: the second press within this time
 
-static const NVGcolor ACC = palette::pick(nvgRGB(0x8f, 0xd3, 0xff), palette::HIGHLIGHT); // (red in GENRA CHOP)
-static const NVGcolor C_PLAY = palette::pick(nvgRGB(0x5d, 0x8f, 0xa8), palette::SCREEN_INK), C_DUB = nvgRGB(0xb8, 0x87, 0x3d),
-                      C_REC = palette::pick(nvgRGB(0xb8, 0x4a, 0x4a), palette::HIGHLIGHT);
-static const NVGcolor C_BAR = palette::pick(nvgRGB(0x1c, 0x1e, 0x24), palette::SCREEN_OFF),
-                      C_DARK = palette::pick(nvgRGB(0x07, 0x08, 0x0a), palette::SCREEN_LINE);
+#define ACC (palette::pick(nvgRGB(0x8f, 0xd3, 0xff), palette::HIGHLIGHT)) // (red in GENRA CHOP; by the look being drawn)
+#define C_PLAY (palette::pick(nvgRGB(0x5d, 0x8f, 0xa8), palette::SCREEN_INK))
+static const NVGcolor C_DUB = nvgRGB(0xb8, 0x87, 0x3d);
+#define C_REC (palette::pick(nvgRGB(0xb8, 0x4a, 0x4a), palette::HIGHLIGHT))
+#define C_BAR (palette::pick(nvgRGB(0x1c, 0x1e, 0x24), palette::SCREEN_OFF))
+#define C_DARK (palette::pick(nvgRGB(0x07, 0x08, 0x0a), palette::SCREEN_LINE))
 
 enum State { EMPTY, ARMED, REC, PLAY, DUB };
 static const char* const STATE_NAME[5] = {"EMPTY", "WAIT", "REC", "PLAY", "DUB"};
@@ -869,4 +870,4 @@ struct SchleifeWidget : ModuleWidget {
 
 } // namespace schleife
 
-Model* modelSchleife = createModel<schleife::Schleife, schleife::SchleifeWidget>("GenraSchleife");
+Model* modelSchleife = genraModel<schleife::Schleife, schleife::SchleifeWidget>("GenraSchleife");

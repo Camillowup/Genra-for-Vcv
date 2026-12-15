@@ -17,7 +17,6 @@ void init(Plugin* p) {
 	p->addModel(modelTechnoKugel);
 	// the shared modules (Umbau 2026)
 	p->addModel(modelSchlag);
-	p->addModel(modelDrumX);
 	p->addModel(modelGenraMono);
 	p->addModel(modelFunke);
 	p->addModel(modelSchmelz);
@@ -25,4 +24,5 @@ void init(Plugin* p) {
 	p->addModel(modelBlank);
 	p->addModel(modelSchlagDraw);
 	p->addModel(modelSplitter);
+	p->addModel(modelBeben); // 14 Dec 2026: from GENRA Test
 }

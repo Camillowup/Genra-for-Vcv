@@ -1906,7 +1906,7 @@ struct BrkWave : widget::OpaqueWidget {
 				label(vg, uiBold(), x + (side == 0 ? 3.f : -3.f), 4.5f, side == 0 ? "S" : "E", 6.5f, fixCol,
 				      (side == 0 ? NVG_ALIGN_LEFT : NVG_ALIGN_RIGHT) | NVG_ALIGN_MIDDLE);
 			}
-			label(vg, uiBold(), tx - 4.f, h - 5.f, "XFADE 10 ms", 6.f, C_LCD, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+			label(vg, uiBold(), tx - 4.f, h - 5.f, "XFADE 10 ms", 6.f, waveCol(), NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
 			nvgSave(vg);
 			nvgTranslate(vg, hx, 0);
 			w = std::max(1.f, tx - hx);
@@ -1924,9 +1924,9 @@ struct BrkWave : widget::OpaqueWidget {
 		size_t np = c->peaks.size();
 		for (size_t i = 0; i < np; i++) {
 			float x = w * i / (np - 1), a = c->peaks[i] * h * 0.46f;
-			nvgRect(vg, x, h / 2 - a, std::max(0.6f, w / np), 2 * a);
+			nvgRect(vg, x, h / 2 - a, waveMin(w / np), 2 * a);
 		}
-		nvgFillColor(vg, C_LCD);
+		nvgFillColor(vg, waveCol());
 		nvgFill(vg);
 		float pp = m->posPub.load();
 		if (pp >= 0.f && pp <= 1.f) {
@@ -2272,9 +2272,9 @@ struct BrkBig : widget::OpaqueWidget {
 				mx = std::max(mx, v);
 			}
 			float hh = std::min(1.f, mx) * amp;
-			nvgRect(vg, x0 + i, mid - hh, 1.f, std::max(0.5f, 2.f * hh));
+			nvgRect(vg, x0 + i, mid - hh, darkNow() ? 1.4f : 1.f, std::max(darkNow() ? 1.f : 0.5f, 2.f * hh));
 		}
-		nvgFillColor(vg, nvgRGB(0x96, 0xa0, 0x78));
+		nvgFillColor(vg, darkNow() ? waveCol() : nvgRGB(0x96, 0xa0, 0x78));
 		nvgFill(vg);
 		// the cut lines (dragged: where it goes)
 		for (int p = 0; p < n; p++) {
@@ -2635,6 +2635,7 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		});
 		load->textCol = C_YELLOWINK;
 		HHField* cm = at<FitField>(cbl::CMODE);
+		cm->light = true; // dark mode: light grey (Transient, 14 Dec 2026)
 		cm->value = [=]() { return std::string(CHOP_MODES[m ? m->chopMode : 0]); };
 		cm->count = []() { return (int) NUM_CHOP_MODES; };
 		cm->current = [=]() { return m ? m->chopMode : 0; };
@@ -3099,4 +3100,4 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 	}
 };
 
-Model* modelChopBreak = createModel<ChopBreak, ChopBreakWidget>("GenraChopBreak");
+Model* modelChopBreak = genraModel<ChopBreak, ChopBreakWidget>("GenraChopBreak");

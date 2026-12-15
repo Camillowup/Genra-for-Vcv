@@ -637,7 +637,7 @@ struct DrumX : Module, follow::Host {
 
 // ------------------------------------------------------------------------------------------------ the panel (GENRA look)
 namespace L = jlayout::drumx;
-static const NVGcolor ACCENT = palette::DRUMS; // (JIANT_DRUMX_RGB in TECHNO; muted in GENRA CHOP)
+static const NVGcolor& ACCENT = palette::DRUMS; // (JIANT_DRUMX_RGB in TECHNO; muted in GENRA CHOP)
 
 /** The kit's creatures (the firmware's own drawing), drawn in the light layer. */
 struct ScreenWidget : Widget {
@@ -832,4 +832,4 @@ struct DrumXWidget : ModuleWidget {
 
 }  // namespace jiant_drumx
 
-Model* modelDrumX = createModel<jiant_drumx::DrumX, jiant_drumx::DrumXWidget>("DrumX");
+Model* modelDrumX = genraModel<jiant_drumx::DrumX, jiant_drumx::DrumXWidget>("DrumX");

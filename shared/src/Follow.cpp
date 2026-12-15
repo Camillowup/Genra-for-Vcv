@@ -236,7 +236,7 @@ void Follower::uiStep(Module* self, float dt) {
 		else {
 			// Umbau 2026: the package's own main module first (GENRA CHOP in RETRO, GENRA TECHNO else), then the other
 			for (int pass = 0; pass < 2 && !want; pass++) {
-				bool chopFirst = palette::LOOK == palette::RETRO;
+				bool chopFirst = palette::HOME == palette::RETRO;
 				bool wantChop = (pass == 0) == chopFirst;
 				for (int64_t mid : APP->engine->getModuleIds()) {
 					Module* m = APP->engine->getModule(mid);

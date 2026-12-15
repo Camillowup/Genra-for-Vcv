@@ -27,12 +27,12 @@ namespace gui = genra_ui;
 
 static const int NROW = 4;
 static const char* const VOICE_NAMES[NV] = {"KICK", "SNARE", "CLAP", "RIM", "C.HAT", "O.HAT", "TOM", "PERC"};
-static const NVGcolor ACCENT = palette::DRUMS;
+static const NVGcolor& ACCENT = palette::DRUMS;
 // the lit buttons: TECHNO's orange, GENRA CHOP's mustard (as its SAMPLE key)
-static const NVGcolor KEY = palette::pick(nvgRGB(0xff, 0x8a, 0x2a), nvgRGB(0xd6, 0xa3, 0x3a));
-static const NVGcolor KEY_TXT = palette::pick(nvgRGB(0x14, 0x15, 0x19), nvgRGB(0x3b, 0x3a, 0x38));
+#define KEY (palette::pick(nvgRGB(0xff, 0x8a, 0x2a), nvgRGB(0xd6, 0xa3, 0x3a))) // (by the look being drawn)
+#define KEY_TXT (palette::pick(nvgRGB(0x14, 0x15, 0x19), nvgRGB(0x3b, 0x3a, 0x38)))
 // a locked voice: violet in TECHNO, GENRA CHOP's red
-static const NVGcolor LOCKED = palette::pick(nvgRGB(0x7b, 0x6c, 0xff), palette::HIGHLIGHT);
+#define LOCKED (palette::pick(nvgRGB(0x7b, 0x6c, 0xff), palette::HIGHLIGHT))
 
 // ------------------------------------------------------------------------------------------------ the knob functions
 enum Fn { F_LEVEL, F_TUNE, F_DECAY, F_SNAP, F_NOISE, F_MORPH, F_CUTOFF, F_DRIVE, F_BITS, F_CRUSH, F_PAN, F_SPREAD, F_CHANCE, NUM_FN };
@@ -1244,4 +1244,4 @@ struct SplitterWidget : ModuleWidget {
 
 }  // namespace splitter
 
-Model* modelSplitter = createModel<splitter::Splitter, splitter::SplitterWidget>("Splitter");
+Model* modelSplitter = genraModel<splitter::Splitter, splitter::SplitterWidget>("Splitter");

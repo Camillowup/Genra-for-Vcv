@@ -18,7 +18,7 @@ using namespace gfunke;
 
 // keep in step with tools/panels/funke_panel.py (ACC)
 #define FUNKE_RGB 0x5f, 0xe0, 0xc8 // (Umbau 2026: turquoise as GENRA TECHNO's LEAD; was 0x3dc9ff)
-static const NVGcolor ACCENT = palette::MELODY; // the melody track (muted in GENRA CHOP)
+static const NVGcolor& ACCENT = palette::MELODY; // the melody track (muted in GENRA CHOP)
 static const int SCOPE = 128;
 static const int PPQN_CHOICES[4] = {1, 2, 4, 24};
 
@@ -547,4 +547,4 @@ struct FunkeWidget : ModuleWidget {
 
 }  // namespace genra_funke
 
-Model* modelFunke = createModel<genra_funke::Funke, genra_funke::FunkeWidget>("Funke");
+Model* modelFunke = genraModel<genra_funke::Funke, genra_funke::FunkeWidget>("Funke");

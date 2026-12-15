@@ -1178,7 +1178,7 @@ void APad::draw(const DrawArgs& args) {
 		nvgRoundedRect(vg, 2.5f, 2.5f, box.size.x - 5.f, 3.5f, 1.5f);
 		nvgFillColor(vg, FAMILY_COL[((sl->family % 8) + 8) % 8]);
 		nvgFill(vg);
-		label(vg, uiBold(), box.size.x / 2, box.size.y / 2 + 2.f, sl->name, 7.f, C_INK);
+		label(vg, uiBold(), box.size.x / 2, box.size.y / 2 + 2.f, sl->name, 7.f, C_PADINK);
 		// LOOP stored with the pattern: this pad plays the sample as a loop (GENRA CHOP's LOOP)
 		if (sl->pat.loop)
 			label(vg, uiBold(), box.size.x - 3.f, 10.f, "L", 6.5f, C_RED, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);

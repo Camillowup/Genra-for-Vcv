@@ -28,7 +28,7 @@ struct GTrimpot : GenraKnob {
 
 extern Plugin* pluginInstance;
 // the shared modules (each defined in its own .cpp)
-extern Model* modelDrumX;
+extern Model* modelDrumX; // (GENRA Extras since 14 Dec 2026)
 extern Model* modelGenraMono;
 extern Model* modelSchmelz;
 extern Model* modelFunke;
@@ -37,3 +37,5 @@ extern Model* modelMapX;
 extern Model* modelBlank; // the blank panel (GENRA CHOP and GENRA TECHNO, 1 Dec 2026)
 extern Model* modelSchlagDraw; // SCHLAG DRAW, the expander right of SCHLAG (2 Dec 2026)
 extern Model* modelSplitter; // SPLITTER, the fractal drums (GENRA CHOP and GENRA TECHNO, 8 Dec 2026)
+extern Model* modelBeben; // BEBEN, the bass synth (from GENRA Test into GENRA CHOP and GENRA TECHNO, 14 Dec 2026)
+#include "Look.hpp" // the dark mode of GENRA CHOP (14 Dec 2026): genraModel<>

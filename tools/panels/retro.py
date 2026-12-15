@@ -2,7 +2,7 @@
 """GENRA CHOP's RETRO look for the shared modules (Umbau 2026): turns a panel of the dark family look (res/<Slug>.svg,
 from tools/panels/*_panel.py) into the look of GENRA CHOP, with every part where it was (the layout headers stay valid).
 
-    python3 tools/panels/retro.py            -> chop/res/<Slug>.svg for every module in MODULES
+    python3 tools/panels/retro.py            -> chop/res/<Slug>.svg (MODULES), extras/res/<Slug>.svg (EXTRAS)
     python3 tools/panels/retro.py preview D  -> also D/<slug>.png (with stand-in knobs and jacks) for checking by eye
 
 Beige case, GENRA wordmark with the red bar, the module's name and "<SUB> · GENRA CHOP" in the header; sections on a
@@ -33,13 +33,17 @@ D_TITLE, D_RING, D_TRAY = "#e6e7ec", "#4a4c57", "#141519"
 MODULES = [
     ("Schlag", "SCHLAG", "SAMPLE DRUMS", "#7b6cff", "#8a8fb8"),
     ("Splitter", "SPLITTER", "FRACTAL DRUMS", "#7b6cff", "#8a8fb8"),
-    ("JiantDrumX", "DRUM-X", "DRUM SYNTH", "#7b6cff", "#8a8fb8"),
     ("GenraMono", "MONO", "TAURUS-STYLE BASS", "#b8f23a", "#9fbf5a"),
     ("Funke", "FUNKE", "MELODY VOICE", "#3dc9ff", "#5fb7b0"),
     ("Schmelz", "SCHMELZ", "STRING MACHINE", "#e0779e", "#d58aa6"),
     ("MapX", "MAP-X", "MIDI MAPPER", "#7b6cff", "#c8312b"),
+    # 14 Dec 2026: KRATZ, SCHLEIFE and DRUM-X in GENRA Extras (extras/res); BEBEN: tools/panels/beben_panel.py
+]
+# the modules of GENRA Extras: extras/res, "… · GENRA EXTRAS" in the header
+EXTRAS = [
     ("Schleife", "SCHLEIFE", "LOOPER", "#8fd3ff", "#c8312b"),
     ("Kratz", "KRATZ", "SCRATCH", "#a78bfa", "#c8312b"),
+    ("JiantDrumX", "DRUM-X", "DRUM SYNTH", "#7b6cff", "#8a8fb8"),
 ]
 
 FONT = "/usr/share/fonts/opentype/inter/"
@@ -113,7 +117,7 @@ def setattr_(el, a, v):
     return el.replace(" ", f' {a}="{v}" ', 1)
 
 
-def convert(svg, name, sub, acc_d, acc):
+def convert(svg, name, sub, acc_d, acc, brand="GENRA CHOP"):
     head = re.search(r"<svg[^>]*>", svg).group(0)
     body = re.findall(r"<(?!svg)[a-z]+\b[^>]*?/>", svg[svg.index(head) + len(head):])
     W = float(re.search(r'viewBox="0 0 ([0-9.]+)', head).group(1))
@@ -230,7 +234,7 @@ def convert(svg, name, sub, acc_d, acc):
     hdr = [text(4.5, 8.6, "GENRA", 6.2, INK, 900, sp=0.25)]
     bx = 4.5 + twidth("GENRA", 6.2, 900, 0.25) + 2.0
     hdr.append(f'<rect x="{bx:.2f}" y="2.6" width="1.0" height="6.6" rx="0.25" fill="{RED}"/>')
-    sub2 = f"{sub} · GENRA CHOP"
+    sub2 = f"{sub} · {brand}"
     room = hdr_right - (bx + 3.0)
     for s in (sub2, sub, ""):
         if twidth(s, 1.4, 700, 0.25) <= room:
@@ -265,16 +269,17 @@ def knobs(dst):
 
 
 if __name__ == "__main__":
-    dst = os.path.join(ROOT, "chop", "res")
-    os.makedirs(dst, exist_ok=True)
-    knobs(dst)
     prev = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "preview" else None
-    for slug, name, sub, acc_d, acc in MODULES:
-        src = open(os.path.join(ROOT, "res", slug + ".svg")).read()
-        svg = convert(src, name, sub, acc_d, acc)
-        open(os.path.join(dst, slug + ".svg"), "w").write(svg)
-        print(f"chop/res/{slug}.svg")
-        if prev:
-            os.makedirs(prev, exist_ok=True)
-            subprocess.run(["rsvg-convert", "-w", "1600", os.path.join(dst, slug + ".svg"), "-o",
-                            os.path.join(prev, slug + ".png")], check=True)
+    for pkg, mods, brand in (("chop", MODULES, "GENRA CHOP"), ("extras", EXTRAS, "GENRA EXTRAS")):
+        dst = os.path.join(ROOT, pkg, "res")
+        os.makedirs(dst, exist_ok=True)
+        knobs(dst)
+        for slug, name, sub, acc_d, acc in mods:
+            src = open(os.path.join(ROOT, "res", slug + ".svg")).read()
+            svg = convert(src, name, sub, acc_d, acc, brand)
+            open(os.path.join(dst, slug + ".svg"), "w").write(svg)
+            print(f"{pkg}/res/{slug}.svg")
+            if prev:
+                os.makedirs(prev, exist_ok=True)
+                subprocess.run(["rsvg-convert", "-w", "1600", os.path.join(dst, slug + ".svg"), "-o",
+                                os.path.join(prev, slug + ".png")], check=True)

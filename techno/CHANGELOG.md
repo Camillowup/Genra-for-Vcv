@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.13.0 (15 Dec 2026, test build, no release)
+
+- **BEBEN** (bass synth, three layers, four FX slots) is now part of GENRA TECHNO (it was a test plugin of its own,
+  GENRA Beben VCV). 2.0.1: no clicks on a restrike, DRIVE › FUZZ with a rounded, antialiased edge.
+- **DRUM-X moved to the new plugin GENRA Extras** (same module, same slug).
+- **MAP-X** (shared with GENRA CHOP, as in GENRA CHOP 2.32.0): SCHLEIFE's keys are gone (MPD218 bank B free, the
+  Launchpad's Custom 2: PLAY and STOP stay). MAP-X is the shared code as in GENRA CHOP 2.32.0: its changes since
+  GENRA TECHNO 2.12.0 come along.
+
 ## 2.12.0 (10 Dec 2026, test build, no release)
 
 - **MAP-X TECHNO:** shared with GENRA CHOP: the Launchpad's Custom 3 (GENRA CHOP BREAK) only sends on / off now.

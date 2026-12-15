@@ -1,7 +1,7 @@
 {
   "slug": "GenraChop",
   "name": "GENRA CHOP",
-  "version": "2.31.0",
+  "version": "2.32.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -69,16 +69,6 @@
       ]
     },
     {
-      "slug": "DrumX",
-      "name": "JIANT DRUM-X",
-      "description": "The JIANT FM firmware's DRUM-X drum synth: 8 synthesized sounds with A/B morph, 9 kits, individual outputs, its kit of creatures drawn live",
-      "tags": [
-        "Drum",
-        "Synth voice",
-        "Polyphonic"
-      ]
-    },
-    {
       "slug": "GenraMono",
       "name": "GENRA MONO",
       "description": "Monophonic bass synth after the Moog Minitaur: two morphing oscillators, eight filter models (ladder, diode, MS-20, SEM, OTA), two ADSRs, LFO",
@@ -125,26 +115,6 @@
       ]
     },
     {
-      "slug": "Kratz",
-      "name": "KRATZ",
-      "description": "A scratch module with one record: load a WAV or record IN L/R, scratch with the mouse on the platter, two faders (LVL, SCR, made for MIDI faders) or 23 scratch patterns in time (baby, chirp, flares, crab, tear, boomerang …). HOLD, SLIP, LOOP, REV, 8 cues, MOTION records your hand. SYNC to GENRA or to the sample's own tempo (vinyl or stretch), TUNE to GENRA's key or bass.",
-      "tags": [
-        "Sampler",
-        "Effect",
-        "Sequencer"
-      ]
-    },
-    {
-      "slug": "GenraSchleife",
-      "name": "SCHLEIFE",
-      "description": "Four-track looper in step with GENRA's clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR per track, bars per track, single outs and mix",
-      "tags": [
-        "Recording",
-        "Sampler",
-        "Mixer"
-      ]
-    },
-    {
       "slug": "GenraBlank",
       "name": "BLANK CHOP",
       "description": "A blank panel in the look of GENRA CHOP: drag its edge for 2, 3 or 4 HP, type its own name down the middle (double-click), pick its colour on the block (click or mouse wheel); a track colour blinks the block with that track of GENRA CHOP (drums, bass, melody, pads; orange: the chop)",
@@ -171,6 +141,18 @@
         "Synth Voice",
         "Random",
         "Polyphonic"
+      ]
+    },
+    {
+      "slug": "Beben",
+      "name": "BEBEN",
+      "description": "Bass synth with three layers: SUB (sine, 808, triangle, square sub, clean FM), BODY (analog, reese, acid, upright, e-bass, pick, slap) and TOP (FM growl, wavetable, wobble, formant, noise, hoover); filter with eight models and its own envelope, LFO with three targets (free or in time, 1 bar to 1/64, dotted and triplets), four FX slots (drive, crush, mod, EQ, space, dynamics) with FX macros, MONO / LEGATO / POLY (4 voices), SUB out; follows GENRA CHOP and GENRA TECHNO without cables",
+      "tags": [
+        "Synth Voice",
+        "Polyphonic",
+        "Effect",
+        "Oscillator",
+        "Filter"
       ]
     }
   ]

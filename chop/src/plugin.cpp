@@ -18,7 +18,6 @@ void init(Plugin* p) {
 	p->addModel(modelChopBreak);
 	// the shared modules (Umbau 2026)
 	p->addModel(modelSchlag);
-	p->addModel(modelDrumX);
 	p->addModel(modelGenraMono);
 	p->addModel(modelFunke);
 	p->addModel(modelSchmelz);
@@ -26,7 +25,6 @@ void init(Plugin* p) {
 	p->addModel(modelBlank);
 	p->addModel(modelSchlagDraw);
 	p->addModel(modelSplitter);
-	// only in GENRA CHOP
-	p->addModel(modelKratz);
-	p->addModel(modelSchleife);
+	p->addModel(modelBeben); // 14 Dec 2026: from GENRA Test
+	// (14 Dec 2026: KRATZ, SCHLEIFE and DRUM-X moved to GENRA Extras)
 }

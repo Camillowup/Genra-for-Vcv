@@ -32,7 +32,7 @@ namespace schlag {
 namespace L = glayout;
 namespace gui = genra_ui;
 
-static const NVGcolor ACCENT = palette::DRUMS; // the drum track's colour (as DRUM-X; muted in GENRA CHOP)
+static const NVGcolor& ACCENT = palette::DRUMS; // the drum track's colour (as DRUM-X; muted in GENRA CHOP)
 static const NVGcolor ROLLED = nvgRGB(0xff, 0xd3, 0x4d); // steps with a rolled sample
 static const NVGcolor FXCOL = nvgRGB(0x8f, 0xd3, 0xff);  // GENRA FX
 static const int NUM_SLOTS = 128;                         // ABLAUF: 4 banks of 32 pads
@@ -2224,7 +2224,7 @@ struct SendLight : TransparentWidget {
 				any = true;
 			}
 		if (any)
-			gui::text(args.vg, gui::boldFont(), jack[0].x - mm2px(6.5f), jack[0].y + 2.f, palette::LOOK == palette::RETRO ? "CHOP FX \xe2\x80\xb9" : "FX \xe2\x80\xb9", 6.2f, FXCOL,
+			gui::text(args.vg, gui::boldFont(), jack[0].x - mm2px(6.5f), jack[0].y + 2.f, palette::HOME == palette::RETRO ? "CHOP FX \xe2\x80\xb9" : "FX \xe2\x80\xb9", 6.2f, FXCOL,
 			          NVG_ALIGN_RIGHT, 0.4f);
 	}
 };
@@ -2425,4 +2425,4 @@ bool sendFrame(Module* m, int side, float& l, float& r, int64_t frame) {
 
 }  // namespace schlag_link
 
-Model* modelSchlag = createModel<schlag::Schlag, schlag::SchlagWidget>("Schlag");
+Model* modelSchlag = genraModel<schlag::Schlag, schlag::SchlagWidget>("Schlag");

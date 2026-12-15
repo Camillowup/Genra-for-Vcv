@@ -27,7 +27,7 @@ namespace kratz {
 namespace L = kratz_layout;
 using namespace tui;
 
-static const NVGcolor AC = palette::pick(nvgRGB(0xa7, 0x8b, 0xfa), palette::HIGHLIGHT); // KRATZ's accent (violet; red in GENRA CHOP)
+#define AC (palette::pick(nvgRGB(0xa7, 0x8b, 0xfa), palette::HIGHLIGHT)) // KRATZ's accent (violet; red in GENRA CHOP)
 static const NVGcolor MODEBLUE = nvgRGB(0x18, 0x5f, 0xa5);
 static const int NUM_CUES = 8;
 static const float REC_SECONDS = 30.f;
@@ -36,7 +36,7 @@ static const float REV_SECONDS = 1.8f; // one turn of the platter at 33 1/3 rpm
 static const int MOT_SLOTS = 1024;      // MOTION: one bar in 1024 steps
 
 enum Sync { S_GENRA, S_SAMPLE, S_FREE, NUM_SYNCS };
-static const char* const SYNC_NAMES[NUM_SYNCS] = {palette::LOOK == palette::RETRO ? "CHOP" : "GENRA", "SAMPLE", "FREE"};
+static const char* const SYNC_NAMES[NUM_SYNCS] = {palette::HOME == palette::RETRO ? "CHOP" : "GENRA", "SAMPLE", "FREE"};
 enum Tune { T_OFF, T_KEY, T_BASS, NUM_TUNES };
 static const char* const TUNE_NAMES[NUM_TUNES] = {"OFF", "KEY", "BASS"};
 enum Hand { H_NONE, H_MOUSE, H_SCR, H_JOG };
@@ -1193,7 +1193,7 @@ struct Display : widget::OpaqueWidget {
 			if (t.size() > 2 && t.substr(t.size() - 2) == ".0")
 				t = t.substr(0, t.size() - 2);
 			if (module->pubGenra.load())
-				t += string::f(palette::LOOK == palette::RETRO ? " › CHOP %.0f" : " › GENRA %.0f", module->pubTempo.load());
+				t += string::f(palette::HOME == palette::RETRO ? " › CHOP %.0f" : " › GENRA %.0f", module->pubTempo.load());
 			else if (module->sync.load() == S_FREE)
 				t += " · FREE";
 			int rt = module->sampleRoot.load();
@@ -1510,4 +1510,4 @@ struct KratzWidget : ModuleWidget {
 
 } // namespace kratz
 
-Model* modelKratz = createModel<kratz::Kratz, kratz::KratzWidget>("Kratz");
+Model* modelKratz = genraModel<kratz::Kratz, kratz::KratzWidget>("Kratz");

@@ -18,7 +18,7 @@ using namespace gschmelz;
 
 // keep in step with tools/panels/schmelz_panel.py (ACC)
 #define SCHMELZ_RGB 0xe0, 0x77, 0x9e
-static const NVGcolor ACCENT = palette::PADS; // the pad track (muted in GENRA CHOP)
+static const NVGcolor& ACCENT = palette::PADS; // the pad track (muted in GENRA CHOP)
 static const int MAXV = 16;
 
 struct Schmelz : Module, follow::Host {
@@ -554,4 +554,4 @@ struct SchmelzWidget : ModuleWidget {
 
 }  // namespace genra_schmelz
 
-Model* modelSchmelz = createModel<genra_schmelz::Schmelz, genra_schmelz::SchmelzWidget>("Schmelz");
+Model* modelSchmelz = genraModel<genra_schmelz::Schmelz, genra_schmelz::SchmelzWidget>("Schmelz");

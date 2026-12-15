@@ -2455,7 +2455,7 @@ void padClear(Host* h, Pattern& P, int t) {
 } // namespace gx
 
 #if GENRA_LOOK == 1
-Model* modelChopGrid = createModel<GxGrid, GxGridWidget>("GenraChopGrid");
+Model* modelChopGrid = genraModel<GxGrid, GxGridWidget>("GenraChopGrid");
 #else
-Model* modelTechnoGrid = createModel<GxGrid, GxGridWidget>("TechnoGrid");
+Model* modelTechnoGrid = genraModel<GxGrid, GxGridWidget>("TechnoGrid");
 #endif

@@ -8,14 +8,19 @@
 // the colours of the package's look (TECHNO: tools/panels/techno.py's table).
 #if GENRA_LOOK == 1
 static const NVGcolor C_GRAPH = nvgRGB(0x3b, 0x3a, 0x38), C_CREAM = nvgRGB(0xec, 0xe7, 0xda), C_RED = nvgRGB(0xc8, 0x31, 0x2b),
-                      C_PAD = nvgRGB(0xb9, 0xb4, 0xa6), C_PADEDGE = nvgRGB(0x8f, 0x8a, 0x7c), C_INK = nvgRGB(0x3b, 0x3a, 0x38),
+                      C_PAD = nvgRGB(0xb9, 0xb4, 0xa6), C_PADEDGE = nvgRGB(0x8f, 0x8a, 0x7c), C_INK = nvgRGB(0x3b, 0x3a, 0x37),
                       C_INKDIM = nvgRGB(0x77, 0x73, 0x6a), C_LCD = nvgRGB(0xa9, 0xb9, 0x8c), C_LCDINK = nvgRGB(0x24, 0x30, 0x1a),
                       C_YELLOW = nvgRGB(0xd6, 0xa6, 0x40), C_YELLOWINK = nvgRGB(0x2a, 0x24, 0x16);
+// 14 Dec 2026 (dark mode): the colours stay GENRA CHOP's; palette::toLook turns them into the dark look as they are drawn.
+// Ink on the case (text) and ink on a pad differ by one step from the graphite, so the dark look can tell them apart
+// (text light on the dark case, the pads light grey with dark ink).
+static const NVGcolor C_PADINK = nvgRGB(0x3b, 0x3a, 0x39);
 #else
 static const NVGcolor C_GRAPH = nvgRGB(0x2c, 0x2e, 0x36), C_CREAM = nvgRGB(0xe6, 0xe7, 0xec), C_RED = nvgRGB(0xff, 0x4a, 0x4a),
                       C_PAD = nvgRGB(0x2c, 0x2e, 0x36), C_PADEDGE = nvgRGB(0x8a, 0x8d, 0x99), C_INK = nvgRGB(0xd9, 0xdb, 0xe2),
                       C_INKDIM = nvgRGB(0x8a, 0x8d, 0x99), C_LCD = nvgRGB(0x07, 0x08, 0x0a), C_LCDINK = nvgRGB(0xe6, 0xe7, 0xec),
                       C_YELLOW = nvgRGB(0xff, 0x8c, 0x2e), C_YELLOWINK = nvgRGB(0xff, 0xff, 0xff);
+static const NVGcolor C_PADINK = C_INK;
 #endif
 /** A colour of the RETRO drawing in the package's look: itself in RETRO; in TECHNO the warm greys become the dark,
  *  cool greys of GENRA TECHNO, the muted track colours its bright ones (alpha kept). */
@@ -81,6 +86,12 @@ inline void learnRing(NVGcontext* vg, float w, float h) {
 	nvgStrokeWidth(vg, 2.f);
 	nvgStroke(vg);
 }
+
+/** Dark mode of GENRA CHOP (14 Dec 2026): true while a module of GENRA CHOP draws in the dark look. */
+inline bool darkNow() { return palette::HOME == palette::RETRO && palette::LOOK != palette::RETRO; }
+/** The waveforms: the LCD's green in GENRA CHOP; in its dark look bright and a little bolder (Bastian, 14 Dec 2026). */
+inline NVGcolor waveCol() { return darkNow() ? nvgRGB(0xe8, 0xf0, 0xff) : C_LCD; }
+inline float waveMin(float w) { return darkNow() ? std::max(1.1f, w) : std::max(0.6f, w); }
 
 inline std::shared_ptr<window::Font> uiBold() { return APP->window->loadFont(asset::system("res/fonts/Nunito-Bold.ttf")); }
 inline std::shared_ptr<window::Font> lcdFont() {
@@ -242,6 +253,7 @@ struct HHField : app::ParamWidget {
 	std::function<void(int)> choose;
 	std::function<bool()> learning;
 	std::function<void(ui::Menu*)> rightMenu;
+	bool light = false; // dark mode (14 Dec 2026): a light grey field with dark writing (the tracks' types, Transient)
 	const uint32_t* code = nullptr;
 	float seen = -1.f;
 	uint32_t seenCode = 0;
@@ -285,11 +297,19 @@ struct HHField : app::ParamWidget {
 	void draw(const DrawArgs& args) override {
 		if (learning && learning())
 			learnRing(args.vg, box.size.x, box.size.y);
+		bool lit = light && darkNow();
+		if (lit) {
+			nvgBeginPath(args.vg);
+			nvgRoundedRect(args.vg, 0, 0, box.size.x, box.size.y, 2.4f);
+			nvgFillColor(args.vg, nvgRGB(0xb4, 0xb8, 0xc2));
+			nvgFill(args.vg);
+		}
 		std::string v = value ? value() : "";
 		nvgSave(args.vg);
 		nvgIntersectScissor(args.vg, 0, 0, box.size.x - 9.f, box.size.y);
 		// smaller when it would not fit (GENRA CHOP 2.11.0: Transient / PAT next to the chop track's M and L)
-		labelFit(args.vg, uiBold(), 5.f, box.size.y / 2 + 0.5f, v, 9.5f, box.size.x - 15.f, C_CREAM, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		labelFit(args.vg, uiBold(), 5.f, box.size.y / 2 + 0.5f, v, 9.5f, box.size.x - 15.f, lit ? nvgRGB(0x17, 0x18, 0x1d) : C_CREAM,
+		         NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		nvgRestore(args.vg);
 		// the arrow
 		float x = box.size.x - 6.f, y = box.size.y / 2;

@@ -117,3 +117,18 @@ Skizzen für SONG-Seite, GRID und FX: Project-2501 `entwuerfe/genra-chop-umbau/`
 - 06.12.: Teil-Tasten neu (Bastian): erster Druck = laufendes Pattern als Teil mit denselben Noten (CHOP `makeVariation`: `makePart` mit Maske 0, sonst vorhandenes Pad; TECHNO `partKey`/`makeVariant(.., fresh=false)`), nochmal bei laufendem Teil = neue Variante, LOCK beachtet (CHOP `renewMask()`). MAKE SONG ohne neue Noten. APC-Quadrat oben rechts: Teile, FX-DJ-Pads (T_FX, `FX_DJ`), MAKE SONG. SYNC: `shared/src/core/MidiCycle.hpp` (MAP-X, SCHLAG, GRID gemeinsam neu verbinden). GENRA CHOP 2.19.0, GENRA TECHNO 2.7.0.
 - 06.12. (2): FX: jede Quelle auf Bus 1/2 bekommt eine eigene Kopie des Bus-Effekts (`sbus[SOURCES][2]`, Bus(18), Einstellungen vom Bus), der Einzelausgang trägt den Effekt; RETURN und MIX wie bisher. BASS stereo (BASSR_INPUT / BASSR_OUTPUT hinten angehängt; Panel `chop/tools/fx_panel.py`). GENRA CHOP 2.20.0, GENRA TECHNO 2.8.0.
 - 06.12. (3): GENRA CHOP 2.21.0: 8 Stile LEFTFIELD (`E_LEFT`, Styles.cpp, NUM_STYLES 37, angehängt), BREAK mit Build-up (`shapePart`/`shapeBar` in hh/Song.cpp, Test angepasst), Spur-Änderungen ins laufende Pad (`GenraChop::markEdit`, `ChopAblauf::syncEdits`), APC TAPE STOP statt MAKE SONG. Testbuilds nur Windows (unix.yml: linux und mac nur mit Eingabe `linux`). GENRA TECHNO 2.8.1.
+
+## Schritt 5: Dark Mode, GENRA Extras, BEBEN (14./15. Dez. 2026)
+
+- **Dark Mode von GENRA CHOP** (Skizzen Project-2501 `entwuerfe/dark-mode/`): jedes Modul per Rechtsklick › Look:
+  Auto (Rack › View › „Use dark panels if available“), Hell, Dunkel; im Patch gespeichert. Technik:
+  `shared/src/core/Look.hpp` (`genraModel<>` statt `createModel<>`; in GENRA TECHNO ist es `createModel`), die SVGs
+  wechseln nach `res/dark/<gleicher Name>` (`tools/panels/dark.py`), was der Code zeichnet über
+  `palette::setLook`/`palette::toLook` (Tabelle RETRO → dunkel in `Palette.hpp`). Tinte auf dem Gehäuse `#3b3a37`
+  (wird hell), Tinte auf Pads `C_PADINK` `#3b3a39` (bleibt dunkel), Graphit `#3b3a38` (wird dunkelgrau).
+- **GENRA Extras** (`extras/`, Slug `GenraExtras`, Ablauf `build-extras.yml`): KRATZ, SCHLEIFE, DRUM-X aus GENRA CHOP
+  bzw. TECHNO (gleiche Modul-Slugs). Ihre Panels schreibt `tools/panels/retro.py` (Liste `EXTRAS`).
+- **BEBEN** aus GENRA Test nach `shared/src/beben/` (GENRA CHOP und TECHNO), 2.0.1 (Declick „Geist“, FUZZ gerundet +
+  ADAA); Panel `tools/panels/beben_panel.py chop|techno`. In GENRA CHOP vorerst das dunkle Panel in beiden Looks
+  (RETRO-Panel wartet auf Skizze/Freigabe).
+- **MAP-X:** SCHLEIFE-Tasten raus; SONG-Seite der Minis neu (Teile unten links).

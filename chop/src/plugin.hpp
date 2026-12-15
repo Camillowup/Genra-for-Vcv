@@ -9,8 +9,6 @@ extern Model* modelGenraChop;
 extern Model* modelChopGrid;
 extern Model* modelChopFx;
 extern Model* modelChopBreak;
-extern Model* modelKratz;    // Umbau 2026: from GENRA Test, in GENRA CHOP's look
-extern Model* modelSchleife;
 extern Model* modelMapX;
 
 // the knobs of the production-center look (res/HHKnob*.svg, from tools/chop_panel.py)

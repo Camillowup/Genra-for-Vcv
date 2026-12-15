@@ -14,7 +14,7 @@ namespace genra_mono {
 namespace L = mlayout;
 
 // keep in step with tools/panels/mono_panel.py (ACC)
-static const NVGcolor ACCENT = palette::BASS; // the bass track (muted in GENRA CHOP)
+static const NVGcolor& ACCENT = palette::BASS; // the bass track (muted in GENRA CHOP)
 static const NVGcolor TXT = nvgRGB(0xd9, 0xdb, 0xe2), DIM = nvgRGB(0x8a, 0x8d, 0x99);
 
 inline Vec P(const float* p) { return mm2px(Vec(p[0], p[1])); }
@@ -674,4 +674,4 @@ struct GenraMonoWidget : ModuleWidget {
 
 }  // namespace genra_mono
 
-Model* modelGenraMono = createModel<genra_mono::GenraMono, genra_mono::GenraMonoWidget>("GenraMono");
+Model* modelGenraMono = genraModel<genra_mono::GenraMono, genra_mono::GenraMonoWidget>("GenraMono");

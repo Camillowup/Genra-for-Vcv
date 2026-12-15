@@ -1,0 +1,47 @@
+{
+  "slug": "GenraExtras",
+  "name": "GENRA Extras",
+  "version": "2.0.0",
+  "license": "GPL-3.0-only",
+  "brand": "Genra",
+  "author": "Bastian Ofner",
+  "authorEmail": "",
+  "authorUrl": "https://github.com/Camillowup",
+  "pluginUrl": "https://github.com/Camillowup/Genra-for-Vcv/tree/umbau/extras",
+  "manualUrl": "https://github.com/Camillowup/Genra-for-Vcv/blob/umbau/extras/README.md",
+  "sourceUrl": "https://github.com/Camillowup/Genra-for-Vcv",
+  "donateUrl": "",
+  "changelogUrl": "https://github.com/Camillowup/Genra-for-Vcv/blob/umbau/extras/CHANGELOG.md",
+  "modules": [
+    {
+      "slug": "DrumX",
+      "name": "JIANT DRUM-X",
+      "description": "The JIANT FM firmware's DRUM-X drum synth: 8 synthesized sounds with A/B morph, 9 kits, individual outputs, its kit of creatures drawn live",
+      "tags": [
+        "Drum",
+        "Synth voice",
+        "Polyphonic"
+      ]
+    },
+    {
+      "slug": "Kratz",
+      "name": "KRATZ",
+      "description": "A scratch module with one record: load a WAV or record IN L/R, scratch with the mouse on the platter, two faders (LVL, SCR, made for MIDI faders) or 23 scratch patterns in time (baby, chirp, flares, crab, tear, boomerang …). HOLD, SLIP, LOOP, REV, 8 cues, MOTION records your hand. SYNC to GENRA CHOP / TECHNO or to the sample's own tempo (vinyl or stretch), TUNE to GENRA's key or bass.",
+      "tags": [
+        "Sampler",
+        "Effect",
+        "Sequencer"
+      ]
+    },
+    {
+      "slug": "GenraSchleife",
+      "name": "SCHLEIFE",
+      "description": "Four-track looper in step with GENRA CHOP's or GENRA TECHNO's clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR per track, bars per track, single outs and mix",
+      "tags": [
+        "Recording",
+        "Sampler",
+        "Mixer"
+      ]
+    }
+  ]
+}

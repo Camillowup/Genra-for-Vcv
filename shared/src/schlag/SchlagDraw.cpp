@@ -670,4 +670,4 @@ struct SchlagDrawWidget : ModuleWidget {
 
 } // namespace schlagdraw
 
-Model* modelSchlagDraw = createModel<schlagdraw::SchlagDraw, schlagdraw::SchlagDrawWidget>("SchlagDraw");
+Model* modelSchlagDraw = genraModel<schlagdraw::SchlagDraw, schlagdraw::SchlagDrawWidget>("SchlagDraw");
