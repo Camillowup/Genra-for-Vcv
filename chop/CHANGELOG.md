@@ -3,6 +3,12 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.33.0 (16 Dec 2026, test build, no release)
+- **Receive the loop from KISTE** (right-click, under Sample): GENRA Kiste's crate digger keeps the loop it plays ready
+  (the record's own tempo; with its stems as mixed in KISTE, e.g. without drums). GENRA CHOP copies it into the patch's
+  folder and loads it like a sample of its own: chops, WARP, key and chords for bass, melody and pads as usual. The menu
+  shows which record is waiting.
+
 ### GENRA CHOP 2.32.0 (15 Dec 2026, test build, no release)
 - **Dark mode:** every module of GENRA CHOP can also be drawn in GENRA TECHNO's dark look. Right-click › **Look**:
   Auto (follows Rack's View › "Use dark panels if available"), Light or Dark; kept in the patch. In the dark look the

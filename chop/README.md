@@ -196,7 +196,7 @@ track, the chords stay; NEW or NEW ALL fills it again.
 in the order **Kick, Snare, CH, OH, Clap, Rim, Tom, Perc**; CLK, RST, BAR (trigger on every downbeat). Bass and melody: V/OCT, GATE, VEL, ACC, SLIDE.
 Pads: V/OCT and GATE poly 4, VEL, MOD. Chop L/R.
 
-**Right-click:** load sample, chop folder, **Export MIDI** (the bars as BARS plays them: 4, bar 1 + bar 4, or bar 1; five tracks: drums on
+**Right-click:** load sample, **Receive the loop from KISTE** (the loop GENRA Kiste plays, copied into the patch's folder), chop folder, **Export MIDI** (the bars as BARS plays them: 4, bar 1 + bar 4, or bar 1; five tracks: drums on
 channel 10 with GM notes, bass, melody, pads, chop with pad 1 = C1, pitch as pitch bend ±12, reverse as CC 20;
 no file dialog, into the MIDI folder shared by all GENRA modules), MIDI input, clock resolution, MIDI control.
 

@@ -1426,6 +1426,58 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Sample"));
 		menu->addChild(createMenuItem("Load sample…", "", [=]() { m->loadSample(); }));
+		// 2.33.0: the loop KISTE plays (GENRA Kiste keeps it ready as WAV: the record's tempo, its stems as mixed)
+		{
+			std::string kdir = asset::user("GenraKiste/to-chop");
+			std::string kwav = system::join(kdir, "loop.wav");
+			std::string what = "no loop (KISTE: press NEXT)";
+			if (system::isFile(kwav)) {
+				what = "ready";
+				json_error_t jerr;
+				if (json_t* j = json_load_file(system::join(kdir, "loop.json").c_str(), 0, &jerr)) {
+					json_t* a = json_object_get(j, "artist");
+					json_t* t = json_object_get(j, "title");
+					std::string n = std::string(json_is_string(a) ? json_string_value(a) : "");
+					std::string tt = json_is_string(t) ? json_string_value(t) : "";
+					if (!tt.empty())
+						n += (n.empty() ? "" : " – ") + tt;
+					if (!n.empty())
+						what = n.size() > 40 ? n.substr(0, 39) + "…" : n;
+					json_decref(j);
+				}
+			}
+			menu->addChild(createMenuItem("Receive the loop from KISTE", what, [=]() {
+				if (!system::isFile(kwav)) {
+					say("KISTE has no loop ready");
+					return;
+				}
+				// a copy of its own in the patch's folder, so the patch keeps it when KISTE moves on
+				std::string dir;
+				try {
+					dir = m->getPatchStorageDirectory();
+				}
+				catch (...) {
+				}
+				if (dir.empty())
+					dir = asset::user("GenraChop/from-kiste");
+				system::createDirectories(dir);
+				int n = 1;
+				for (const std::string& e : system::getEntries(dir)) {
+					std::string f = system::getFilename(e);
+					if (f.compare(0, 6, "kiste-") == 0) {
+						n = std::max(n, std::atoi(f.c_str() + 6) + 1);
+						if (e != m->samplePath)
+							system::remove(e); // (older ones nobody uses)
+					}
+				}
+				std::string dst = system::join(dir, string::f("kiste-%d.wav", n));
+				if (!system::copy(kwav, dst)) {
+					say("could not copy the loop");
+					return;
+				}
+				m->loadPath(dst);
+			}));
+		}
 		std::string root = hhx::sampleFolder();
 		menu->addChild(createMenuItem("Sample root folder…", root.empty() ? "not set" : system::getFilename(root),
 		                              []() { hhx::pickSampleFolder(); }));
