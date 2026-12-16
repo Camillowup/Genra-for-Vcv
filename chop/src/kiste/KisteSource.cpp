@@ -545,13 +545,9 @@ std::vector<std::string> LocalIndex::folders() {
 	std::set<std::string> s;
 	for (const Entry& e : files) {
 		std::string r = relPath(root, e.path);
-		size_t a = r.find('/');
-		if (a == std::string::npos)
-			continue;
-		s.insert(r.substr(0, a));
-		size_t b = r.find('/', a + 1);
-		if (b != std::string::npos)
-			s.insert(r.substr(0, b));
+		// 2.35: every level (genre › region › artist › album …), not only two
+		for (size_t a = r.find('/'); a != std::string::npos; a = r.find('/', a + 1))
+			s.insert(r.substr(0, a));
 	}
 	folderCache.assign(s.begin(), s.end());
 	folderCacheFor = files.size();

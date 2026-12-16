@@ -14,10 +14,14 @@
 // only on request, the model downloaded once by right-click): DRUMS / BASS / VOCAL / OTHER with level, MUTE, gates and
 // outputs; kept for BACK (in memory) and on the PADS (with the patch); saved by right-click. The loop goes to GENRA CHOP
 // (it takes it by right-click › Receive the loop from KISTE). Sketch 10 without SAVE and BEST.
+// 2.35 (GENRA CHOP 2.35.0, sketch 12): GENRA CHOP's looks (light / dark), the font rule, the display turned round (the
+// loop on top, the record with its parts below), PART ◀ / ▶, FOLDER as deep as the folders go, one chosen folder,
+// a song or folder dropped on it, the stems on all cores, the Minis' page KISTE (MAP-X, kistegrid::Host).
 #include "../../../shared/src/core/Family.hpp"
 #include "../../../shared/src/Follow.hpp"
 #include "../../../shared/src/ui/GenraUI.hpp"
 #include "../../../shared/src/ui/Look.hpp"
+#include "../../../shared/src/core/KisteGrid.hpp"
 #include "KisteDsp.hpp"
 #include "KisteSource.hpp"
 #include "KisteTags.hpp"
@@ -120,7 +124,7 @@ struct Pad {
 };
 static const int NUM_PADS = 8;
 
-struct Kiste : Module {
+struct Kiste : Module, kistegrid::Host {
 	enum ParamId {
 		NEXT_PARAM, LOOP_PARAM, BACK_PARAM, KEEP_PARAM,
 		FIND_PARAM,
@@ -135,6 +139,7 @@ struct Kiste : Module {
 		FILTER_PARAM, DRIVE_PARAM, CRUSH_PARAM, PUNCH_PARAM,
 		POS_PARAM, TIME_PARAM, REV_PARAM, // 2.2
 		ENUMS(STEM_PARAM, 4), ENUMS(SMUTE_PARAM, 4), // 2.3
+		PARTPREV_PARAM, PARTNEXT_PARAM, // 2.35: a part back / on (MIDI-MAP)
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -165,6 +170,10 @@ struct Kiste : Module {
 	std::atomic<bool> posBar{true};  // POSITION snaps to bars (else beats); the button in the display
 	std::mutex qmx;
 	std::string folder;              // under qmx: FOLDER, a part of the local folder ("" all)
+	std::string pickDir;             // under qmx: 2.35, a folder chosen by right-click (or dropped): KISTE digs only there
+	std::string dropFile;            // under qmx: 2.35, a song dropped on KISTE: NEXT takes exactly this one
+	std::vector<std::string> pickFiles; // worker: the songs in pickDir
+	std::string pickFilesFor;           // worker: the folder they were listed for
 	std::vector<std::string> recentDirs; // the local folders chosen before (UI thread; settings)
 
 
@@ -214,6 +223,7 @@ struct Kiste : Module {
 	std::deque<std::shared_ptr<StemSet>> stemCache; // worker: the last loops split (BACK, the same place again)
 	std::atomic<bool> reqStems{false};
 	std::atomic<int> stemPhase{0};          // display: 0 nothing, 1 loading the model, 2 splitting
+	std::atomic<bool> stemsNow{false};      // 2.35: the loop playing has its stems (MAP-X: MUTE only then)
 	std::atomic<float> stemProgress{0.f};
 	float stemGain[stems::NUM_STEMS] = {1, 1, 1, 1}; // audio thread (smoothed)
 	float lastStemKey = -1.f;                         // worker: the STEMS knobs as last seen
@@ -253,6 +263,7 @@ struct Kiste : Module {
 	std::atomic<int> placeNow{0};
 
 	// ---- the audio thread
+	dsp::SchmittTrigger partBtn[2];
 	dsp::SchmittTrigger btn[4], btnIn[2], clockT, resetT, retrigT, padBtn[NUM_PADS], padIn[NUM_PADS];
 	int clockCount = -1;
 	double sinceClock = 1e9, clockPeriod = 0;
@@ -275,11 +286,14 @@ struct Kiste : Module {
 	float sliceFade = 1.f;
 
 	Kiste() {
+		kistegrid::Registry::get().add(this); // 2.35: MAP-X's page KISTE on the Launchpad Minis
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		configButton(NEXT_PARAM, "NEXT: a new record");
 		configButton(LOOP_PARAM, "LOOP: another place in this record");
 		configButton(BACK_PARAM, "BACK: one step back");
 		configButton(KEEP_PARAM, "KEEP: save this record in the keep folder");
+		configButton(PARTPREV_PARAM, "PART ◀: the part before");
+		configButton(PARTNEXT_PARAM, "PART ▶: the next part");
 		configSwitch(FIND_PARAM, 0.f, NUM_FIND - 1, 0.f, "FIND", {"GROOVE (drums with music)", "BREAK (drums, little music)",
 		                                                          "MUSIC (little or no drums)", "ANY (anywhere on the bar)",
 		                                                          "VOCAL (singing; rough, without stems)",
@@ -359,6 +373,7 @@ struct Kiste : Module {
 	}
 
 	~Kiste() {
+		kistegrid::Registry::get().remove(this);
 		quit = true;
 		cancel = true;
 		wcv.notify_all();
@@ -432,6 +447,8 @@ struct Kiste : Module {
 		{
 			std::lock_guard<std::mutex> lq(qmx);
 			json_object_set_new(r, "folder", json_string(folder.c_str()));
+			if (!pickDir.empty())
+				json_object_set_new(r, "pickDir", json_string(pickDir.c_str()));
 		}
 		std::lock_guard<std::mutex> lk(smx);
 		if (padsState)
@@ -464,6 +481,10 @@ struct Kiste : Module {
 		if ((v = json_object_get(r, "folder")) && json_is_string(v)) {
 			std::lock_guard<std::mutex> lq(qmx);
 			folder = json_string_value(v);
+		}
+		if ((v = json_object_get(r, "pickDir")) && json_is_string(v)) {
+			std::lock_guard<std::mutex> lq(qmx);
+			pickDir = json_string_value(v);
 		}
 		// the PADS of the patch (their audio is in the patch's own folder)
 		if (json_t* pj = json_object_get(r, "pads")) {
@@ -582,6 +603,11 @@ struct Kiste : Module {
 
 	/** Where the next record comes from: true LOCAL, false ARCHIVE. */
 	bool chooseLocal() {
+		{
+			std::lock_guard<std::mutex> lq(qmx);
+			if (!pickDir.empty())
+				return true; // a chosen folder: always from there
+		}
 		int src = (int) params[SOURCE_PARAM].getValue();
 		if (src == 1)
 			return true;
@@ -592,6 +618,28 @@ struct Kiste : Module {
 
 	/** A record from the own folder (and the kept ones). */
 	bool pickLocal(Meta& m, int& loosen, std::string& err) {
+		std::string pd;
+		{
+			std::lock_guard<std::mutex> lq(qmx);
+			pd = pickDir;
+		}
+		if (!pd.empty()) { // 2.35: a folder chosen by right-click, listed once (no index)
+			if (pickFilesFor != pd) {
+				pickFiles.clear();
+				pickFilesFor = pd;
+				if (system::isDirectory(pd))
+					for (const std::string& e : system::getEntries(pd, 8))
+						if (isAudioFile(e))
+							pickFiles.push_back(e);
+			}
+			if (pickFiles.empty()) {
+				err = "NO SONGS IN THE CHOSEN FOLDER";
+				return false;
+			}
+			loosen = 0;
+			metaFor(pickFiles[std::uniform_int_distribution<size_t>(0, pickFiles.size() - 1)(rng)], m);
+			return true;
+		}
 		Query q = query();
 		std::string path;
 		std::vector<std::string> kept;
@@ -612,6 +660,12 @@ struct Kiste : Module {
 			err = localDir.empty() ? "NO LOCAL FOLDER (RIGHT-CLICK)" : local.scanning.load() && !local.count.load() ? "SCANNING …" : "NO MATCH";
 			return false;
 		}
+		metaFor(path, m);
+		return true;
+	}
+
+	/** What is known of a song file: names, genre, decade, an MP3's tags. */
+	static void metaFor(const std::string& path, Meta& m) {
 		m = Meta();
 		m.file = path;
 		m.source = "LOCAL";
@@ -631,7 +685,6 @@ struct Kiste : Module {
 			if (!t.genre.empty() && !genreOfText(t.genre))
 				m.genre = t.genre; // a genre the filter does not know: shown as it is
 		}
-		return true;
 	}
 
 	/** Read and analyse a record (worker, 1–2 s). */
@@ -1170,6 +1223,7 @@ struct Kiste : Module {
 		if (stemJob && stemJob->done.load())
 			finishStems();
 		stemPhase = stemJob ? std::max(1, stemJob->phase.load()) : 0;
+		stemsNow = sp && sp->stems;
 		stemProgress = stemJob ? stemJob->progress.load() : 0.f;
 		// saving by right-click
 		std::deque<int> cmds;
@@ -1494,7 +1548,20 @@ struct Kiste : Module {
 			if (reqNext.exchange(0)) {
 				digging = true;
 				std::shared_ptr<Rec> r;
-				if (preload)
+				std::string df;
+				{
+					std::lock_guard<std::mutex> lq(qmx);
+					df.swap(dropFile);
+				}
+				if (!df.empty()) { // 2.35: a song dropped on KISTE
+					Meta m;
+					metaFor(df, m);
+					std::string err;
+					setStatus("READING THE RECORD …");
+					r = load(m, 0, err);
+					if (!r)
+						setStatus(err);
+				} else if (preload)
 					r = preload, preload.reset();
 				else
 					r = fetchNow();
@@ -1563,6 +1630,21 @@ struct Kiste : Module {
 				keep(*cur);
 			// a click in the whole record: PART - that part; else the bar there (BEAT: the beat)
 			long cp = reqClickPos.exchange(-1);
+			// 2.35: PART ◀ / ▶ - the start of the part before / after the one playing (as a click there)
+			int ps = reqPartStep.exchange(0);
+			if (ps && cp < 0 && cur && curPad < 0 && cur->an.partCount() > 0 && cur->an.beats.size() > 8) {
+				const Analysis& an = cur->an;
+				double at = 0;
+				if (!alive.empty() && alive.back()->rec == cur)
+					at = alive.back()->loop.start() + 1;
+				int b = (int) (std::upper_bound(an.beats.begin(), an.beats.end(), at) - an.beats.begin()) - 1;
+				int pi = an.partOfBeat(clamp(b, 0, (int) an.beats.size() - 1));
+				int tp = clamp((pi < 0 ? 0 : pi) + ps, 0, an.partCount() - 1);
+				if (tp != pi) {
+					cp = (long) an.beats[an.barBeat[an.parts[tp].startBar]];
+					params[POS_PARAM].setValue(0.f);
+				}
+			}
 			if (cp >= 0 && cur && curPad < 0 && cur->an.beats.size() > 8) {
 				const Analysis& an = cur->an;
 				int b = (int) (std::upper_bound(an.beats.begin(), an.beats.end(), (double) cp) - an.beats.begin()) - 1;
@@ -1670,7 +1752,7 @@ struct Kiste : Module {
 	std::string queryKey() {
 		std::lock_guard<std::mutex> lq(qmx);
 		return string::f("%d/%d/%d/%.1f/", (int) params[GENRE_PARAM].getValue(), (int) params[DECADE_PARAM].getValue(),
-		                 (int) params[SOURCE_PARAM].getValue(), params[RARE_PARAM].getValue()) + folder;
+		                 (int) params[SOURCE_PARAM].getValue(), params[RARE_PARAM].getValue()) + folder + "|" + pickDir;
 	}
 
 	/** What the next build is for (worker): the knobs now, the place `place`. */
@@ -1684,6 +1766,7 @@ struct Kiste : Module {
 	bool curFromStep = false; // worker: BACK brought a loop back as it was
 	int curForce = -1;        // worker: a click in the display chose this beat of the record (-1: the place found)
 	std::atomic<long> reqClickPos{-1}; // UI -> worker: a click in the whole record (its sample position)
+	std::atomic<int> reqPartStep{0};   // audio -> worker: 2.35, PART ◀ (-1) / PART ▶ (+1)
 	Loop stepLoop;
 
 	void pushHistory() {
@@ -1828,6 +1911,33 @@ struct Kiste : Module {
 		return "";
 	}
 
+	/** 2.35: dig only in this folder (UI thread; empty: back to the crate). No index: the worker lists it once. */
+	void usePickDir(const std::string& d) {
+		std::lock_guard<std::mutex> lq(qmx);
+		pickDir = d;
+	}
+	void choosePickDir() {
+		std::string start;
+		{
+			std::lock_guard<std::mutex> lq(qmx);
+			start = pickDir.empty() ? localDir : pickDir;
+		}
+		char* p = osdialog_file(OSDIALOG_OPEN_DIR, start.empty() ? nullptr : start.c_str(), nullptr, nullptr);
+		if (p) {
+			usePickDir(p);
+			std::free(p);
+		}
+	}
+	/** 2.35: a song dropped on KISTE plays at once (as NEXT, with exactly this song). */
+	void dropSong(const std::string& f) {
+		{
+			std::lock_guard<std::mutex> lq(qmx);
+			dropFile = f;
+		}
+		reqNext = 1, cancel = false;
+		wcv.notify_all();
+	}
+
 	/** A local folder (UI thread): its own index is loaded, a scan only where it stopped or never ran. */
 	void useLocalDir(const std::string& d) {
 		if (d.empty())
@@ -1853,9 +1963,123 @@ struct Kiste : Module {
 		params[FIND_PARAM].setValue((float) p.find);
 	}
 
+	// ---------------------------------------------------------------- the Minis' page KISTE (MAP-X, 2.35)
+	// Sketch Project-2501 entwuerfe/mapx/minis_kiste_seite3.png, rows from the bottom (cell 0 bottom left, 8 per row):
+	// 0 PART ◀ PART ▶ NEXT LOOP BACK KEEP REVERSE SPLIT STEMS · 1 PAD 1-4, MUTE DRUMS BASS VOCAL OTHER (only with stems) ·
+	// 2 PAD 5-8, Follow KISTE LOOP / HARMONY / OFF, RECEIVE LOOP (GENRA CHOP) · 3 BARS FOLLOW 1 2 4 PART, KILL LOW MID HIGH ·
+	// 4 SYNC STRETCH REPITCH SLICE FREE, AUTO ½ 1× ×2 · 5 FIND (7) · 6-7 free.
+	uint64_t gridRel = 0; // audio thread: momentary keys let go (back to 0 one process later, so a quick tap counts)
+	int gridParam(int cell) {
+		int r = cell / 8, c = cell % 8;
+		if (r == 0) {
+			static const int P[6] = {PARTPREV_PARAM, PARTNEXT_PARAM, NEXT_PARAM, LOOP_PARAM, BACK_PARAM, KEEP_PARAM};
+			return c < 6 ? P[c] : -1;
+		}
+		if ((r == 1 || r == 2) && c < 4)
+			return PAD_PARAM + (r - 1) * 4 + c;
+		return -1;
+	}
+	void gridIn() {
+		for (int cell = 0; gridRel && cell < 64; cell++)
+			if (gridRel >> cell & 1) {
+				params[gridParam(cell)].setValue(0.f);
+				gridRel &= ~(1ull << cell);
+			}
+		int cell, vel;
+		while (pop(cell, vel)) {
+			int r = cell / 8, c = cell % 8;
+			int mp = gridParam(cell);
+			if (mp >= 0) { // a momentary key: held while the pad is
+				if (vel)
+					params[mp].setValue(1.f), gridRel &= ~(1ull << cell);
+				else
+					gridRel |= 1ull << cell;
+				continue;
+			}
+			if (!vel)
+				continue;
+			auto flip = [&](int id) { params[id].setValue(params[id].getValue() > 0.5f ? 0.f : 1.f); };
+			if (r == 0 && c == 6)
+				flip(REV_PARAM);
+			else if (r == 0 && c == 7)
+				reqStems = true; // SPLIT STEMS (the only way from here: MUTE does not start it)
+			else if (r == 1 && c >= 4) {
+				if (stemsNow.load())
+					flip(SMUTE_PARAM + c - 4);
+			} else if (r == 2 && c >= 4) {
+				kistebus::Pub& b = kistebus::pub();
+				if (c == 7)
+					b.receiveReq = 1;
+				else
+					b.followReq = c == 4 ? 1 : c == 5 ? 2 : 0;
+			} else if (r == 3) {
+				if (c < 5)
+					params[BARS_PARAM].setValue((float) c);
+				else
+					flip(KLOW_PARAM + c - 5);
+			} else if (r == 4)
+				params[c < 4 ? SYNC_PARAM : TIME_PARAM].setValue((float) (c % 4));
+			else if (r == 5 && c < NUM_FIND)
+				params[FIND_PARAM].setValue((float) c);
+		}
+	}
+	/** The colours of the page (UI thread; Launchpad palette, breakgrid::C_…). */
+	uint8_t colour(int cell) override {
+		using namespace breakgrid;
+		int r = cell / 8, c = cell % 8;
+		auto val = [&](int id) { return (int) std::round(params[id].getValue()); };
+		auto held = [&](int id) { return params[id].getValue() > 0.5f; };
+		if (r == 0) {
+			if (c < 2)
+				return held(c ? PARTNEXT_PARAM : PARTPREV_PARAM) ? C_WHITE : C_CYAN_D;
+			if (c < 6) {
+				static const int P[4] = {NEXT_PARAM, LOOP_PARAM, BACK_PARAM, KEEP_PARAM};
+				return held(P[c - 2]) ? C_WHITE : C_CYAN;
+			}
+			if (c == 6)
+				return held(REV_PARAM) ? C_MINT : C_MINT_D;
+			int ph = stemPhase.load();
+			if (ph > 0)
+				return ((int) (system::getTime() * 4.0)) % 2 ? C_VIOLET : C_VIOLET_D; // splitting
+			return stemsNow.load() ? C_VIOLET : C_BLUE_D;
+		}
+		if ((r == 1 || r == 2) && c < 4) {
+			int i = (r - 1) * 4 + c;
+			if (padActive.load() == i)
+				return C_WHITE;
+			return (padFull.load() >> i & 1) ? C_BLUE : C_BLUE_D;
+		}
+		if (r == 1) {
+			if (!stemsNow.load())
+				return C_GREY;
+			return held(SMUTE_PARAM + c - 4) ? C_VIOLET_D : C_VIOLET;
+		}
+		if (r == 2) {
+			if (c == 7)
+				return C_PINK_D;
+			int f = kistebus::pub().followNow.load();
+			int want = c == 4 ? 1 : c == 5 ? 2 : 0;
+			return f < 0 ? C_GREY : f == want ? C_PINK : C_PINK_D;
+		}
+		if (r == 3) {
+			if (c < 5)
+				return val(BARS_PARAM) == c ? C_ORANGE : C_ORANGE_D;
+			return held(KLOW_PARAM + c - 5) ? C_RED : C_RED_D;
+		}
+		if (r == 4) {
+			if (c < 4)
+				return val(SYNC_PARAM) == c ? C_GREEN : C_GREEN_D;
+			return val(TIME_PARAM) == c - 4 ? C_YELLOW : C_YELLOW_D;
+		}
+		if (r == 5 && c < NUM_FIND)
+			return val(FIND_PARAM) == c ? C_WHITE : C_GREY;
+		return C_OFF;
+	}
+
 	// ---------------------------------------------------------------- the audio thread
 	void process(const ProcessArgs& args) override {
 		const float sr = args.sampleRate;
+		gridIn(); // 2.35: the Minis' page KISTE (MAP-X)
 		// ---- buttons and triggers
 		const int bIds[4] = {NEXT_PARAM, LOOP_PARAM, BACK_PARAM, KEEP_PARAM};
 		bool pressed[4];
@@ -1867,6 +2091,11 @@ struct Kiste : Module {
 			pressed[1] = true;
 		if (pressed[0])
 			reqNext = 1, cancel = false;
+		// 2.35: PART ◀ / PART ▶ (to map with MIDI-MAP or MAP-X)
+		if (partBtn[0].process(params[PARTPREV_PARAM].getValue()))
+			reqPartStep = -1;
+		if (partBtn[1].process(params[PARTNEXT_PARAM].getValue()))
+			reqPartStep = 1;
 		if (pressed[1])
 			reqLoop = 1;
 		if (pressed[2])
@@ -2209,6 +2438,8 @@ static std::string upper(std::string s) {
 
 /** The display: the whole record (its parts as coloured blocks) and the loop (its chords) on the left, the record's
  *  name, tempo, key on the right, a line of state under the picture; BEAT / BAR (POSITION) is a button in it. */
+static bool rev0(Kiste* m) { return m && m->params[Kiste::REV_PARAM].getValue() > 0.5f; }
+
 struct Display : Widget {
 	Kiste* module = nullptr;
 	Rect screen, info; // relative to this widget
@@ -2225,8 +2456,8 @@ struct Display : Widget {
 		// a click in the whole record: the loop (or with PART the part) there; POSITION back to the middle
 		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && module) {
 			float x0 = screen.pos.x, y0 = screen.pos.y, w = screen.size.x, h = screen.size.y;
-			float oh = (h - mm2px(2.9f)) * 0.30f, px0 = x0 + 2, pw = w - 4;
-			if (e.pos.x >= px0 && e.pos.x <= px0 + pw && e.pos.y >= y0 && e.pos.y <= y0 + oh + 3) {
+			float lo = (h - mm2px(2.9f)) * 0.32f, px0 = x0 + 2, pw = w - 4; // the record: below the loop (sketch 12)
+			if (e.pos.x >= px0 && e.pos.x <= px0 + pw && e.pos.y >= y0 + lo + 3 && e.pos.y <= y0 + h - mm2px(2.9f)) {
 				std::shared_ptr<Rec> rec;
 				{
 					std::lock_guard<std::mutex> lk(module->smx);
@@ -2261,42 +2492,57 @@ struct Display : Widget {
 		Play* p = pp && pp->rec == rec ? pp.get() : nullptr;
 		float x0 = screen.pos.x, y0 = screen.pos.y, w = screen.size.x, h = screen.size.y;
 		float lineH = mm2px(2.9f);     // the line of state at the bottom
-		float oh = (h - lineH) * 0.30f; // the whole record
+		// Sketch 12 (16 Dec 2026): on top the loop (to look at), below the whole record with its parts (click there)
+		float lo = (h - lineH) * 0.32f;  // the loop
 		float px0 = x0 + 2, pw = w - 4;
-		// ---- the whole record: its parts as blocks behind it, the loop's place
+		float ry = y0 + lo + 4, rh = h - lo - 4 - lineH - 1; // the whole record
+		float th = mm2px(2.4f);                             // its row of parts
+		// ---- the whole record: the parts as tiles over it (the playing one lit), the loop's place
 		if (rec && !rec->overview.empty()) {
 			const Analysis& an = rec->an;
 			double tot = std::max<double>(1, rec->audio.frames());
+			int playing = p && p->pad < 0 ? p->part : -1;
 			for (int i = 0; i < an.partCount(); i++) {
 				const Part& pt = an.parts[i];
 				double s0 = an.beats[an.barBeat[pt.startBar]];
 				int eb = an.barBeat[pt.endBar - 1] + 4;
 				double s1 = eb < (int) an.beats.size() ? an.beats[eb] : tot;
 				float bx0 = px0 + pw * (float) (s0 / tot), bx1 = px0 + pw * (float) (s1 / tot);
+				bool on = i == playing;
 				NVGcolor c = PART_COLORS[pt.label % 6];
-				c.a = 0.16f;
 				nvgBeginPath(vg);
-				nvgRect(vg, bx0 + 0.5f, y0 + 0.5f, std::max(1.f, bx1 - bx0 - 1.f), oh + 1);
-				nvgFillColor(vg, c);
+				nvgRoundedRect(vg, bx0 + 0.5f, ry, std::max(1.f, bx1 - bx0 - 1.f), th, 1.2f);
+				nvgFillColor(vg, on ? ACC : nvgRGB(0x4a, 0x48, 0x45));
 				nvgFill(vg);
-				c.a = 0.9f;
-				nvgBeginPath(vg);
-				nvgRect(vg, bx0 + 0.5f, y0 + 0.5f, std::max(1.f, bx1 - bx0 - 1.f), 1.6f);
-				nvgFillColor(vg, c);
-				nvgFill(vg);
+				if (!on) {
+					nvgBeginPath(vg);
+					nvgRect(vg, bx0 + 0.5f, ry + th - 1.2f, std::max(1.f, bx1 - bx0 - 1.f), 1.2f);
+					nvgFillColor(vg, c);
+					nvgFill(vg);
+				}
+				if (on) {
+					NVGcolor b = ACC;
+					b.a = 0.16f;
+					nvgBeginPath(vg);
+					nvgRect(vg, bx0 + 0.5f, ry + th + 1, std::max(1.f, bx1 - bx0 - 1.f), rh - th - 1);
+					nvgFillColor(vg, b);
+					nvgFill(vg);
+				}
 				if (bx1 - bx0 > mm2px(2.2f)) {
 					std::string lab(1, (char) ('A' + pt.label % 26));
 					if (pt.label == an.chorusLabel && bx1 - bx0 > mm2px(5.f))
 						lab += "?";
-					gui::text(vg, font, bx0 + 2.f, y0 + 7.5f, lab, 5.6f, c, NVG_ALIGN_LEFT, 0.3f);
+					gui::text(vg, font, (bx0 + bx1) / 2, ry + th / 2 + 1.9f, lab, 5.2f, on ? nvgRGB(0x0b, 0x0c, 0x0f) : gui::TXT,
+					          NVG_ALIGN_CENTER, 0.3f);
 				}
 			}
 			int n = (int) rec->overview.size();
+			float wy = ry + th + 1, wh = rh - th - 1, mid = wy + wh / 2;
 			nvgBeginPath(vg);
 			for (int i = 0; i < n; i++) {
-				float x = px0 + pw * i / n, a = rec->overview[i] * oh * 0.42f;
-				nvgMoveTo(vg, x, y0 + 2 + oh / 2 - a);
-				nvgLineTo(vg, x, y0 + 2 + oh / 2 + a);
+				float x = px0 + pw * i / n, a = rec->overview[i] * wh * 0.46f;
+				nvgMoveTo(vg, x, mid - a);
+				nvgLineTo(vg, x, mid + a);
 			}
 			nvgStrokeColor(vg, gui::DIM);
 			nvgStrokeWidth(vg, 0.6f);
@@ -2304,29 +2550,46 @@ struct Display : Widget {
 			if (p) {
 				float lx0 = px0 + pw * (float) (p->loop.start() / tot), lx1 = px0 + pw * (float) (p->loop.end() / tot);
 				nvgBeginPath(vg);
-				nvgRect(vg, lx0, y0 + 0.5f, std::max(1.5f, lx1 - lx0), oh + 2);
-				NVGcolor c = gui::WHITE;
+				nvgRect(vg, lx0, wy, std::max(1.5f, lx1 - lx0), wh);
+				NVGcolor c = ACC;
 				c.a = 0.18f;
 				nvgFillColor(vg, c);
 				nvgFill(vg);
-				nvgStrokeColor(vg, gui::WHITE);
-				nvgStrokeWidth(vg, 0.6f);
+				nvgStrokeColor(vg, ACC);
+				nvgStrokeWidth(vg, 0.8f);
 				nvgStroke(vg);
+				float ph = module ? module->loopPhase.load() : -1.f;
+				if (ph >= 0.f) {
+					float x = lx0 + (lx1 - lx0) * (rev0(module) ? 1.f - ph : ph);
+					nvgBeginPath(vg);
+					nvgMoveTo(vg, x, wy);
+					nvgLineTo(vg, x, wy + wh);
+					nvgStrokeColor(vg, gui::WHITE);
+					nvgStrokeWidth(vg, 0.8f);
+					nvgStroke(vg);
+				}
 			}
 		}
-		// ---- the loop: its wave, the bars with their chords, the play line
-		float ly = y0 + oh + 5, lh = h - oh - 5 - lineH - 1;
-		bool rev = module && module->params[Kiste::REV_PARAM].getValue() > 0.5f;
+		// a line between the loop and the record
+		nvgBeginPath(vg);
+		nvgMoveTo(vg, x0 + 2, y0 + lo + 2);
+		nvgLineTo(vg, x0 + w - 2, y0 + lo + 2);
+		nvgStrokeColor(vg, nvgRGB(0x55, 0x53, 0x4f));
+		nvgStrokeWidth(vg, 0.6f);
+		nvgStroke(vg);
+		// ---- the loop (on top, to look at): its wave or the stems, the bars with their chords, the play line
+		float ly = y0 + 0.5f, lh = lo;
+		bool rev = rev0(module);
 		if (p && !p->wave.empty() && p->stems) {
 			// the stems: a lane each, a muted one faint
 			static const NVGcolor SC[stems::NUM_STEMS] = {nvgRGB(0x9b, 0x7c, 0xe8), nvgRGB(0x6c, 0xc4, 0x6c), nvgRGB(0xe8, 0x7c, 0xa8),
 			                                              nvgRGB(0x2e, 0xc4, 0xb6)};
-			float lane = (lh - 4.f) / stems::NUM_STEMS;
+			float lane = lh / stems::NUM_STEMS;
 			float lx = px0 + mm2px(7.f), lw = pw - mm2px(7.f);
 			for (int k = 0; k < stems::NUM_STEMS; k++) {
 				const std::vector<float>& wv = p->stemWave[k];
 				int n = (int) wv.size();
-				float cy = ly + 4.f + lane * (k + 0.5f);
+				float cy = ly + lane * (k + 0.5f);
 				float g = module ? module->stemTarget(k) : 1.f;
 				NVGcolor c = SC[k];
 				c.a = g > 0.f ? 0.4f + 0.55f * std::min(1.f, g) : 0.18f;
@@ -2337,16 +2600,16 @@ struct Display : Widget {
 					nvgLineTo(vg, x, cy + a);
 				}
 				nvgStrokeColor(vg, c);
-				nvgStrokeWidth(vg, 0.8f);
+				nvgStrokeWidth(vg, 0.7f);
 				nvgStroke(vg);
-				gui::text(vg, font, px0, cy + 1.6f, stems::STEM_NAMES[k], 4.4f, c, NVG_ALIGN_LEFT, 0.2f);
+				gui::text(vg, font, px0, cy + 1.3f, stems::STEM_NAMES[k], std::min(4.2f, lane * 0.95f), c, NVG_ALIGN_LEFT, 0.2f);
 			}
 		} else if (p && !p->wave.empty()) {
 			int n = (int) p->wave.size();
-			float cy = ly + lh / 2 + 2.f;
+			float cy = ly + lh / 2;
 			nvgBeginPath(vg);
 			for (int i = 0; i < n; i++) {
-				float x = px0 + pw * i / n, a = p->wave[rev ? n - 1 - i : i] * (lh - 6.f) * 0.48f;
+				float x = px0 + pw * i / n, a = p->wave[rev ? n - 1 - i : i] * (lh - 2.f) * 0.48f;
 				nvgMoveTo(vg, x, cy - a);
 				nvgLineTo(vg, x, cy + a);
 			}
@@ -2370,12 +2633,12 @@ struct Display : Widget {
 					nvgStrokeWidth(vg, 0.6f);
 					nvgStroke(vg);
 				}
-				if (barW > mm2px(3.5f) && (size_t) (4 * bi) < p->loop.beatPos.size()) {
+				if (!p->stems && barW > mm2px(3.5f) && (size_t) (4 * bi) < p->loop.beatPos.size()) {
 					int rb = an.barAt(p->loop.beatPos[4 * bi] + 64);
 					if (rb >= 0 && rb < (int) an.barChord.size()) {
 						std::string c = chordName(an.barChord[rb]);
 						if (!c.empty())
-							gui::text(vg, font, (p->stems && b == 0) ? px0 + mm2px(7.f) : x + 2.f, ly + 5.f, c, 5.4f, gui::TXT, NVG_ALIGN_LEFT, 0.3f);
+							gui::text(vg, font, x + 2.f, ly + 4.6f, c, 5.0f, gui::TXT, NVG_ALIGN_LEFT, 0.3f);
 					}
 				}
 			}
@@ -2429,7 +2692,7 @@ struct Display : Widget {
 		} else
 			line = "FOLLOW · 2 BARS · GROOVE · 96 → 92 BPM";
 		Rect tr = toggleRect();
-		nvgScissor(vg, x0, y0, tr.pos.x - x0 - 2, h);
+		nvgScissor(vg, x0, y0, tr.pos.x - 2 * (mm2px(5.4f) + mm2px(0.6f)) - x0 - 2, h); // (PART ◀ ▶ left of BEAT / BAR)
 		gui::text(vg, font, x0 + 3, y0 + h - 2.2f, upper(line), 5.2f, gui::DIM, NVG_ALIGN_LEFT, 0.5f);
 		nvgResetScissor(vg);
 		// ---- BEAT / BAR
@@ -2437,9 +2700,9 @@ struct Display : Widget {
 			bool bar = module ? module->posBar.load() : true;
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, tr.pos.x, tr.pos.y, tr.size.x, tr.size.y, mm2px(0.6f));
-			nvgFillColor(vg, nvgRGB(0x15, 0x17, 0x1c));
+			nvgFillColor(vg, nvgRGB(0x2a, 0x29, 0x28));
 			nvgFill(vg);
-			nvgStrokeColor(vg, nvgRGB(0x2c, 0x2e, 0x36));
+			nvgStrokeColor(vg, nvgRGB(0x55, 0x53, 0x4f));
 			nvgStrokeWidth(vg, 0.6f);
 			nvgStroke(vg);
 			float hw = tr.size.x / 2;
@@ -2484,6 +2747,55 @@ struct Display : Widget {
 	}
 };
 
+/** 2.35: PART ◀ / PART ▶ in the display, left of BEAT / BAR: a part back / on (momentary; MIDI-MAP can take them). */
+struct PartBtn : ParamWidget {
+	bool fwd = true;
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && getParamQuantity()) {
+			if (e.action == GLFW_PRESS)
+				getParamQuantity()->setValue(1.f), e.consume(this);
+			else if (e.action == GLFW_RELEASE)
+				getParamQuantity()->setValue(0.f);
+			return;
+		}
+		ParamWidget::onButton(e);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (getParamQuantity())
+			getParamQuantity()->setValue(0.f);
+	}
+	void draw(const DrawArgs& args) override {}
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer != 1)
+			return;
+		NVGcontext* vg = args.vg;
+		bool on = getParamQuantity() && getParamQuantity()->getValue() > 0.5f;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, mm2px(0.6f));
+		nvgFillColor(vg, on ? ACC : nvgRGB(0x2a, 0x29, 0x28));
+		nvgFill(vg);
+		nvgStrokeColor(vg, nvgRGB(0x55, 0x53, 0x4f));
+		nvgStrokeWidth(vg, 0.6f);
+		nvgStroke(vg);
+		// a triangle and a bar: ◀| or |▶
+		float cx = box.size.x / 2, cy = box.size.y / 2, s = box.size.y * 0.28f;
+		nvgBeginPath(vg);
+		if (fwd) {
+			nvgMoveTo(vg, cx - s * 0.9f, cy - s);
+			nvgLineTo(vg, cx + s * 0.6f, cy);
+			nvgLineTo(vg, cx - s * 0.9f, cy + s);
+			nvgRect(vg, cx + s * 0.7f, cy - s, s * 0.35f, 2 * s);
+		} else {
+			nvgMoveTo(vg, cx + s * 0.9f, cy - s);
+			nvgLineTo(vg, cx - s * 0.6f, cy);
+			nvgLineTo(vg, cx + s * 0.9f, cy + s);
+			nvgRect(vg, cx - s * 1.05f, cy - s, s * 0.35f, 2 * s);
+		}
+		nvgFillColor(vg, on ? nvgRGB(0x0b, 0x0c, 0x0f) : gui::TXT);
+		nvgFill(vg);
+	}
+};
+
 /** A selection field: the choice, and its title on the right if both fit (else only the choice). */
 struct KField : genra_look::ParamField {
 	void drawLayer(const DrawArgs& args, int layer) override {
@@ -2524,47 +2836,65 @@ struct FolderField : OpaqueWidget {
 		std::lock_guard<std::mutex> lq(module->qmx);
 		return module->folder;
 	}
+	std::string chosen() {
+		if (!module)
+			return "";
+		std::lock_guard<std::mutex> lq(module->qmx);
+		return module->pickDir;
+	}
 	void set(const std::string& f) {
 		if (!module)
 			return;
 		std::lock_guard<std::mutex> lq(module->qmx);
 		module->folder = f;
+		module->pickDir.clear(); // back to the crate (the local folder)
 	}
 	static std::string shown(const std::string& f) {
 		if (f.empty())
 			return "ALL";
-		std::string s = f;
-		size_t i = s.find('/');
-		if (i != std::string::npos)
-			s = s.substr(i + 1); // the second level: its own name
-		return upper(s);
+		size_t i = f.rfind('/');
+		return upper(i == std::string::npos ? f : f.substr(i + 1)); // the deepest level: its own name
+	}
+	/** One level of the menu (2.35: as deep as the folders go): "All of …" first, then the folders below `top`. */
+	static void level(Menu* menu, FolderField* ff, std::shared_ptr<const std::vector<std::string>> flp, size_t from, size_t to,
+	                  const std::string& top) {
+		const std::vector<std::string>& fl = *flp;
+		std::string pre = top.empty() ? "" : top + "/";
+		if (!top.empty())
+			menu->addChild(createCheckMenuItem("All of " + top.substr(top.rfind('/') == std::string::npos ? 0 : top.rfind('/') + 1),
+			                                   "", [=]() { return ff->chosen().empty() && ff->cur() == top; }, [=]() { ff->set(top); }));
+		for (size_t i = from; i < to; i++) {
+			const std::string& f = fl[i];
+			if (f.compare(0, pre.size(), pre) != 0 || f.find('/', pre.size()) != std::string::npos)
+				continue; // not a child of `top`
+			size_t j = i + 1; // its own folders follow it (sorted)
+			while (j < to && fl[j].compare(0, f.size() + 1, f + "/") == 0)
+				j++;
+			std::string name = f.substr(pre.size());
+			if (j == i + 1)
+				menu->addChild(createCheckMenuItem(name, "", [=]() { return ff->chosen().empty() && ff->cur() == f; }, [=]() { ff->set(f); }));
+			else {
+				std::string fc = f;
+				menu->addChild(createSubmenuItem(name, ff->cur().compare(0, f.size(), f) == 0 && ff->chosen().empty() ? CHECKMARK_STRING : "",
+				                                 [=](Menu* sub) { level(sub, ff, flp, i + 1, j, fc); }));
+			}
+		}
 	}
 	void onButton(const ButtonEvent& e) override {
-		if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT && module) {
+		if (e.action == GLFW_PRESS && (e.button == GLFW_MOUSE_BUTTON_LEFT || e.button == GLFW_MOUSE_BUTTON_RIGHT) && module) {
 			Kiste* m = module;
 			Menu* menu = createMenu();
 			menu->addChild(createMenuLabel("FOLDER (a part of the local folder)"));
-			menu->addChild(createCheckMenuItem("All", "", [=]() { return cur().empty(); }, [=]() { set(""); }));
-			std::vector<std::string> fl = m->local.folders();
-			if (fl.empty())
+			menu->addChild(createCheckMenuItem("All", "", [=]() { return chosen().empty() && cur().empty(); }, [=]() { set(""); }));
+			auto fl = std::make_shared<const std::vector<std::string>>(m->local.folders());
+			if (fl->empty())
 				menu->addChild(createMenuLabel(m->localDir.empty() ? "No local folder (right-click › Local folder)" : "No folders yet"));
-			// the first level; the second in a submenu
-			for (size_t i = 0; i < fl.size(); i++) {
-				const std::string top = fl[i];
-				if (top.find('/') != std::string::npos)
-					continue;
-				std::vector<std::string> subs;
-				for (size_t j = i + 1; j < fl.size() && fl[j].compare(0, top.size() + 1, top + "/") == 0; j++)
-					subs.push_back(fl[j]);
-				if (subs.empty())
-					menu->addChild(createCheckMenuItem(top, "", [=]() { return cur() == top; }, [=]() { set(top); }));
-				else
-					menu->addChild(createSubmenuItem(top, cur().compare(0, top.size(), top) == 0 ? CHECKMARK_STRING : "", [=](Menu* sub) {
-						sub->addChild(createCheckMenuItem("All of " + top, "", [=]() { return cur() == top; }, [=]() { set(top); }));
-						for (const std::string& sf : subs)
-							sub->addChild(createCheckMenuItem(sf.substr(top.size() + 1), "", [=]() { return cur() == sf; }, [=]() { set(sf); }));
-					}));
-			}
+			level(menu, this, fl, 0, fl->size(), "");
+			menu->addChild(new MenuSeparator);
+			std::string pd = chosen();
+			if (!pd.empty())
+				menu->addChild(createCheckMenuItem("Only " + system::getFilename(pd), "", []() { return true; }, []() {}));
+			menu->addChild(createMenuItem("Dig only in a folder …", "any folder, e.g. an album", [=]() { m->choosePickDir(); }));
 			e.consume(this);
 			return;
 		}
@@ -2588,8 +2918,10 @@ struct FolderField : OpaqueWidget {
 	}
 	void draw(const DrawArgs& args) override {}
 	void drawLayer(const DrawArgs& args, int layer) override {
-		if (layer == 1)
-			KField::drawField(args.vg, box.size, shown(cur()), "FOLDER");
+		if (layer == 1) {
+			std::string pd = chosen();
+			KField::drawField(args.vg, box.size, pd.empty() ? shown(cur()) : upper(system::getFilename(pd)), pd.empty() ? "FOLDER" : "ONLY");
+		}
 		OpaqueWidget::drawLayer(args, layer);
 	}
 };
@@ -2606,19 +2938,21 @@ struct Tabs : ParamWidget {
 		// the frame (covers the field drawn on the panel)
 		nvgBeginPath(vg);
 		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, mm2px(0.9f));
-		nvgFillColor(vg, nvgRGB(0x0b, 0x0c, 0x0f));
+		nvgFillColor(vg, nvgRGB(0x3b, 0x3a, 0x38)); // graphite (dark look: its own dark grey)
 		nvgFill(vg);
+		// the chosen one: CHOP's red in the light look, KISTE's turquoise in the dark one (sketch 12)
+		NVGcolor onC = palette::pick(ACC, nvgRGB(0xc8, 0x31, 0x2b));
 		for (int i = 0; i < n; i++) {
 			bool on = i == sel;
-			nvgBeginPath(vg);
-			nvgRoundedRect(vg, i * seg + pad, pad, seg - 2 * pad, box.size.y - 2 * pad, mm2px(1.f));
-			nvgFillColor(vg, on ? ACC : nvgRGB(0x15, 0x17, 0x1c));
-			nvgFill(vg);
-			nvgStrokeColor(vg, on ? ACC : nvgRGB(0x2c, 0x2e, 0x36));
-			nvgStrokeWidth(vg, mm2px(0.25f));
-			nvgStroke(vg);
-			gui::text(vg, font, i * seg + seg / 2, box.size.y / 2 + mm2px(0.6f), names[i], mm2px(1.9f),
-			          on ? nvgRGB(0x0b, 0x0c, 0x0f) : gui::TXT, NVG_ALIGN_CENTER, mm2px(0.3f));
+			if (on) {
+				nvgBeginPath(vg);
+				nvgRoundedRect(vg, i * seg + pad, pad, seg - 2 * pad, box.size.y - 2 * pad, mm2px(1.f));
+				nvgFillColor(vg, onC);
+				nvgFill(vg);
+			}
+			gui::text(vg, font, i * seg + seg / 2, box.size.y / 2 + mm2px(0.65f), names[i], mm2px(1.8f),
+			          on ? palette::pick(nvgRGB(0x0b, 0x0c, 0x0f), nvgRGB(0xec, 0xe7, 0xda)) : gui::TXT, NVG_ALIGN_CENTER,
+			          mm2px(0.25f));
 		}
 	}
 	void onButton(const ButtonEvent& e) override {
@@ -2705,6 +3039,20 @@ struct StemMute : VCVLightBezelLatch<gui::AccentLight<0x2e, 0xc4, 0xb6>> {
 };
 
 struct KisteWidget : ModuleWidget {
+	/** 2.35: a song dropped on KISTE plays at once; a folder dropped: KISTE digs only there. */
+	void onPathDrop(const PathDropEvent& e) override {
+		Kiste* m = dynamic_cast<Kiste*>(module);
+		if (m && !e.paths.empty()) {
+			const std::string& f = e.paths[0];
+			if (system::isDirectory(f))
+				m->usePickDir(f);
+			else if (isAudioFile(f))
+				m->dropSong(f);
+			e.consume(this);
+			return;
+		}
+		ModuleWidget::onPathDrop(e);
+	}
 	KisteWidget(Kiste* module) {
 		setModule(module);
 		setPanel(createPanel(asset::plugin(pluginInstance, "res/Kiste.svg")));
@@ -2719,6 +3067,17 @@ struct KisteWidget : ModuleWidget {
 		d->screen = Rect(mm2px(Vec(L::SCREEN[0] - L::DISPLAY[0], L::SCREEN[1] - L::DISPLAY[1])), mm2px(Vec(L::SCREEN[2], L::SCREEN[3])));
 		d->info = Rect(mm2px(Vec(L::INFO[0] - L::DISPLAY[0], L::INFO[1] - L::DISPLAY[1])), mm2px(Vec(L::INFO[2], L::INFO[3])));
 		addChild(d);
+		{ // 2.35: PART ◀ / PART ▶, left of BEAT / BAR
+			Rect tr = d->toggleRect();
+			float bw = mm2px(5.4f), gap = mm2px(0.6f);
+			for (int k = 0; k < 2; k++) {
+				PartBtn* b = createParam<PartBtn>(Vec(), module, k ? Kiste::PARTNEXT_PARAM : Kiste::PARTPREV_PARAM);
+				b->fwd = k == 1;
+				b->box.pos = d->box.pos + Vec(tr.pos.x - (2 - k) * (bw + gap), tr.pos.y);
+				b->box.size = Vec(bw, tr.size.y);
+				addParam(b);
+			}
+		}
 
 		genra_look::PickField* pf = createWidget<genra_look::PickField>(Vec());
 		box(pf, L::PRESETF);
@@ -2857,6 +3216,17 @@ struct KisteWidget : ModuleWidget {
 			m->online = v;
 			m->saveSettings();
 		}));
+		{ // 2.35: dig only in one folder (any, e.g. an album), without adding it to the local folder's index
+			std::string pd;
+			{
+				std::lock_guard<std::mutex> lq(m->qmx);
+				pd = m->pickDir;
+			}
+			menu->addChild(createMenuItem("Dig only in a folder …", pd.empty() ? "" : system::getFilename(pd), [=]() { m->choosePickDir(); }));
+			if (!pd.empty())
+				menu->addChild(createMenuItem("Back to the whole crate", "", [=]() { m->usePickDir(""); }));
+			menu->addChild(createMenuLabel("Or drop a song (MP3, WAV, FLAC) or a folder on KISTE"));
+		}
 		menu->addChild(createSubmenuItem("Local folder", m->localDir.empty() ? "not chosen" : system::getFilename(m->localDir), [=](Menu* sub) {
 			sub->addChild(createMenuItem("Choose a folder …", "", [=]() {
 				char* p = osdialog_file(OSDIALOG_OPEN_DIR, m->localDir.empty() ? nullptr : m->localDir.c_str(), nullptr, nullptr);
@@ -2936,4 +3306,5 @@ struct KisteWidget : ModuleWidget {
 
 } // namespace kiste
 
-Model* modelKiste = createModel<kiste::Kiste, kiste::KisteWidget>("Kiste");
+// 2.35 (sketch 12): with the look (right-click › Look: Auto / Light / Dark), as the other modules of GENRA CHOP
+Model* modelKiste = genraModel<kiste::Kiste, kiste::KisteWidget>("Kiste");

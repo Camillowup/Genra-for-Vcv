@@ -64,7 +64,7 @@ struct LocalIndex {
 	void start(const std::string& dir, bool fresh);
 	void halt();
 	bool pick(const Query& q, std::mt19937& rng, std::string& path, int& loosen);
-	/** The folders below the root that hold music, one and two levels deep ("Punk", "Punk/UK"), sorted. */
+	/** The folders below the root that hold music, every level ("Punk", "Punk/UK", "Punk/UK/The Clash"), sorted. */
 	std::vector<std::string> folders();
 	~LocalIndex() { halt(); }
 

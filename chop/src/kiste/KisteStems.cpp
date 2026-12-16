@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <exception>
 #include <thread>
+#include <algorithm>
 
 namespace kiste {
 namespace stems {
@@ -109,7 +110,7 @@ bool separate(const Models& m, const std::vector<float>& L, const std::vector<fl
 	Eigen::MatrixXf audio(2, (Eigen::Index) n44);
 	for (size_t i = 0; i < n44; i++)
 		audio(0, (Eigen::Index) i) = l44[i], audio(1, (Eigen::Index) i) = r44[i];
-	// the four models side by side (one thread each, if there are cores enough)
+	// the four models side by side (one thread each, if there are cores enough; their chunks in threads too)
 	std::atomic<float> part[NUM_STEMS];
 	for (auto& p : part)
 		p = 0.f;
@@ -140,6 +141,9 @@ bool separate(const Models& m, const std::vector<float>& L, const std::vector<fl
 		}
 	};
 	unsigned cores = std::thread::hardware_concurrency();
+	// 2.35: all cores (one left for Rack's audio): the four models side by side, and each model's chunks in threads
+	int use = std::max(1, (int) cores - 1);
+	demucscpp::split_threads = cores >= 4 ? std::max(1, use / NUM_STEMS) : use;
 	if (cores >= 4) {
 		std::vector<std::thread> th;
 		for (int i = 0; i < NUM_STEMS; i++)

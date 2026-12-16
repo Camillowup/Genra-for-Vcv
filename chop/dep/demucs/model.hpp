@@ -13,6 +13,9 @@
 
 namespace demucscpp
 {
+// KISTE: threads for the chunks of one model (model_apply.cpp; 1: as upstream)
+extern int split_threads;
+
 
 // Define a type for your callback function
 using ProgressCallback = std::function<void(float, const std::string &)>;

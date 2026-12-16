@@ -209,6 +209,10 @@ no file dialog, into the MIDI folder shared by all GENRA modules), MIDI input, c
   and takes the entry after 0.3 s of rest; the pads and the song row of the page SONG can be learned too.
 - **MAP-X CHOP:** up to four controllers with ready-made maps for GENRA CHOP (Akai MIDImix, Launchpad X, MPK mini,
   APC mini), LEARN for any other, Ableton Link. MAP-X CHOP also works with GENRA TECHNO (its own package first).
+  The two Launchpad Minis: the right column is the page (STEPS, SPUREN, SONG, BREAK, **KISTE**). KISTE's page, from
+  the bottom: PART ◀ ▶, NEXT, LOOP, BACK, KEEP, REVERSE, SPLIT STEMS · PADS 1–4 and MUTE of the four stems (only once
+  split) · PADS 5–8, Follow KISTE LOOP / HARMONY / OFF, RECEIVE LOOP · BARS FOLLOW / 1 / 2 / 4 / PART, KILL LOW / MID /
+  HIGH · SYNC and the tempo reading · FIND; the top two rows are free.
 - **MIDI learn of its own** (GENRA CHOP): right-click the module › *MIDI control* › Controller 1–3, then right-click a
   control › *MIDI learn*. Absolute CC or endless encoders (auto-detected); stored per controller on this computer
   (`<Rack user folder>/Genra/chop-midi-map.json`); *Mappings*, *Export mappings*, *Import mappings…* in the menu. A note
@@ -565,7 +569,7 @@ Hide name, Blink with its track, Width. Copy name and colour to another BLANK wi
 
 ## KISTE: the crate digger (51 HP)
 
-**KISTE** – a crate digger for VCV Rack in the GENRA look (51 HP). Press NEXT and KISTE pulls a record, finds a good
+**KISTE** – a crate digger for VCV Rack in GENRA CHOP's look (51 HP; right-click › Look: Auto / Light / Dark). Press NEXT and KISTE pulls a record, finds a good
 loop of 1, 2 or 4 bars (or a whole part of the song) and plays it in time. Inspired by the plugin DIG by Ramzoid.
 
 ![KISTE](docs/panels/kiste.png)
@@ -581,13 +585,22 @@ need it taken from GENRA CHOP; its settings, folder indexes and the stem model (
 - **LOCAL** – your own music folder (right-click › *Local folder*). It is scanned once in the background; a scan that
   stopped goes on where it was. Genre and year come from the MP3 tags (ID3), else from folder and file names. Each
   folder keeps its own index, so switching back to one chosen before needs no scan. **FOLDER** (in SEARCH) picks a part
-  of it (one or two levels deep, e.g. `Punk` or `Punk/UK`) without a new scan.
+  of it, as deep as your folders go (e.g. `Hip-Hop` › `USA` › an artist › an album; each level with *All of …* on
+  top), without a new scan.
+- **One folder only:** right-click › *Dig only in a folder …* (or the FOLDER menu): any folder, e.g. one album; KISTE
+  digs only there and does not add it to the index. *Back to the whole crate* (or any FOLDER entry) ends it.
+- **Drop a song** (MP3, WAV, FLAC) on KISTE: it plays exactly that song at once (as NEXT). Drop a folder: KISTE digs
+  only there.
 - **BOTH** – either; if one finds nothing, the other.
 - Nothing matches GENRE and DECADE: the filter opens (first the decade, then the genre) and the display says so.
 - The next record is fetched in the background, so NEXT is quick. **KEEP** copies the record into the keep folder
   (default `D:\Samples\KISTE`); kept records count as part of LOCAL (not the WAV loops in `Loops`).
 
 ### Panel
+- **Display** – on top the loop (its wave, or the four stems, with the chords and the play line; to look at), below the
+  whole record with its parts as tiles (A, B, C …; the one playing lit) and the loop's place. **Click in the record**:
+  the loop there, with BARS = PART the part clicked. **◀ ▶** (bottom right, left of BEAT / BAR): PART back / on, also
+  for MIDI-MAP and MAP-X.
 - **DIG** – NEXT (new record), LOOP (another place in the same record), BACK (one step back), KEEP.
   **POSITION** moves the loop through the song, its length kept (on beats or bars: the BEAT / BAR button in the
   display; with PART from part to part). **BARS**: FOLLOW / 1 / 2 / 4 / PART (a whole part of the song: verse,
@@ -604,7 +617,8 @@ need it taken from GENRA CHOP; its settings, folder indexes and the stem model (
   now*) splits the loop playing with Demucs v4 (fine-tuned) in the background; the display shows the progress, then the
   loop as four lanes. The model (~340 MB) is downloaded once: right-click › *Download the stem model*. Split loops stay
   for BACK (the last 10) and on the pads (with the patch). Right-click a MUTE: save that stem as WAV; the module: all
-  four (`KEEP\Stems`).
+  four (`KEEP\Stems`). Splitting uses all cores but one (the four models side by side, each model's pieces in
+  threads).
 - **EQ** – a DJ isolator: LOW / MID / HIGH (left: gone, middle: flat, right: +6 dB) with KILL buttons and gate inputs.
 - **COLOR** – FILTER (DJ: left low pass, right high pass, middle off), DRIVE (tape), CRUSH (MPC60 … SP-1200 … broken),
   PUNCH (compressor).

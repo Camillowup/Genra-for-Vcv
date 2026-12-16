@@ -1,3 +1,7 @@
+#include <atomic>
+#include <exception>
+#include <mutex>
+#include <thread>
 #include "crosstransformer.hpp"
 #include "dsp.hpp"
 #include "encdec.hpp"
@@ -56,6 +60,9 @@ static Eigen::Tensor3dXf segment_inference(
     int segment_sample, struct demucscpp::demucs_segment_buffers &buffers,
     struct demucscpp::stft_buffers &stft_buf, demucscpp::ProgressCallback cb,
     float current_progress, float segment_progress);
+
+// KISTE: threads for the chunks of one model (1: as upstream)
+int demucscpp::split_threads = 1;
 
 Eigen::Tensor3dXf demucscpp::demucs_inference(const struct demucs_model &model,
                                               const Eigen::MatrixXf &audio,
@@ -186,20 +193,74 @@ split_inference(const struct demucscpp::demucs_model &model,
     float increment_per_chunk = 1.0f / (float)total_chunks;
     float inference_progress = 0.0f;
 
+    // KISTE: the chunks side by side (demucscpp::split_threads threads, each with its own buffers); then added in order
+    std::vector<int> offsets;
     for (int offset = 0; offset < length; offset += stride_samples)
+        offsets.push_back(offset);
+    int nc = (int)offsets.size();
+    std::vector<Eigen::Tensor3dXf> outs(nc);
+    int nt = std::max(1, std::min(nc, demucscpp::split_threads));
+    auto chunkAt = [&](int c) {
+        int chunk_end = std::min(segment_samples, length - offsets[c]);
+        Eigen::MatrixXf chunk = full_audio.block(0, offsets[c], 2, chunk_end);
+        return chunk;
+    };
+    if (nt <= 1)
     {
-        // create a chunk of the padded_full_audio
-        int chunk_end = std::min(segment_samples, length - offset);
-        Eigen::MatrixXf chunk = full_audio.block(0, offset, 2, chunk_end);
-        int chunk_length = chunk.cols();
+        for (int c = 0; c < nc; c++)
+        {
+            Eigen::MatrixXf chunk = chunkAt(c);
+            outs[c] = segment_inference(model, chunk, segment_samples, buffers,
+                                        stft_buf, cb, inference_progress,
+                                        increment_per_chunk);
+            inference_progress += increment_per_chunk;
+        }
+    }
+    else
+    {
+        std::atomic<int> next{0};
+        std::exception_ptr ep;
+        std::mutex em;
+        auto work = [&]() {
+            struct demucscpp::demucs_segment_buffers b(2, segment_samples,
+                                                       nb_out_sources);
+            struct demucscpp::stft_buffers s(b.padded_segment_samples);
+            for (;;)
+            {
+                int c = next++;
+                if (c >= nc)
+                    break;
+                try
+                {
+                    Eigen::MatrixXf chunk = chunkAt(c);
+                    outs[c] = segment_inference(model, chunk, segment_samples,
+                                                b, s, cb,
+                                                c * increment_per_chunk,
+                                                increment_per_chunk);
+                }
+                catch (...)
+                {
+                    std::lock_guard<std::mutex> lk(em);
+                    if (!ep)
+                        ep = std::current_exception();
+                    next = nc;
+                }
+            }
+        };
+        std::vector<std::thread> th;
+        for (int k = 0; k < nt; k++)
+            th.emplace_back(work);
+        for (auto &x : th)
+            x.join();
+        if (ep)
+            std::rethrow_exception(ep);
+    }
 
-        std::cout << "2., apply model w/ split, offset: " << offset
-                  << ", chunk shape: (" << chunk.rows() << ", " << chunk.cols()
-                  << ")" << std::endl;
-
-        Eigen::Tensor3dXf chunk_out =
-            segment_inference(model, chunk, segment_samples, buffers, stft_buf,
-                              cb, inference_progress, increment_per_chunk);
+    for (int c = 0; c < nc; c++)
+    {
+        int offset = offsets[c];
+        Eigen::Tensor3dXf &chunk_out = outs[c];
+        int chunk_length = std::min(segment_samples, length - offset);
 
         // add the weighted chunk to the output
         // out[..., offset:offset + segment] += (weight[:chunk_length] *
@@ -230,8 +291,6 @@ split_inference(const struct demucscpp::demucs_model &model,
             }
             sum_weight(offset + k) += weight(k % chunk_length);
         }
-
-        inference_progress += increment_per_chunk;
     }
 
     for (int i = 0; i < nb_out_sources; ++i)

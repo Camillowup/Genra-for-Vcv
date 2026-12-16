@@ -3,6 +3,25 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.35.0 (16 Dec 2026, test build, no release)
+- **KISTE in GENRA CHOP's look** (sketch 12): light (cream, graphite bands, the Akai red; GENRA | KISTE) and dark
+  (KISTE | GENRA CHOP, turquoise); right-click › **Look** as on the other modules. Every printed text at least 1.8 mm,
+  the labels under knobs, buttons and jacks 2.0 mm. The mute gate jacks are called M DR, M BS, M VO, M OT.
+- KISTE's **display turned round**: on top the loop (wave or the four stems, chords, play line; to look at), below the
+  whole record with its parts as tiles (the one playing lit) in the larger area: click there.
+- KISTE: **PART ◀ / PART ▶** in the display (left of BEAT / BAR): a part back / on; mappable (MIDI-MAP, MAP-X).
+- KISTE: **FOLDER as deep as the folders go** (genre › region › artist › album …, each level with *All of …*);
+  **Dig only in a folder …** (right-click or the FOLDER menu: any folder, e.g. an album, not added to the index);
+  **drop a song** (MP3, WAV, FLAC) on KISTE and it plays at once; drop a folder and KISTE digs only there.
+- KISTE: the **stems use all cores** but one (the four models side by side, and each model's pieces in threads; the
+  same model htdemucs_ft).
+- **MAP-X: KISTE's page on the Launchpad Minis** (the 5th key of the page column; sketch Project-2501
+  entwuerfe/mapx/minis_kiste_seite3.png, from the bottom): navigation, pads and stem mutes (only once split, SPLIT
+  STEMS splits), pads and Follow KISTE / RECEIVE (GENRA CHOP), BARS and KILL, SYNC and the tempo reading, FIND.
+- **BEBEN in GENRA CHOP's look**: light (cream, graphite, only the bass green) and dark; no colour per layer any more,
+  only the green. The font rule as on KISTE; for that BEBEN is **44 HP** (was 33): in an old patch move the module
+  next to it if they overlap.
+
 ### GENRA CHOP 2.34.0 (16 Dec 2026, test build, no release)
 - **KISTE** (the crate digger, 51 HP) is now a module of GENRA CHOP (it was the test plugin GENRA Kiste 2.3.0): a record
   from the Internet Archive or your music folder, a loop in time (FIND, BARS / PART, POSITION, AUTO / ½ / ×2, REVERSE),

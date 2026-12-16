@@ -37,6 +37,7 @@
 #include "../schlag/SchlagDraw.hpp"
 #include "../gridx/GridX.hpp"
 #include "../core/MidiCycle.hpp"
+#include "../core/KisteGrid.hpp"
 #include "../core/BreakGrid.hpp"
 #include <osdialog.h>
 #include <algorithm>
@@ -339,8 +340,9 @@ static std::vector<PEntry> technoTable() {
  * the notes count from 36 at the bottom left, 8 per row (row r, column c: 36 + 8 r + c). */
 static int16_t lpx(int ch, int row, int col) { return (int16_t) (ch * 128 + 36 + 8 * row + col); }
 static void addMini(std::vector<PEntry>& t);
-enum MiniPage { MP_STEPS, MP_SPUREN, MP_SONG, MP_BREAK, NUM_MINI_PAGES };
-static const uint8_t MINI_PAGE_COL[NUM_MINI_PAGES] = {5, 9, 45, 49};
+// 16 Dec 2026: the 5th page KISTE (GENRA CHOP's crate digger; sketch Project-2501 entwuerfe/mapx/minis_kiste_seite3.png)
+enum MiniPage { MP_STEPS, MP_SPUREN, MP_SONG, MP_BREAK, MP_KISTE, NUM_MINI_PAGES };
+static const uint8_t MINI_PAGE_COL[NUM_MINI_PAGES] = {5, 9, 45, 49, 37};
 /** A Mini's pad on SPUREN / SONG: the map's number (page 1 or 2 × 128 + the Programmer note 11..88). */
 static int16_t miniMapNum(int page, int note) { return (int16_t) (page * 128 + note); }
 
@@ -1085,7 +1087,7 @@ struct MapX : Module {
 			int nn = msg.bytes[1];
 			int pg = lpmPg[d].load(std::memory_order_relaxed);
 			bool pad = hi != 0xb && lpxCell(nn) >= 0;
-			if (hi == 0xb && nn % 10 == 9 && nn >= 59 && nn <= 89) { // the right column's top four: the page
+			if (hi == 0xb && nn % 10 == 9 && nn >= 89 - 10 * (NUM_MINI_PAGES - 1) && nn <= 89) { // the right column's top keys: the page
 				if (on)
 					lpmPg[d].store((89 - nn) / 10);
 				return;
@@ -1093,6 +1095,11 @@ struct MapX : Module {
 			if (pad && pg == MP_BREAK) { // BREAK PERFORM, as on the Launchpad's Custom 3
 				if (breakgrid::Host* bh = breakgrid::Registry::get().first())
 					bh->push(lpxCell(nn), on ? msg.bytes[2] : 0);
+				return;
+			}
+			if (pad && pg == MP_KISTE) { // 16 Dec 2026: KISTE (bottom to top: navigation, pads and stems, …)
+				if (kistegrid::Host* kh = kistegrid::Registry::get().first())
+					kh->push(lpxCell(nn), on ? std::max(1, (int) msg.bytes[2]) : 0);
 				return;
 			}
 			if (pad && (pg == MP_SPUREN || pg == MP_SONG))
@@ -1951,6 +1958,10 @@ struct MapX : Module {
 			breakgrid::Host* bh = breakgrid::Registry::get().first();
 			for (int cell = 0; cell < 64; cell++)
 				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), bh ? bh->colour(cell) : 0, full);
+		} else if (pg == MP_KISTE) { // KISTE's page in its colours (KISTE says them; none in the rack: dark)
+			kistegrid::Host* kh = kistegrid::Registry::get().first();
+			for (int cell = 0; cell < 64; cell++)
+				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), kh ? kh->colour(cell) : 0, full);
 		} else { // SPUREN / SONG: the Launchpad's Custom 1 / 2 (13 Dec 2026: own colours, sketches minis_farben.png, mini_song.png)
 			gx::Host* hs = pg == MP_SONG ? gridHost() : nullptr;
 			for (int cell = 0; cell < 64; cell++)
@@ -1987,7 +1998,7 @@ struct MapX : Module {
 			}
 			led(d, 0xb0, (uint8_t) (91 + b), col, full);
 		}
-		// the right column: the page (the top four), the rest dark
+		// the right column: the page (the top five), the rest dark
 		for (int row = 0; row < 8; row++) {
 			uint8_t col = 0;
 			if (row < NUM_MINI_PAGES)
@@ -3431,7 +3442,7 @@ struct MapXWidget : ModuleWidget {
 		menu->addChild(createMenuLabel("(Custom 4: SCHLAG DRAW's steps). MPK mini: knobs CC 70-77 = SCHLAG RANDOM."));
 		menu->addChild(createMenuLabel("APC mini mk2: in its normal (session) mode, not Note or Drum."));
 		menu->addChild(new MenuSeparator);
-		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): right column = page (STEPS, SPUREN, SONG, BREAK)"));
+		menu->addChild(createMenuLabel("Launchpad Mini mk3 (two): right column = page (STEPS, SPUREN, SONG, BREAK, KISTE)"));
 		menu->addChild(createBoolPtrMenuItem("Swap the Minis (the other one is steps 1-8)", "", &m->miniSwap));
 		menu->addChild(createMenuLabel("Minis in Programmer mode: hold Session, tap the orange button (after every power-on)"));
 		menu->addChild(createMenuItem("Minis: Programmer mode by SysEx (test)", "", [=]() {

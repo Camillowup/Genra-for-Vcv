@@ -1351,8 +1351,19 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 	}
 
 	void step() override {
-		if (GenraChop* fm = dynamic_cast<GenraChop*>(module))
+		if (GenraChop* fm = dynamic_cast<GenraChop*>(module)) {
+			// 2.35: the Minis' page KISTE (MAP-X): Follow KISTE and RECEIVE from the pads
+			kistebus::Pub& kb = kistebus::pub();
+			int fr = kb.followReq.exchange(-1);
+			if (fr >= 0) {
+				fm->followKiste = clamp(fr, 0, 2);
+				fm->kisteLoopSeen = fm->kisteFileSeen = 0; // (takes the loop now)
+			}
+			if (kb.receiveReq.exchange(0))
+				receiveKiste(fm);
+			kb.followNow = fm->followKiste;
 			followKiste(fm);
+		}
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (GenraChop* mm = dynamic_cast<GenraChop*>(module))
 			{

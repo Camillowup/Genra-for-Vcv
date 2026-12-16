@@ -667,8 +667,9 @@ struct FxLabels : TransparentWidget {
 		int e = module ? clamp((int) std::round(module->params[FX_EFFECT + slot].getValue()), 0, NUM_EFFECTS - 1)
 		               : (int) (slot == 0 ? E_DRIVE : slot == 1 ? E_EQ : slot == 2 ? E_MOD : E_DYN);
 		for (int k = 0; k < 4; k++)
-			gui::text(args.vg, gui::boldFont(), xs[k], box.size.y / 2 + 1.8f, KNOB_NAMES[e][k], 4.6f, gui::TXT,
-			          NVG_ALIGN_CENTER, 0.5f);
+			// 2.35 (GENRA CHOP): 2.0 mm as every label under a knob; dark ink on the light (RETRO) panel
+			gui::text(args.vg, gui::boldFont(), xs[k], box.size.y / 2 + mm2px(0.72f), KNOB_NAMES[e][k], mm2px(2.0f),
+			          palette::pick(gui::TXT, nvgRGB(0x3b, 0x3a, 0x37)), NVG_ALIGN_CENTER, mm2px(0.15f));
 	}
 };
 

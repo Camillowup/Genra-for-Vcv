@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""The panel of KISTE (the crate digger, GENRA Test) in the GENRA look (tools/gpanel.py). 2.3: sketch 10 without SAVE and
-BEST (Project-2501/entwuerfe/kiste/kiste_entwurf10.png; Bastian 15.12.2026: save by right-click, only the best model):
-STEMS (DRUMS, BASS, VOCAL, OTHER: level + MUTE), mute gates M DRUM .. M OTH, an output per stem. Sketch 11 (16.12.):
-NEXT on a plate of its own, a line after it, LOOP / BACK / KEEP on a tray. Before: sketch 9.
+"""The panel of KISTE (the crate digger, GENRA CHOP since 16 Dec 2026). 2.35 (sketch 12, approved 16 Dec 2026): GENRA CHOP's
+looks through choplook.py - light (RETRO: cream, graphite bands, Akai red; header GENRA | KISTE) and dark (GENRA's dark,
+header KISTE | GENRA CHOP, turquoise) - with the font rule (at least 1.8 mm, labels under knobs, buttons and jacks 2.0 mm);
+in the display the loop on top and the whole record with its parts below (the module draws both). Both looks have the
+same layout. Before: sketch 11 (dark only).
 
-Usage:  kiste_panel.py real           -> res/Kiste.svg (text as paths) + src/kiste/KisteLayout.hpp (mm)
-        kiste_panel.py preview OUT.png
+Usage:  kiste_panel.py real           -> res/Kiste.svg, res/dark/Kiste.svg (text as paths) + src/kiste/KisteLayout.hpp
+        kiste_panel.py preview OUT.png        (KDARK=1: the dark look)
 """
+
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpanel  # noqa: E402
+import choplook  # noqa: E402
 from gpanel import TXT, DIM  # noqa: E402,F401
 
-ACC = "#2ec4b6"
+ACC = "#2ec4b6"  # KISTE's colour, in the display
 SPEC = dict(
-    name="KISTE", sub="GENRA · CRATE DIGGER", subshort="CRATE DIGGER", acc=ACC, preset="01  SOUL 70S", screen=160,
+    name="KISTE" if choplook.DARKLOOK else "GENRA", sub="", subshort="", acc=ACC if choplook.DARKLOOK else choplook.RED, preset="01  SOUL 70S", screen=160,
     rows=[
         [dict(title="DIG", sidew=28, emph=True, sidefields=[[("FIND", "GROOVE", "FIND")], [("TIME", "", "")]],
               cols=[[("button", "NEXT", "NEXT")], [("button", "LOOP", "LOOP")], [("button", "BACK", "BACK")],
@@ -45,7 +48,7 @@ SPEC = dict(
     strip=[("GATE", "GATE"), ("VEL", "VEL")], sync=[("CLOCK", "CLOCK"), ("RESET", "RESET"), ("RETRIG", "RETRIG")],
     cvs=[[("NEXT_IN", "NEXT"), ("LOOP_IN", "LOOP"), ("POS_IN", "POS"), ("START_IN", "START"), ("PITCH_IN", "PITCH")],
          [("KLOW_IN", "K LOW"), ("KMID_IN", "K MID"), ("KHIGH_IN", "K HIGH")],
-         [("MDR_IN", "M DRUM"), ("MBS_IN", "M BASS"), ("MVO_IN", "M VOX"), ("MOT_IN", "M OTH")],
+         [("MDR_IN", "M DR"), ("MBS_IN", "M BS"), ("MVO_IN", "M VO"), ("MOT_IN", "M OT")],
          [("PI1", "PAD 1"), ("PI2", "PAD 2"), ("PI3", "PAD 3"), ("PI4", "PAD 4")],
          [("PI5", "PAD 5"), ("PI6", "PAD 6"), ("PI7", "PAD 7"), ("PI8", "PAD 8")]],
     nosplit=True, outs=[("O_DR", "DRUMS"), ("O_BS", "BASS"), ("O_VO", "VOCAL"), ("O_OT", "OTHER"), ("OUT_L", "L"), ("OUT_R", "R")])
@@ -69,7 +72,7 @@ def _draw_jacks(p, rows, W):
     g = gpanel
     n = len(rows)
     top = g.H - 0.7 - n * 11.9
-    p.e(f'<rect x="3" y="{top:.2f}" width="{W - 6:.2f}" height="{n * 11.9 + 0.2:.2f}" rx="1.2" fill="{g.PLATE}"/>')
+    p.e(f'<rect x="3" y="{top:.2f}" width="{W - 6:.2f}" height="{n * 11.9 + 0.2:.2f}" rx="1.2" fill="{choplook.JACKBAR}"/>')
     for ri, r in enumerate(rows):
         y = top + 4.8 + ri * 11.9
         last = ri == n - 1
@@ -137,7 +140,7 @@ def _draw(p, s, x, y, w, h):
             f'stroke-width="0.5" stroke-linecap="round"/>')
         tx = cx + c0 + GAP
         tw = sum(_cw(c) for c in s["cols"][1:4])
-        p.e(f'<rect x="{tx + 0.3:.2f}" y="{top:.2f}" width="{tw - 0.6:.2f}" height="{bot - top:.2f}" rx="1.2" fill="{g.TRAY}"/>')
+        p.e(f'<rect x="{tx + 0.3:.2f}" y="{top:.2f}" width="{tw - 0.6:.2f}" height="{bot - top:.2f}" rx="1.2" fill="{g.TRAY if choplook.DARKLOOK else '#c2bba7'}"/>')
     for ci, c in enumerate(s["cols"]):
         if ci == 1 and s.get("emph"):
             cx += GAP
@@ -156,51 +159,78 @@ def _draw(p, s, x, y, w, h):
 gpanel.sec_size, gpanel.draw_section = _size, _draw
 p = gpanel.build(SPEC)
 
-# ---- the preview only: what the module draws (display, tabs, record)
+choplook.header(p, "KISTE", "CRATE DIGGER" if choplook.DARKLOOK else "CRATE DIGGER · GENRA CHOP")
+
+# ---- the preview only: what the module draws. Sketch 12: the places swapped - on top the loop (to look at only),
+# below the whole record with its parts (click a part) in the larger area.
 import math, random  # noqa: E402
-from gpanel import mix  # noqa: E402,F401
+from gpanel import mix  # noqa: E402
+LT, LD = choplook.LCD_TXT, choplook.LCD_DIM
+p.mock = [m.replace(gpanel.mix(p.acc, gpanel.DARK, 0.15), '#2f2e2c' if not choplook.DARKLOOK else '#101114') for m in p.mock]
 A = {n: (x, y, kw) for k, n, x, y, kw in p.comps if k == "area"}
 sx, sy, k = A["SCREEN"]; sw, sh = k["w"], k["h"]
 random.seed(3)
-oh = sh * 0.24
-for i in range(220):
-    x = sx + 1 + i * (sw - 2) / 220
-    a = (0.3 + 0.7 * abs(math.sin(i * 0.07))) * random.uniform(0.5, 1) * oh * 0.45
-    p.e(f'<line x1="{x:.2f}" y1="{sy + 1 + oh/2 - a:.2f}" x2="{x:.2f}" y2="{sy + 1 + oh/2 + a:.2f}" stroke="{DIM}" stroke-width="0.22"/>', mock=True)
-lx0, lx1 = sx + 1 + (sw - 2) * 0.38, sx + 1 + (sw - 2) * 0.43
-p.e(f'<rect x="{lx0:.2f}" y="{sy + 0.6:.2f}" width="{lx1 - lx0:.2f}" height="{oh + 0.8:.2f}" fill="{ACC}" opacity="0.35" stroke="{ACC}" stroke-width="0.25"/>', mock=True)
-top = sy + oh + 1.6; bh = sh - oh - 4.6
-# the loop as four stems, one lane each
+# top: the loop as four stem lanes
+lh = sh * 0.30
 STEMS = [("DRUMS", "#9b7ce8"), ("BASS", "#6cc46c"), ("VOCAL", "#e87ca8"), ("OTHER", "#2ec4b6")]
-lane = bh / 4
+lane = (lh - 1.0) / 4
 for si, (nm, col) in enumerate(STEMS):
-    cy = top + lane * (si + 0.5)
+    cy = sy + 0.8 + lane * (si + 0.5)
     muted = nm == "VOCAL"
     for i in range(200):
         x = sx + 9 + i * (sw - 10) / 200
         if nm == "DRUMS":
             a = (lane * 0.46 if i % 25 < 2 else (lane * 0.3 if i % 12 < 1 else lane * 0.06)) * random.uniform(0.6, 1)
         elif nm == "BASS":
-            a = lane * 0.32 * abs(math.sin(i * 0.12)) * random.uniform(0.7, 1)
+            a = lane * 0.34 * abs(math.sin(i * 0.12)) * random.uniform(0.7, 1)
         elif nm == "VOCAL":
-            a = lane * 0.38 * max(0, math.sin(i * 0.05)) * random.uniform(0.5, 1)
+            a = lane * 0.4 * max(0, math.sin(i * 0.05)) * random.uniform(0.5, 1)
         else:
-            a = lane * 0.22 * random.uniform(0.5, 1)
+            a = lane * 0.24 * random.uniform(0.5, 1)
         p.e(f'<line x1="{x:.2f}" y1="{cy - a:.2f}" x2="{x:.2f}" y2="{cy + a:.2f}" stroke="{col}" stroke-width="0.3" '
             f'opacity="{0.25 if muted else 0.9}"/>', mock=True)
-    p.text(sx + 1.2, cy + 0.45, nm, 1.05, DIM if muted else col, 700, "start", 0.1, mock=True)
-px_ = sx + 1 + 0.41 * (sw - 2)
-p.e(f'<line x1="{px_:.2f}" y1="{top:.2f}" x2="{px_:.2f}" y2="{top + bh:.2f}" stroke="#ffffff" stroke-width="0.35"/>', mock=True)
-p.text(sx + 2, sy + sh - 0.7, "FOLLOW · 2 BARS · GROOVE · 96 → 92 BPM · STEMS · NEXT READY", 1.2, DIM, 600, "start", 0.2, mock=True)
-# the BEAT / BAR button in the display (POSITION snaps to it)
-bx, by, bw, bhh = sx + sw - 11.5, sy + sh - 2.9, 10.5, 2.5
-p.e(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bhh:.2f}" rx="0.6" fill="#15171c" stroke="#2c2e36" stroke-width="0.2"/>', mock=True)
+    p.text(sx + 1.0, cy + 0.4, nm, 1.0, LD if muted else col, 700, "start", 0.1, mock=True)
+px_ = sx + 9 + 0.41 * (sw - 10)
+p.e(f'<line x1="{px_:.2f}" y1="{sy + 0.6:.2f}" x2="{px_:.2f}" y2="{sy + lh:.2f}" stroke="#ffffff" stroke-width="0.3"/>', mock=True)
+sep = sy + lh + 0.9
+p.e(f'<line x1="{sx + 1:.2f}" y1="{sep:.2f}" x2="{sx + sw - 1:.2f}" y2="{sep:.2f}" stroke="#55534f" stroke-width="0.25"/>', mock=True)
+# below: the whole record, the parts as a row of tiles over the waveform (click = play that part)
+top = sep + 1.0
+bot = sy + sh - 3.6
+PARTS = [("INTRO", 0.07), ("VERSE", 0.15), ("CHORUS", 0.11), ("VERSE", 0.15), ("CHORUS", 0.11), ("BRIDGE", 0.10),
+         ("CHORUS", 0.16), ("OUTRO", 0.15)]
+sel = 4
+th = 3.4
+x = sx + 1
+tops = top + th + 0.6
+for pi, (nm, f) in enumerate(PARTS):
+    w = (sw - 2) * f
+    on = pi == sel
+    p.e(f'<rect x="{x + 0.2:.2f}" y="{top:.2f}" width="{w - 0.4:.2f}" height="{th:.2f}" rx="0.5" '
+        f'fill="{ACC if on else ("#2c2e36" if choplook.DARKLOOK else "#4a4845")}"/>', mock=True)
+    p.text(x + w / 2, top + 2.35, nm, 1.25, "#1b1a19" if on else LT, 700, "middle", 0.15, mock=True)
+    if on:
+        p.e(f'<rect x="{x + 0.2:.2f}" y="{tops:.2f}" width="{w - 0.4:.2f}" height="{bot - tops:.2f}" fill="{ACC}" opacity="0.18"/>', mock=True)
+    x += w
+mid = (tops + bot) / 2
+amp = (bot - tops) / 2 - 0.3
+for i in range(320):
+    xx = sx + 1 + i * (sw - 2) / 320
+    a = (0.35 + 0.65 * abs(math.sin(i * 0.045))) * random.uniform(0.55, 1) * amp
+    p.e(f'<line x1="{xx:.2f}" y1="{mid - a:.2f}" x2="{xx:.2f}" y2="{mid + a:.2f}" stroke="{LD}" stroke-width="0.22"/>', mock=True)
+# the loop window inside the part and the play head
+x0 = sx + 1 + (sw - 2) * (0.07 + 0.15 + 0.11 + 0.15 + 0.02)
+p.e(f'<rect x="{x0:.2f}" y="{tops:.2f}" width="{(sw - 2) * 0.05:.2f}" height="{bot - tops:.2f}" fill="none" stroke="{ACC}" stroke-width="0.35"/>', mock=True)
+p.e(f'<line x1="{x0 + (sw - 2) * 0.021:.2f}" y1="{tops:.2f}" x2="{x0 + (sw - 2) * 0.021:.2f}" y2="{bot:.2f}" stroke="#ffffff" stroke-width="0.3"/>', mock=True)
+p.text(sx + 2, sy + sh - 0.8, "PART · CHORUS 2 OF 3 · 2 BARS · GROOVE · 96 → 92 BPM · STEMS · NEXT READY", 1.2, LD, 600, "start", 0.2, mock=True)
+bx, by, bw, bhh = sx + sw - 11.5, sy + sh - 3.0, 10.5, 2.5
+p.e(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bhh:.2f}" rx="0.6" fill="{"#15171c" if choplook.DARKLOOK else "#2a2928"}" stroke="#55534f" stroke-width="0.2"/>', mock=True)
 p.e(f'<rect x="{bx + bw / 2:.2f}" y="{by + 0.2:.2f}" width="{bw / 2 - 0.2:.2f}" height="{bhh - 0.4:.2f}" rx="0.5" fill="{ACC}"/>', mock=True)
-p.text(bx + bw / 4, by + 1.75, "BEAT", 1.1, TXT, 700, "middle", 0.15, mock=True)
-p.text(bx + bw * 3 / 4, by + 1.75, "BAR", 1.1, "#0b0c0f", 700, "middle", 0.15, mock=True)
+p.text(bx + bw / 4, by + 1.75, "BEAT", 1.1, LT, 700, "middle", 0.15, mock=True)
+p.text(bx + bw * 3 / 4, by + 1.75, "BAR", 1.1, "#1b1a19", 700, "middle", 0.15, mock=True)
 ix, iy, k = A["INFO"]
-for i, (t, c) in enumerate([("THE CLASH", TXT), ("“LONDON CALLING” · 1979", ACC), ("PUNK · LOCAL", DIM),
-                            ("134 BPM · G MAJ · LOOP 3 OF 11", DIM)]):
+for i, (t, c) in enumerate([("THE CLASH", LT), ("“LONDON CALLING” · 1979", ACC), ("PUNK · LOCAL", LD),
+                            ("134 BPM · G MAJ · LOOP 3 OF 11", LD)]):
     p.text(ix + 1, iy + 2.6 + i * 2.45, t, 1.5, c, 600, "start", 0.25, mock=True)
 
 
@@ -212,15 +242,25 @@ def tabs(name, words, sel=0):
         x = fx + i * seg
         on = i == sel
         p.e(f'<rect x="{x + 0.4:.2f}" y="{fy + 0.4:.2f}" width="{seg - 0.8:.2f}" height="{fh - 0.8:.2f}" rx="1" '
-            f'fill="{ACC if on else "#15171c"}" stroke="{ACC if on else "#2c2e36"}" stroke-width="0.25"/>', mock=True)
-        p.text(x + seg / 2, fy + fh / 2 + 0.6, t, 1.6, "#0b0c0f" if on else TXT, 700, "middle", 0.3, mock=True)
+            f'fill="{(ACC if choplook.DARKLOOK else choplook.RED) if on else ("#15171c" if choplook.DARKLOOK else "#3b3a38")}"/>', mock=True)
+        p.text(x + seg / 2, fy + fh / 2 + 0.65, t, 1.8, ("#0b0c0f" if on and choplook.DARKLOOK else (gpanel.TXT if choplook.DARKLOOK else choplook.CREAM)), 700, "middle", 0.25, mock=True)
 
 
 tabs("TIME", ["AUTO", "½", "1×", "×2"], 0)
 tabs("SYNC", ["STRETCH", "REPITCH", "SLICE", "FREE"])
 if not gpanel.preview(p, "Kiste"):
-    open(os.path.join(gpanel.ROOT, "res", "Kiste.svg"), "w").write(gpanel.svg(p))
-    hdr = ["// Generated by tools/kiste_panel.py - do not edit", "// Millimetres (the code converts with mm2px).",
-           "#pragma once", gpanel.layout(p, None, "klayout", unit="mm"), ""]
-    open(os.path.join(gpanel.ROOT, "src", "kiste", "KisteLayout.hpp"), "w").write("\n".join(hdr))
-    print(f"Kiste: {p.hp} HP, written res/Kiste.svg src/kiste/KisteLayout.hpp")
+    if not choplook.DARKLOOK:  # the light look, then the same script once more for the dark one
+        import subprocess
+        open(os.path.join(gpanel.ROOT, "res", "Kiste.svg"), "w").write(gpanel.svg(p))
+        hdr = ["// Generated by tools/kiste/kiste_panel.py - do not edit", "// Millimetres (the code converts with mm2px).",
+               "#pragma once", gpanel.layout(p, None, "klayout", unit="mm"), ""]
+        open(os.path.join(gpanel.ROOT, "src", "kiste", "KisteLayout.hpp"), "w").write("\n".join(hdr))
+        subprocess.run([sys.executable, os.path.abspath(__file__), "real"], env=dict(os.environ, KDARK="1"), check=True)
+        print(f"Kiste: {p.hp} HP, written res/Kiste.svg res/dark/Kiste.svg src/kiste/KisteLayout.hpp")
+    else:
+        lay = gpanel.layout(p, None, "klayout", unit="mm")
+        have = open(os.path.join(gpanel.ROOT, "src", "kiste", "KisteLayout.hpp")).read()
+        if lay not in have:
+            sys.exit("Kiste: the dark look's layout differs from the light one")
+        os.makedirs(os.path.join(gpanel.ROOT, "res", "dark"), exist_ok=True)
+        open(os.path.join(gpanel.ROOT, "res", "dark", "Kiste.svg"), "w").write(gpanel.svg(p))
