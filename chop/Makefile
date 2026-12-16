@@ -13,6 +13,11 @@ FLAGS += -DGENRA_LOOK=1
 # WARP: Rubber Band (GPL-2.0-or-later) and Signalsmith Stretch (MIT), both in dep/
 SOURCES += $(wildcard src/warp/*.cpp)
 FLAGS += -Idep -Idep/rubberband
+# KISTE (16 Dec 2026: from GENRA Test): the crate digger, src/kiste. dr_libs (decoders) in dep/; its stems through
+# demucs.cpp (dep/demucs, MIT), which needs C++17 and Eigen (header-only, MPL-2.0; MSYS2: mingw-w64-x86_64-eigen3)
+SOURCES += $(wildcard src/kiste/*.cpp)
+SOURCES += $(wildcard dep/demucs/*.cpp)
+EIGEN_DIR ?= /mingw64/include/eigen3
 
 include $(RACK_DIR)/arch.mk
 
@@ -46,3 +51,8 @@ DISTRIBUTABLES += $(wildcard LICENSE*)
 DISTRIBUTABLES += licenses
 
 include $(RACK_DIR)/plugin.mk
+
+# KISTE's stems: only these files see Eigen and C++17 (the rest stays C++11)
+DEMUCS_FLAGS := -std=c++17 -I$(EIGEN_DIR) -Wno-unused-variable -Wno-sign-compare -Wno-unused-but-set-variable -Wno-deprecated-declarations
+build/dep/demucs/%.cpp.o: CXXFLAGS += $(DEMUCS_FLAGS)
+build/src/kiste/KisteStems.cpp.o: CXXFLAGS += $(DEMUCS_FLAGS)

@@ -6,6 +6,7 @@
 #include "hh/Core.hpp"
 #include "hh/Chop.hpp"
 #include "warp/Stretch.hpp"
+#include "kiste/KisteBus.hpp"
 #include "MidiLearn.hpp"
 #include "../../shared/src/link/Hub.hpp"
 #include "../../shared/src/link/GenraPorts.hpp"
@@ -768,6 +769,11 @@ struct GenraChop : Module {
 	int clkOutLeft = 0, rstOutLeft = 0, barOutLeft = 0;
 
 	// ---- from the panel (UI thread) to the audio thread
+	// 2.34.0: Follow KISTE (right-click): 0 off, 1 LOOP + HARMONY (each new loop as the sample), 2 HARMONY (its key:
+	// bass, melody and pads anew; the chops stay)
+	int followKiste = 0;
+	uint64_t kisteLoopSeen = 0, kisteFileSeen = 0; // UI thread
+	std::atomic<int> kisteKey{-1};               // UI -> audio: the key to take (0..23), then bass, melody, pads anew
 	std::atomic<int> reqNew{0};       // bit per track, bit 5: all
 	std::atomic<bool> reqUndo{false}, reqStyle{false}, reqRender{false}, reqKill{false};
 	bool wasRunning = false;
@@ -1426,6 +1432,13 @@ struct GenraChop : Module {
 			newAllCount++;
 			markEdit(pat, unlockedMask() | (lockChords ? 0 : EDIT_CHORDS));
 		}
+		// Follow KISTE › HARMONY: KISTE's key, then the harmony tracks anew
+		int kk = kisteKey.exchange(-1);
+		if (kk >= 0) {
+			set.key.root = kk % 12;
+			set.key.minor = kk >= 12;
+			reqNew |= 1 << 6;
+		}
 		int rq = reqNew.exchange(0);
 		if (newTrig.process(inputs[NEW_INPUT].getVoltage(), 0.1f, 1.f)) {
 			rq |= 1 << 5;
@@ -1954,6 +1967,7 @@ struct GenraChop : Module {
 		json_object_set_new(r, "keyAuto", json_boolean(set.keyAuto));
 		json_object_set_new(r, "keyRoot", json_integer(set.key.root));
 		json_object_set_new(r, "keyMinor", json_boolean(set.key.minor));
+		json_object_set_new(r, "followKiste", json_integer(followKiste));
 		json_object_set_new(r, "bassMode", json_integer(set.bassMode));
 		json_object_set_new(r, "melMode", json_integer(set.melMode));
 		json_object_set_new(r, "motivSel", json_integer(set.motivGroup));
@@ -2019,6 +2033,7 @@ struct GenraChop : Module {
 		set.keyAuto = getb(r, "keyAuto", true);
 		set.key.root = clamp(geti(r, "keyRoot", 5), 0, 11);
 		set.key.minor = getb(r, "keyMinor", true);
+		followKiste = clamp(geti(r, "followKiste", 0), 0, 2);
 		set.bassMode = clamp(geti(r, "bassMode", 0), 0, NUM_BASS_MODES - 1);
 		set.melMode = clamp(geti(r, "melMode", 0), 0, 3);
 		set.padMode = clamp(geti(r, "padMode", 0), 0, NUM_PAD_MODES - 1);

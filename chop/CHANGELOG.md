@@ -3,6 +3,18 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.34.0 (16 Dec 2026, test build, no release)
+- **KISTE** (the crate digger, 51 HP) is now a module of GENRA CHOP (it was the test plugin GENRA Kiste 2.3.0): a record
+  from the Internet Archive or your music folder, a loop in time (FIND, BARS / PART, POSITION, AUTO / ½ / ×2, REVERSE),
+  the record's key and chords, stems with Demucs on request (model downloaded once), 8 pads, isolator, COLOR, vinyl.
+  Its settings, folder indexes and stem model (Rack user folder `GenraKiste/`) stay; patches with the old KISTE need
+  it taken from GENRA CHOP. Only in GENRA CHOP for now (not in GENRA TECHNO).
+- **Follow KISTE** (right-click, under Sample): *LOOP + HARMONY* – each new loop from KISTE becomes the sample (cut and
+  analysed anew, bass, melody and pads with it); *HARMONY* – only KISTE's key: bass, melody and pads anew at each new
+  loop, your chops stay. *Receive the loop from KISTE* still loads it once.
+- KISTE: **a click in the whole record** (the display's top) plays the loop there; with BARS = PART the part clicked
+  (with eight or nine parts POSITION alone was too coarse).
+
 ### GENRA CHOP 2.33.0 (16 Dec 2026, test build, no release)
 - **Receive the loop from KISTE** (right-click, under Sample): GENRA Kiste's crate digger keeps the loop it plays ready
   (the record's own tempo; with its stems as mixed in KISTE, e.g. without drums). GENRA CHOP copies it into the patch's

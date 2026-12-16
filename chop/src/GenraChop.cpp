@@ -1289,7 +1289,70 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		}
 	}
 
+	/** KISTE's loop as the sample: a copy of its own in the patch's folder (the patch keeps it when KISTE moves on). */
+	void receiveKiste(GenraChop* m) {
+		std::string kwav;
+		{
+			kistebus::Pub& b = kistebus::pub();
+			std::lock_guard<std::mutex> lk(b.mx);
+			kwav = b.wav;
+		}
+		if (kwav.empty())
+			kwav = system::join(asset::user("GenraKiste/to-chop"), "loop.wav"); // (a KISTE of an earlier session)
+		if (!system::isFile(kwav)) {
+			say("KISTE has no loop ready");
+			return;
+		}
+		std::string dir;
+		try {
+			dir = m->getPatchStorageDirectory();
+		}
+		catch (...) {
+		}
+		if (dir.empty())
+			dir = asset::user("GenraChop/from-kiste");
+		system::createDirectories(dir);
+		int n = 1;
+		for (const std::string& e : system::getEntries(dir)) {
+			std::string f = system::getFilename(e);
+			if (f.compare(0, 6, "kiste-") == 0) {
+				n = std::max(n, std::atoi(f.c_str() + 6) + 1);
+				if (e != m->samplePath)
+					system::remove(e); // (older ones nobody uses)
+			}
+		}
+		std::string dst = system::join(dir, string::f("kiste-%d.wav", n));
+		if (!system::copy(kwav, dst)) {
+			say("could not copy the loop");
+			return;
+		}
+		m->loadPath(dst);
+	}
+	/** Follow KISTE (UI thread): a new loop there - its WAV as the sample, or only its key. */
+	void followKiste(GenraChop* m) {
+		if (!m->followKiste)
+			return;
+		uint64_t ls, fs;
+		int key;
+		{
+			kistebus::Pub& b = kistebus::pub();
+			std::lock_guard<std::mutex> lk(b.mx);
+			ls = b.loopSerial, fs = b.fileSerial, key = b.key;
+		}
+		if (m->followKiste == 1 && fs != 0 && fs != m->kisteFileSeen && !m->loader->busy) {
+			m->kisteFileSeen = fs;
+			receiveKiste(m);
+		}
+		if (m->followKiste == 2 && ls != 0 && ls != m->kisteLoopSeen) {
+			m->kisteLoopSeen = ls;
+			if (key >= 0)
+				m->kisteKey = key;
+		}
+	}
+
 	void step() override {
+		if (GenraChop* fm = dynamic_cast<GenraChop*>(module))
+			followKiste(fm);
 		if (!mapDone && module) { // MIDI-MAP: the buttons and fields get their params (the panel is built by now)
 			if (GenraChop* mm = dynamic_cast<GenraChop*>(module))
 			{
@@ -1426,57 +1489,23 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		menu->addChild(new MenuSeparator);
 		menu->addChild(createMenuLabel("Sample"));
 		menu->addChild(createMenuItem("Load sample…", "", [=]() { m->loadSample(); }));
-		// 2.33.0: the loop KISTE plays (GENRA Kiste keeps it ready as WAV: the record's tempo, its stems as mixed)
+		// 2.33.0: the loop KISTE plays; 2.34.0: KISTE is in this plugin, and GENRA CHOP can follow it
 		{
-			std::string kdir = asset::user("GenraKiste/to-chop");
-			std::string kwav = system::join(kdir, "loop.wav");
 			std::string what = "no loop (KISTE: press NEXT)";
-			if (system::isFile(kwav)) {
-				what = "ready";
-				json_error_t jerr;
-				if (json_t* j = json_load_file(system::join(kdir, "loop.json").c_str(), 0, &jerr)) {
-					json_t* a = json_object_get(j, "artist");
-					json_t* t = json_object_get(j, "title");
-					std::string n = std::string(json_is_string(a) ? json_string_value(a) : "");
-					std::string tt = json_is_string(t) ? json_string_value(t) : "";
-					if (!tt.empty())
-						n += (n.empty() ? "" : " – ") + tt;
-					if (!n.empty())
-						what = n.size() > 40 ? n.substr(0, 39) + "…" : n;
-					json_decref(j);
-				}
+			{
+				kistebus::Pub& b = kistebus::pub();
+				std::lock_guard<std::mutex> lk(b.mx);
+				if (!b.wav.empty())
+					what = b.name.empty() ? "ready" : (b.name.size() > 40 ? b.name.substr(0, 39) + "…" : b.name);
 			}
-			menu->addChild(createMenuItem("Receive the loop from KISTE", what, [=]() {
-				if (!system::isFile(kwav)) {
-					say("KISTE has no loop ready");
-					return;
-				}
-				// a copy of its own in the patch's folder, so the patch keeps it when KISTE moves on
-				std::string dir;
-				try {
-					dir = m->getPatchStorageDirectory();
-				}
-				catch (...) {
-				}
-				if (dir.empty())
-					dir = asset::user("GenraChop/from-kiste");
-				system::createDirectories(dir);
-				int n = 1;
-				for (const std::string& e : system::getEntries(dir)) {
-					std::string f = system::getFilename(e);
-					if (f.compare(0, 6, "kiste-") == 0) {
-						n = std::max(n, std::atoi(f.c_str() + 6) + 1);
-						if (e != m->samplePath)
-							system::remove(e); // (older ones nobody uses)
-					}
-				}
-				std::string dst = system::join(dir, string::f("kiste-%d.wav", n));
-				if (!system::copy(kwav, dst)) {
-					say("could not copy the loop");
-					return;
-				}
-				m->loadPath(dst);
-			}));
+			menu->addChild(createMenuItem("Receive the loop from KISTE", what, [=]() { receiveKiste(m); }));
+			menu->addChild(createIndexSubmenuItem("Follow KISTE", {"Off", "LOOP + HARMONY (each new loop as the sample)",
+			                                                       "HARMONY (its key: bass, melody, pads anew; the chops stay)"},
+			                                      [=]() { return m->followKiste; },
+			                                      [=](int i) {
+				                                      m->followKiste = i;
+				                                      m->kisteLoopSeen = m->kisteFileSeen = 0; // (takes the loop now)
+			                                      }));
 		}
 		std::string root = hhx::sampleFolder();
 		menu->addChild(createMenuItem("Sample root folder…", root.empty() ? "not set" : system::getFilename(root),

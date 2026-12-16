@@ -1,7 +1,7 @@
 {
   "slug": "GenraChop",
   "name": "GENRA CHOP",
-  "version": "2.33.0",
+  "version": "2.34.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -153,6 +153,15 @@
         "Effect",
         "Oscillator",
         "Filter"
+      ]
+    },
+    {
+      "slug": "Kiste",
+      "name": "KISTE",
+      "description": "A crate digger: pulls a record from the Internet Archive or your own music folder (genre, decade, folder), finds a good loop of 1, 2 or 4 bars or a whole part of the song (groove, break, music, vocal, no drums, bass) and plays it in time with GENRA CHOP or the clock; the record's key and chords; stems (drums, bass, vocal, other) with Demucs on request; 8 pads, a DJ isolator with kills, COLOR, vinyl noise. GENRA CHOP follows it (right-click › Follow KISTE).",
+      "tags": [
+        "Sampler",
+        "Sequencer"
       ]
     }
   ]

@@ -49,6 +49,7 @@ jobs:
           install: >-
             make zip tar zstd sed git
             mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-eigen3
 
       - name: Test the engines (without Rack)
         if: steps.check.outputs.ok == 'true'
@@ -64,6 +65,8 @@ jobs:
           ./splitter_test.exe
           g++ -O2 -std=c++11 -D_USE_MATH_DEFINES -Isrc test/break_fx_test.cpp -o break_fx_test.exe
           ./break_fx_test.exe
+          g++ -O2 -std=c++11 -D_USE_MATH_DEFINES -Idep -Isrc test/kiste_test.cpp src/kiste/KisteDsp.cpp src/kiste/KisteTags.cpp -o kiste_test.exe
+          ./kiste_test.exe check
 
       - name: Build plugin GENRA CHOP
         if: steps.check.outputs.ok == 'true'

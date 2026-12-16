@@ -10,6 +10,7 @@ extern Model* modelChopGrid;
 extern Model* modelChopFx;
 extern Model* modelChopBreak;
 extern Model* modelMapX;
+extern Model* modelKiste; // 16 Dec 2026: the crate digger (src/kiste), from GENRA Test
 
 // the knobs of the production-center look (res/HHKnob*.svg, from tools/chop_panel.py)
 struct HHKnob : app::SvgKnob {

@@ -26,5 +26,6 @@ void init(Plugin* p) {
 	p->addModel(modelSchlagDraw);
 	p->addModel(modelSplitter);
 	p->addModel(modelBeben); // 14 Dec 2026: from GENRA Test
+	p->addModel(modelKiste); // 16 Dec 2026: the crate digger, from GENRA Test
 	// (14 Dec 2026: KRATZ, SCHLEIFE and DRUM-X moved to GENRA Extras)
 }
