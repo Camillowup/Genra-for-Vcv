@@ -6,7 +6,7 @@ brings the instruments to play them. Each plugin lives in its own folder; the co
 | Plugin | Folder | What it is | Look |
 |---|---|---|---|
 | [**GENRA CHOP**](#genra-chop) | [`chop/`](chop/) | Hip-hop beat generator with sample chopping, 12 modules | Retro (beige, green LCD) |
-| [**GENRA TECHNO**](#genra-techno) | [`techno/`](techno/) | Generative techno and club sequencer, 11 modules | TECHNO (dark) |
+| [**GENRA TECHNO**](#genra-techno) | [`techno/`](techno/) | **Discontinued (16 Dec 2026)** – generative techno and club sequencer, 11 modules | TECHNO (dark) |
 | [**GENRA Instruments**](#genra-instruments) | [`instruments/`](instruments/) | 22 instruments and effect expanders | TECHNO (dark) |
 | [**GENRA Neon Punk**](#genra-neon-punk) | [`neon/`](neon/) | 7 experimental synths in neon | Neon |
 | [**WING-LINK**](#wing-link) | [`winglink/`](winglink/) | Bridge between Rack and a Behringer WING mixer, 8 modules | TECHNO (dark) |
@@ -79,6 +79,8 @@ own name and colour; the block blinks with its track.</td>
 ---
 
 ## GENRA TECHNO
+
+> **Discontinued (16 Dec 2026):** no new releases. Its styles move into GENRA CHOP, KUGEL moves to GENRA Extras.
 
 A generative sequencer for techno and club music: 22 styles in 8 families (Detroit, Berlin, Acid, Hard, Melodic,
 House, Trance, Electro), five tracks (drums, bass, stab, lead, atmo) and a whole song made live – intro, groove, build,

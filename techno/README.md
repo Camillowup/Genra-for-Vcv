@@ -1,5 +1,9 @@
 # GENRA TECHNO
 
+> **Discontinued (16 Dec 2026).** GENRA TECHNO is no longer developed and will not get new releases. Its styles move
+> into GENRA CHOP's main module, and KUGEL moves to GENRA Extras. The last release (2.1.1) stays available but is not
+> maintained.
+
 A VCV Rack 2 plugin by Bastian Ofner, part of the GENRA family: a generative sequencer for techno and club music – 34
 styles, five tracks and a whole song made live – with the song arranger built in, a grid editor, effects, song
 modulation and the instruments to play it. Plugin **GENRA TECHNO** (slug `GenraTechno`, version **2.1.1**), brand
