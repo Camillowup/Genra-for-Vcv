@@ -3,6 +3,18 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.36.0 (17 Dec 2026, test build, no release)
+- **ERA TECHNO**: the styles of GENRA TECHNO (discontinued) live on in GENRA CHOP, appended after LEFTFIELD (saved
+  style numbers stay): Detroit Classic, Detroit Soul, Hypnotic, Minimal, Dub Techno, Warehouse, Acid Techno, Acid House,
+  Hard Techno, Industrial, Schranz, Melodic Techno, Progressive House, Peak Time, Tech House, Deep House, Chicago House,
+  Trance, Progressive Trance, Psytrance, Electro, Breaks, Dubstep, Riddim, Drum & Bass, Liquid DnB, Neurofunk, Jungle,
+  Halftime, UK Garage, 2-Step, Speed Garage, Bassline (33; Future Garage is in LEFTFIELD already). Their tempo, swing,
+  scale and harmony are GENRA TECHNO's; drums, bass, melody and pads are played by GENRA CHOP's own kinds. 70 styles.
+- **PITCH**: the names follow it too: the key in the display, the chords on the pads, in GRID and its slots (the sound
+  has moved with PITCH since 2.26.0).
+- **MAP-X**: the page SONG of the Launchpad Minis (and Custom 2 of the Launchpad X) has **PLAY** and **STOP** again,
+  bottom left (PLAY lit while it runs). GENRA TECHNO's ready-made map is gone from the menu and from SHOW MAP.
+
 ### GENRA CHOP 2.35.0 (16 Dec 2026, test build, no release)
 - **KISTE in GENRA CHOP's look** (sketch 12): light (cream, graphite bands, the Akai red; GENRA | KISTE) and dark
   (KISTE | GENRA CHOP, turquoise); right-click › **Look** as on the other modules. Every printed text at least 1.8 mm,

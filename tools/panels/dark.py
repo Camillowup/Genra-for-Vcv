@@ -9,7 +9,7 @@ Rack's View › "Use dark panels if available"; shared/src/core/Look.hpp). Every
   ("GENRA CHOP" instead of "GENRA TECHNO"), in GENRA TECHNO's module colours;
 - GENRA CHOP, BREAK, GRID, FX: their light panels with the colour table of the approved TECHNO GRID and FX
   (tools/panels/retro2techno.py);
-- the knobs: GENRA TECHNO's (techno/res/knob).
+- the knobs: GENRA TECHNO's (res/knob_dark; techno/ is gone since 17 Dec 2026).
 Run again whenever a light panel of the package changes.
 """
 import os
@@ -35,6 +35,7 @@ FROM_MASTER = [
     ("MapX", "MAP-X", "MIDI MAPPER", "#7b6cff", "#ff4a4a"),
     ("Schleife", "SCHLEIFE", "LOOPER", "#8fd3ff", "#8fd3ff"),
     ("Kratz", "KRATZ", "SCRATCH", "#a78bfa", "#a78bfa"),
+    ("Kugel", "KUGEL", "XY PHYSICS", "#5ec8e6", "#5ec8e6"),  # 17 Dec 2026, from GENRA TECHNO
 ]
 # light panels of the package itself: the colour table
 FROM_LIGHT = ["GenraChop", "ChopBreak", "ChopGrid", "ChopFx"]
@@ -64,9 +65,9 @@ def main():
     if os.path.isdir(os.path.join(res, "knob")):
         kd = os.path.join(dst, "knob")
         os.makedirs(kd, exist_ok=True)
-        for f in os.listdir(os.path.join(ROOT, "techno", "res", "knob")):
+        for f in os.listdir(os.path.join(ROOT, "res", "knob_dark")):  # GENRA TECHNO's knobs (17 Dec 2026: kept here)
             if os.path.exists(os.path.join(res, "knob", f)):
-                shutil.copy(os.path.join(ROOT, "techno", "res", "knob", f), os.path.join(kd, f))
+                shutil.copy(os.path.join(ROOT, "res", "knob_dark", f), os.path.join(kd, f))
     for slug in done:
         print(f"{pkg}/res/dark/{slug}.svg")
         if prev:

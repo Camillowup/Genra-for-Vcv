@@ -946,6 +946,14 @@ struct GenraChop : Module {
 	}
 
 	const Style& style() const { return STYLES[clamp(set.style, 0, NUM_STYLES - 1)]; }
+	/** PITCH in semitones, and the key it makes (2.36.0: the names of keys and chords follow PITCH, as the sound
+	 *  has since 2.26.0). */
+	int pitchSemis() { return (int) params[PITCH_PARAM].getValue(); }
+	Key shiftedKey() {
+		Key k = set.key;
+		k.root = (k.root + pitchSemis() + 120) % 12;
+		return k;
+	}
 	const SampleInfo& info() const {
 		static const SampleInfo none;
 		return chops ? chops->info : none;

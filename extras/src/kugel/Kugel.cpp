@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// GENRA TECHNO KUGEL: an XY pad with a ball that follows physics (after the Kaoss Physics of the Korg modwave).
+// KUGEL (GENRA Extras, 17 Dec 2026; before in GENRA TECHNO, which is discontinued): an XY pad with a ball that follows physics (after the Kaoss Physics of the Korg modwave).
 // Throw the ball with the mouse; GRAVITY pulls it in the direction of TILT (endless, 360°), FRICTION slows it, MASS
 // makes kicks and pushes weaker, BOUNCE is how much of its speed it keeps at a wall. WALL: BOUNCE, WRAP, STICK, SLIDE,
 // ROUND (a round arena). KICK (or a GATE, VEL = strength) throws it in a random direction, HOLD holds it.
@@ -9,11 +9,11 @@
 // through the link hub), else from its own clock (120 BPM).
 // Outputs X, Y and SPEED in the range of RANGE (−10..0 V, ±5 V, 0..10 V), SMOOTH glides them; HIT: a trigger at every
 // wall.
-#include "plugin.hpp"
-#include "TechnoUI.hpp"
-#include "TechnoKugelLayout.hpp"
-#include "../../shared/src/Follow.hpp"
-#include "../../shared/src/link/GenraPorts.hpp"
+#include "../plugin.hpp"
+#include "../kratz/TechnoUI.hpp"
+#include "KugelLayout.hpp"
+#include "../../../shared/src/Follow.hpp"
+#include "../../../shared/src/link/GenraPorts.hpp"
 #include <atomic>
 #include <climits>
 #include <cmath>
@@ -23,7 +23,7 @@ namespace L = technokugel_layout;
 
 namespace {
 
-const NVGcolor AC = nvgRGB(0x5e, 0xc8, 0xe6); // KUGEL's accent (light blue)
+#define AC (palette::pick(nvgRGB(0x5e, 0xc8, 0xe6), palette::HIGHLIGHT)) // KUGEL's accent (light blue; red in the light look)
 
 // the buttons MIDI-MAP can press (BTN_PARAM + i; only ever append)
 const tui::BtnDef BTNS[] = {{L::BTN_KICK, "KICK"}, {L::BTN_HOLD, "HOLD"}, {L::BTN_REC, "REC"}, {L::BTN_LOOP, "LOOP"}};
@@ -795,7 +795,7 @@ struct BallStrip : app::ParamWidget {
 			nvgRect(args.vg, 4.f, box.size.y - 2.f, box.size.x - 8.f, 1.f);
 		else
 			nvgRect(args.vg, box.size.x - 2.f, 4.f, 1.f, box.size.y - 8.f);
-		nvgFillColor(args.vg, nvgRGBA(0x5e, 0xc8, 0xe6, 0x50));
+		nvgFillColor(args.vg, nvgRGBAf(AC.r, AC.g, AC.b, 0x50 / 255.f));
 		nvgFill(args.vg);
 	}
 	void onButton(const ButtonEvent& e) override {
@@ -1005,7 +1005,7 @@ struct TechnoKugelWidget : ModuleWidget {
 	TechnoKugelWidget(TechnoKugel* module) {
 		setModule(module);
 		mod = module;
-		setPanel(createPanel(asset::plugin(pluginInstance, "res/TechnoKugel.svg")));
+		setPanel(createPanel(asset::plugin(pluginInstance, "res/Kugel.svg")));
 		using namespace tui;
 		addParam(createParamCentered<GLargeKnob>(mm(L::K_GRAV), module, TechnoKugel::GRAV_PARAM));
 		addParam(createParamCentered<TiltKnob>(mm(L::K_TILT), module, TechnoKugel::TILT_PARAM));
@@ -1288,4 +1288,4 @@ struct TechnoKugelWidget : ModuleWidget {
 	}
 };
 
-Model* modelTechnoKugel = createModel<TechnoKugel, TechnoKugelWidget>("TechnoKugel");
+Model* modelKugel = genraModel<TechnoKugel, TechnoKugelWidget>("Kugel");

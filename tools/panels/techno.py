@@ -53,6 +53,8 @@ def convert(svg, name, sub, acc_d, acc, brand="GENRA TECHNO", short=("GENRA", "T
             continue  # the old name and subtitle
         if y < 10.3 and tag == "rect" and fill == acc_d and abs(num(el, "height") - 1.08) < 0.01:
             continue  # the old accent bar
+        if y < 10.3 and tag == "rect" and abs(num(el, "width") - 0.8) < 0.01 and abs(num(el, "height") - 6.6) < 0.01:
+            continue  # 17 Dec 2026: the bar of a panel drawn with tpanel.py (KRATZ, KUGEL), lay across "GENRA EXTRAS"
         if acc != acc_d:  # the module's colour (FUNKE, MAP-X) and what is mixed from it (tiles, tray lines)
             el = el.replace(f'"{acc_d}"', f'"{acc}"')
             for base in ("#212329", "#141519"):

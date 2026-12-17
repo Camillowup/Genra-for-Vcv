@@ -10,3 +10,4 @@ using namespace rack;
 extern Plugin* pluginInstance;
 extern Model* modelKratz;
 extern Model* modelSchleife;
+extern Model* modelKugel; // 2.1.0 (17 Dec 2026): from GENRA TECHNO, which is discontinued

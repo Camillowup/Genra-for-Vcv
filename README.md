@@ -6,17 +6,18 @@ brings the instruments to play them. Each plugin lives in its own folder; the co
 | Plugin | Folder | What it is | Look |
 |---|---|---|---|
 | [**GENRA CHOP**](#genra-chop) | [`chop/`](chop/) | Hip-hop beat generator with sample chopping, 12 modules | Retro (beige, green LCD) |
-| [**GENRA TECHNO**](#genra-techno) | [`techno/`](techno/) | **Discontinued (16 Dec 2026)** – generative techno and club sequencer, 11 modules | TECHNO (dark) |
+| **GENRA Extras** | [`extras/`](extras/) | KRATZ, SCHLEIFE, DRUM-X, KUGEL: the extras next to GENRA CHOP ([README](extras/README.md)) | GENRA CHOP's, light / dark |
+| **GENRA TECHNO** | – | **Discontinued (16 Dec 2026)**, removed 17 Dec 2026: its styles are in GENRA CHOP (era TECHNO), KUGEL in GENRA Extras | – |
 | [**GENRA Instruments**](#genra-instruments) | [`instruments/`](instruments/) | 22 instruments and effect expanders | TECHNO (dark) |
 | [**GENRA Neon Punk**](#genra-neon-punk) | [`neon/`](neon/) | 7 experimental synths in neon | Neon |
 | [**WING-LINK**](#wing-link) | [`winglink/`](winglink/) | Bridge between Rack and a Behringer WING mixer, 8 modules | TECHNO (dark) |
 
-GENRA CHOP and GENRA TECHNO are complete on their own: each has a main module that writes the song, a GRID to edit it,
-an FX module, drums (SCHLAG, DRUM-X), three voices (GENRA MONO, FUNKE, SCHMELZ) and MAP-X for MIDI controllers.
-The shared modules are the same code in both packages, each in its package's look.
+GENRA CHOP is complete on its own: it has a main module that writes the song, a GRID to edit it,
+an FX module, drums (SCHLAG, SPLITTER, BREAK), voices (GENRA MONO, BEBEN, FUNKE, SCHMELZ), KISTE and MAP-X for MIDI
+controllers. GENRA Extras adds KRATZ, SCHLEIFE, DRUM-X and KUGEL.
 
 **Install:** download the plugin from [**Releases**](https://github.com/Camillowup/Genra-for-Vcv/releases) – one
-release per plugin (`GenraChop-v…`, `GenraTechno-v…`, `GenraInstruments-v…`, `GenraNeon-v…`, `WingLink-v…`), each with
+release per plugin (`GenraChop-v…`, `GenraExtras-v…`, `GenraInstruments-v…`, `GenraNeon-v…`, `WingLink-v…`), each with
 a file for Windows (`win-x64`), Linux (`lin-x64`), Mac with Apple chip (`mac-arm64`) and Mac with Intel (`mac-x64`).
 Put the `.vcvplugin` file into the plugins folder of the Rack user folder (Rack › Help › Open user folder, then
 `plugins-<system>`) and restart Rack. Windows is tested; Linux and Mac are built but not tested yet. Development
@@ -80,52 +81,9 @@ own name and colour; the block blinks with its track.</td>
 
 ## GENRA TECHNO
 
-> **Discontinued (16 Dec 2026):** no new releases. Its styles move into GENRA CHOP, KUGEL moves to GENRA Extras.
-
-A generative sequencer for techno and club music: 22 styles in 8 families (Detroit, Berlin, Acid, Hard, Melodic,
-House, Trance, Electro), five tracks (drums, bass, stab, lead, atmo) and a whole song made live – intro, groove, build,
-drop, break, outro. Full manual: [techno/README.md](techno/README.md).
-
-<table>
-<tr><td colspan="2"><img src="docs/readme/techno/genra_techno_main.jpg" alt="GENRA TECHNO, page MAIN"></td></tr>
-<tr><td colspan="2"><b>GENRA TECHNO</b> – the main module. Page <b>MAIN</b>: style, key, scale, feel and build; five
-tracks with NEW, LOCK, MUTE; PERFORM keys (BUILD, DROP, BREAK, FILL), ENERGY and EVOLVE.</td></tr>
-<tr><td colspan="2"><img src="docs/readme/techno/genra_techno_song.jpg" alt="GENRA TECHNO, page SONG"></td></tr>
-<tr><td colspan="2">Page <b>SONG</b>: the song arranger built in – 64 pattern pads, song list, variations, MAKE SONG.</td></tr>
-<tr>
-<td width="50%"><img src="docs/readme/techno/grid.jpg" alt="GRID"><br><b>GRID</b> – the same grid editor as in
-GENRA CHOP, with the tracks DRUMS, BASS, STAB, LEAD, ATMO.</td>
-<td width="50%"><img src="docs/readme/techno/fx.jpg" alt="FX"><br><b>FX</b> – two effect buses (39 effects), HALL
-and ECHO, DJ pads, SCHLAG sends; tempo from GENRA TECHNO.</td>
-</tr>
-<tr>
-<td><img src="docs/readme/techno/mod.jpg" alt="MOD"><br><b>MOD</b> – four CV lanes that move with the song: one
-movement per part and lane (rise, swell, wave, pump …), GROW for later drops.</td>
-<td><img src="docs/readme/techno/kugel.jpg" alt="KUGEL"><br><b>KUGEL</b> – an XY pad with a ball that follows
-physics: throw it, gravity, friction, bounce; X, Y, speed and hit out; record its way and loop it.</td>
-</tr>
-<tr>
-<td><img src="docs/readme/techno/schlag.jpg" alt="SCHLAG"><br><b>SCHLAG</b> – sample drum machine, 8 tracks with a
-WAV folder each.</td>
-<td><img src="docs/readme/techno/drumx.jpg" alt="DRUM-X"><br><b>DRUM-X</b> – 8 synthesized drums, 9 kits.</td>
-</tr>
-<tr>
-<td><img src="docs/readme/techno/mono.jpg" alt="GENRA MONO"><br><b>GENRA MONO</b> – monophonic bass synth.</td>
-<td><img src="docs/readme/techno/funke.jpg" alt="FUNKE"><br><b>FUNKE</b> – melody voice with 8 models.</td>
-</tr>
-<tr>
-<td><img src="docs/readme/techno/schmelz.jpg" alt="SCHMELZ"><br><b>SCHMELZ</b> – string machine and pads.</td>
-<td><img src="docs/readme/techno/mapx.jpg" alt="MAP-X" width="160"><br><b>MAP-X</b> – ready-made maps for GENRA
-TECHNO (Akai MIDImix, MPD218, Novation Launchpad X).</td>
-</tr>
-<tr>
-<td><img src="docs/readme/techno/blank.jpg" alt="BLANK" width="160"><br><b>BLANK</b> – blank panel, 2–4 HP, with your
-own name and colour; the block blinks with its track.</td>
-<td></td>
-</tr>
-</table>
-
----
+> **Discontinued (16 Dec 2026), removed from the repo 17 Dec 2026.** Its styles live on in GENRA CHOP (era TECHNO,
+> from 2.36.0), KUGEL in GENRA Extras (from 2.1.0). The last release, 2.1.1, stays on the releases page but is not
+> maintained.
 
 ## GENRA Instruments
 

@@ -6,6 +6,7 @@ RACK_DIR ?= ../..
 SOURCES += $(wildcard src/*.cpp)
 SOURCES += $(wildcard src/kratz/*.cpp)
 SOURCES += $(wildcard src/schleife/*.cpp)
+SOURCES += $(wildcard src/kugel/*.cpp)
 # the look of GENRA CHOP (shared/src/core/Palette.hpp): RETRO, with the dark mode (res/dark, core/Look.hpp)
 FLAGS += -DGENRA_LOOK=1
 

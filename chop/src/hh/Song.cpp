@@ -30,6 +30,7 @@ int autoForm(int style) {
 		4, 4, 4, 4, 6, 2, 0, // 2010s: Trap, Chicago Drill, UK Drill, Cloud, Lo-Fi, Ratchet, Grimy Revival
 		6, 5, 5, 5,          // 2020s: Drumless, Rage, Plugg, Drift Phonk
 		6, 4, 6, 4, 1, 1, 1, 6, // LEFTFIELD: Trip-Hop, Future Garage, Glitch-Hop, Chillstep, Braindance, Drill n Bass, Breakcore, Ambient Techno
+		4, 4, 4, 6, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 6, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, // TECHNO (17 Dec 2026): club form, Minimal / Dub Techno / Deep House as a beat tape
 	};
 	return F[std::max(0, std::min(NUM_STYLES - 1, style))];
 }

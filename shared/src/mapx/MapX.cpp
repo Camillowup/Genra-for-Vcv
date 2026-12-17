@@ -539,6 +539,9 @@ static void addLaunchpadChop(std::vector<PEntry>& t) {
 		add(1, 7, c, C_SBTN + CS_BANK + c, M_HOLD, BN[c]);
 	add(1, 7, 4, C_SMODE, M_TOGGLE, "PATT/SONG");
 	add(1, 7, 6, C_SLOOP, M_HOLD, "SONG LOOP"); // pad 98, where GENRA TECHNO has LOOP (97 free)
+	// 17 Dec 2026 (Bastian; sketch Project-2501 entwuerfe/mapx/minis_song_play.png): PLAY and STOP again, bottom left
+	add(1, 1, 0, C_BTN + CB_PLAY, M_HOLD, "PLAY");
+	add(1, 1, 1, C_BTN + CB_STOP, M_HOLD, "STOP");
 }
 
 /** Akai MPK mini MK3 (5 Dec 2026): its 8 knobs (CC 70-77, any channel) are SCHLAG's RANDOM of tracks 1-8 (the pads
@@ -1873,6 +1876,10 @@ struct MapX : Module {
 			if (col < 2) return PART[4 + col];                         // VAR BREAK OUTRO
 			return col == 2 ? WHT : NEUT;                              // MAKE SONG, GO
 		}
+		if (row == 1 && col == 0)
+			return st(CL_RUN) == 2 ? GRN : dim(GRN);                    // PLAY (17 Dec 2026)
+		if (row == 1 && col == 1)
+			return dim(GRN);                                           // STOP
 		if (row == 6) { // INSERT DELETE MIDI CLEAR CLR ALL UNDO
 			if (col == 3 || col == 4) return RED;
 			if (col == 5) return SKY;
@@ -2710,6 +2717,8 @@ struct MapX : Module {
 	void dataFromJson(json_t* root) override {
 		if (json_t* j = json_object_get(root, "engine"))
 			engineSel = clamp((int) json_integer_value(j), 0, NUM_ENGINES - 1);
+		if (engineSel == E_TECHNO)
+			engineSel = E_AUTO; // 17 Dec 2026: GENRA TECHNO is discontinued (old patches: automatic)
 		autoPicked = true;
 		if (json_t* pl = json_object_get(root, "places")) {
 			for (int d = 0; d < NDEV && d < (int) json_array_size(pl); d++) {
@@ -3432,7 +3441,7 @@ struct MapXWidget : ModuleWidget {
 			m->dirty = true;
 		}, m->users.empty()));
 		menu->addChild(createIndexSubmenuItem(
-		    "Ready-made map for", std::vector<std::string>(ENGINE_NAME, ENGINE_NAME + NUM_ENGINES),
+		    "Ready-made map for", std::vector<std::string>(ENGINE_NAME, ENGINE_NAME + E_TECHNO), // 17 Dec 2026: GENRA TECHNO is discontinued
 		    [=]() -> size_t { return (size_t) m->engineSel; }, [=](size_t i) {
 			    m->engineSel = (int) i;
 			    m->dirty = true;

@@ -15,4 +15,5 @@ void init(Plugin* p) {
 	p->addModel(modelKratz);
 	p->addModel(modelSchleife);
 	p->addModel(modelDrumX);
+	p->addModel(modelKugel);
 }

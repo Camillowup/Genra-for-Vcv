@@ -1,7 +1,7 @@
 {
   "slug": "GenraExtras",
   "name": "GENRA Extras",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -26,7 +26,7 @@
     {
       "slug": "Kratz",
       "name": "KRATZ",
-      "description": "A scratch module with one record: load a WAV or record IN L/R, scratch with the mouse on the platter, two faders (LVL, SCR, made for MIDI faders) or 23 scratch patterns in time (baby, chirp, flares, crab, tear, boomerang …). HOLD, SLIP, LOOP, REV, 8 cues, MOTION records your hand. SYNC to GENRA CHOP / TECHNO or to the sample's own tempo (vinyl or stretch), TUNE to GENRA's key or bass.",
+      "description": "A scratch module with one record: load a WAV or record IN L/R, scratch with the mouse on the platter, two faders (LVL, SCR, made for MIDI faders) or 23 scratch patterns in time (baby, chirp, flares, crab, tear, boomerang …). HOLD, SLIP, LOOP, REV, 8 cues, MOTION records your hand. SYNC to GENRA CHOP or to the sample's own tempo (vinyl or stretch), TUNE to GENRA's key or bass.",
       "tags": [
         "Sampler",
         "Effect",
@@ -36,11 +36,21 @@
     {
       "slug": "GenraSchleife",
       "name": "SCHLEIFE",
-      "description": "Four-track looper in step with GENRA CHOP's or GENRA TECHNO's clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR per track, bars per track, single outs and mix",
+      "description": "Four-track looper in step with GENRA CHOP's clock (after the Boss RC-505): REC/DUB, UNDO, CLEAR per track, bars per track, single outs and mix",
       "tags": [
         "Recording",
         "Sampler",
         "Mixer"
+      ]
+    },
+    {
+      "slug": "Kugel",
+      "name": "KUGEL",
+      "description": "An XY pad with a ball that follows physics (after the Kaoss Physics of the Korg modwave): kick it by hand, by gate or from the GENRA CHOP it follows; walls, gravity, friction; record its way in sync and loop it; X, Y and speed as CV",
+      "tags": [
+        "Controller",
+        "Random",
+        "Sequencer"
       ]
     }
   ]

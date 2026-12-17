@@ -44,6 +44,7 @@ EXTRAS = [
     ("Schleife", "SCHLEIFE", "LOOPER", "#8fd3ff", "#c8312b"),
     ("Kratz", "KRATZ", "SCRATCH", "#a78bfa", "#c8312b"),
     ("JiantDrumX", "DRUM-X", "DRUM SYNTH", "#7b6cff", "#8a8fb8"),
+    ("Kugel", "KUGEL", "XY PHYSICS", "#5ec8e6", "#c8312b"),  # 17 Dec 2026, from GENRA TECHNO (master: res/Kugel.svg)
 ]
 
 FONT = "/usr/share/fonts/opentype/inter/"

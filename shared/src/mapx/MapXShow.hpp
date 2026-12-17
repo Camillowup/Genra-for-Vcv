@@ -429,8 +429,8 @@ struct ShowWindow : OpaqueWidget {
 		if (k == 0)
 			T(rx + 12, ry + 42, "nothing (LEARN on the panel)", 8.f, FREET, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
 		T(rx, ry + 326, "MAP SHOWN", 9.f, DIMC, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-		static const char* PK[3] = {"IN USE", "CHOP", "TECHNO"};
-		for (int i = 0; i < 3; i++) {
+		static const char* PK[2] = {"IN USE", "CHOP"}; // 17 Dec 2026: the TECHNO page is gone (GENRA TECHNO discontinued)
+		for (int i = 0; i < 2; i++) {
 			nvgBeginPath(vg);
 			nvgRoundedRect(vg, rx + i * 68, ry + 338, 62, 26, 5);
 			nvgFillColor(vg, pkg == i ? ACC : PANEL);
@@ -466,7 +466,7 @@ struct ShowWindow : OpaqueWidget {
 			for (int i = 0; i < 4; i++)
 				if (in(p, PX + i * 150, PY, 144, 24))
 					page = i;
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < 2; i++)
 			if (in(p, 640 + i * 68, 96 + 338, 62, 26))
 				pkg = i;
 		if (in(p, 640, 96 + 378, 200, 30))

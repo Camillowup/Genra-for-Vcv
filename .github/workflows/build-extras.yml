@@ -59,7 +59,7 @@ jobs:
         run: |
           ls -la extras/dist/GenraExtras extras/dist/GenraExtras/res
           test -f extras/dist/GenraExtras/plugin.dll
-          for f in Kratz Schleife JiantDrumX knob/medium dark/Kratz dark/Schleife dark/JiantDrumX dark/knob/medium; do test -f extras/dist/GenraExtras/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }; done
+          for f in Kratz Schleife JiantDrumX Kugel knob/medium dark/Kratz dark/Schleife dark/JiantDrumX dark/Kugel dark/knob/medium; do test -f extras/dist/GenraExtras/res/$f.svg || { echo "missing res/$f.svg"; exit 1; }; done
           test -f extras/dist/GenraExtras/res/drumcore.dll || { echo "missing res/drumcore.dll"; exit 1; }
           if objdump -p extras/dist/GenraExtras/plugin.dll | grep -iE "libstdc"; then echo "plugin.dll loads libstdc++"; exit 1; fi
 

@@ -86,7 +86,7 @@ struct HHPad : widget::OpaqueWidget {
 		Chord ch = padChord(c->info, module->pads, idx);
 		char name[16];
 		if (ch.valid()) {
-			ch.root = (ch.root + ps.pitch + 120) % 12;
+			ch.root = (ch.root + ps.pitch + module->pitchSemis() + 120) % 12; // 2.36.0: PITCH moves the names too
 			chordName(ch, name, sizeof(name));
 		}
 		else
@@ -211,7 +211,7 @@ struct HHLcd : widget::Widget {
 			if (sp >= 0 && sp < NUM_PARTS)
 				l1 = std::string(PART_NAMES[sp]) + "  " + l1; // the part the page SONG plays
 			char kn[16];
-			keyName(module->set.key, kn, sizeof(kn));
+			keyName(module->shiftedKey(), kn, sizeof(kn)); // 2.36.0: the key PITCH plays in
 			l2 = string::f("%3.0f BPM  %s%s  SW %2.0f%%", module->bpmNow(), kn, module->set.keyAuto ? "" : "*",
 			               module->params[GenraChop::SWING_PARAM].getValue());
 			int s = module->step.load();

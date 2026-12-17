@@ -26,7 +26,8 @@ jobs:
       matrix:
         include:
           - { key: chop, dir: chop, wf: build-chop.yml }
-          - { key: techno, dir: techno, wf: build-techno.yml }
+          # 17 Dec 2026: GENRA TECHNO discontinued (no more releases); GENRA Extras instead
+          - { key: extras, dir: extras, wf: build-extras.yml }
           - { key: instruments, dir: instruments, wf: build-instruments.yml }
           - { key: neon, dir: neon, wf: build-neon.yml }
           - { key: winglink, dir: winglink, wf: build-winglink.yml }

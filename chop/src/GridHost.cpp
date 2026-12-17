@@ -144,13 +144,15 @@ struct ChopHost : Host {
 	int chordTones(const Pattern& P, int s, int* out) override { return hh::tonesOf(chord(P, s), out); }
 	std::string chordName(const Pattern& P, int s) override {
 		hh::Chord c = chord(P, s);
+		if (c.valid())
+			c.root = (c.root + h->pitchSemis() + 120) % 12; // 2.36.0: names follow PITCH
 		char nm[16];
 		hh::chordName(c, nm, sizeof(nm));
 		return nm;
 	}
 	std::string keyName() override {
 		char kn[16];
-		hh::keyName(h->set.key, kn, sizeof(kn));
+		hh::keyName(h->shiftedKey(), kn, sizeof(kn));
 		return kn;
 	}
 	std::string styleName() override { return h->style().name; }
@@ -165,6 +167,7 @@ struct ChopHost : Host {
 		hh::Chord ch = hh::padChord(c->info, h->pads, i);
 		if (!ch.valid())
 			return "";
+		ch.root = (ch.root + h->pads[i].pitch + h->pitchSemis() + 120) % 12;
 		char nm[16];
 		hh::chordName(ch, nm, sizeof(nm));
 		return nm;

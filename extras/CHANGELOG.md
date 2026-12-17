@@ -1,5 +1,11 @@
 # GENRA Extras – Changelog
 
+## 2.1.0 (17 Dec 2026, test build, no release)
+
+- New: **KUGEL**, the XY pad with a ball that follows physics, from GENRA TECHNO (discontinued). Light and dark look
+  like the other modules (light: the red of GENRA CHOP; dark: its light blue). It follows GENRA CHOP without cables.
+- KRATZ, dark look: the old bar across "GENRA EXTRAS" in the header is gone.
+
 ## 2.0.0 (15 Dec 2026, test build, no release)
 
 - New plugin: **KRATZ** (scratch), **SCHLEIFE** (four-track looper) and **DRUM-X** (JIANT FM drum synth), taken out
