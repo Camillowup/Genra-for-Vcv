@@ -45,7 +45,7 @@ ifdef ARCH_WIN
 endif
 # MAP-PUSH's display: Windows' own WinUSB (the Push 2's driver comes with Ableton Live)
 ifdef ARCH_WIN
-LDFLAGS += -lsetupapi -lwinusb
+LDFLAGS += -lsetupapi -lwinusb -lopengl32
 endif
 $(LINK_DIR)/include/ableton/Link.hpp:
 	sh ../tools/fetch_link.sh
