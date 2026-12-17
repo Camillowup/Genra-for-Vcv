@@ -30,6 +30,7 @@ static const float PAD3[2] = {38.560f, 78.300f};
 static const float PAD7[2] = {38.560f, 91.300f};
 static const float PAD4[2] = {51.584f, 78.300f};
 static const float PAD8[2] = {51.584f, 91.300f};
+static const float STEMGEN[4] = {94.692f, 67.000f, 24.500f, 4.600f};
 static const float SDR[2] = {72.608f, 79.300f};
 static const float MDR[2] = {72.608f, 93.200f};
 static const float SBS[2] = {85.632f, 79.300f};

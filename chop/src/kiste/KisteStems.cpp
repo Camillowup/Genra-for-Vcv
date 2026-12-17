@@ -7,8 +7,28 @@
 #include <exception>
 #include <thread>
 #include <algorithm>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
+#include <sys/resource.h>
+#endif
 
 namespace kiste {
+/** CHOP 2.39 (Bastian 17 Dec 2026: crackling while the stems are computed): the separation's threads below normal, so
+ *  Rack's audio thread always comes first. */
+static void lowerThread() {
+#if defined(_WIN32)
+	SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
+#elif defined(__linux__)
+	setpriority(PRIO_PROCESS, 0, 10); // Linux: per thread
+#endif
+}
 namespace stems {
 
 const char* const STEM_NAMES[NUM_STEMS] = {"DRUMS", "BASS", "VOCAL", "OTHER"};
@@ -141,13 +161,19 @@ bool separate(const Models& m, const std::vector<float>& L, const std::vector<fl
 		}
 	};
 	unsigned cores = std::thread::hardware_concurrency();
-	// 2.35: all cores (one left for Rack's audio): the four models side by side, and each model's chunks in threads
-	int use = std::max(1, (int) cores - 1);
-	demucscpp::split_threads = cores >= 4 ? std::max(1, use / NUM_STEMS) : use;
-	if (cores >= 4) {
+	// CHOP 2.39 (Bastian 17 Dec 2026): at most half the cores (2.35 took all but one: Rack crackled), at low priority.
+	// Enough of them: the four models side by side, else one after the other with the chunks in threads.
+	int use = std::max(1, (int) cores / 2);
+	demucscpp::split_threads = use >= NUM_STEMS ? std::max(1, use / NUM_STEMS) : use;
+	demucscpp::thread_start = lowerThread;
+	lowerThread();
+	if (use >= NUM_STEMS) {
 		std::vector<std::thread> th;
 		for (int i = 0; i < NUM_STEMS; i++)
-			th.emplace_back(run, i);
+			th.emplace_back([&run, i]() {
+				lowerThread();
+				run(i);
+			});
 		for (auto& t : th)
 			t.join();
 	} else

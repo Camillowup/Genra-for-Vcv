@@ -342,8 +342,10 @@ static std::vector<PEntry> technoTable() {
 static int16_t lpx(int ch, int row, int col) { return (int16_t) (ch * 128 + 36 + 8 * row + col); }
 static void addMini(std::vector<PEntry>& t);
 // 16 Dec 2026: the 5th page KISTE (GENRA CHOP's crate digger; sketch Project-2501 entwuerfe/mapx/minis_kiste_seite3.png)
-enum MiniPage { MP_STEPS, MP_SPUREN, MP_SONG, MP_BREAK, MP_KISTE, NUM_MINI_PAGES };
-static const uint8_t MINI_PAGE_COL[NUM_MINI_PAGES] = {5, 9, 45, 49, 37};
+// 17 Dec 2026: MP_START, the APC mini's page 1 (the Launchpad's Custom 1 with the parts, UNDO PART, CLEAR SONG and the
+// FX DJ pads top right): only MAP-PUSH's Push has it (the Minis' right column keeps its five pages)
+enum MiniPage { MP_STEPS, MP_SPUREN, MP_SONG, MP_BREAK, MP_KISTE, MP_START, NUM_MINI_PAGES };
+static const uint8_t MINI_PAGE_COL[NUM_MINI_PAGES] = {5, 9, 45, 49, 37, 13};
 /** A Mini's pad on SPUREN / SONG: the map's number (page 1 or 2 × 128 + the Programmer note 11..88). */
 static int16_t miniMapNum(int page, int note) { return (int16_t) (page * 128 + note); }
 
@@ -616,6 +618,16 @@ static void addMini(std::vector<PEntry>& t) {
 		e.num = miniMapNum(pg == 0 ? MP_SPUREN : MP_SONG, 11 + 10 * r + c);
 		t.push_back(e);
 	}
+	// 17 Dec 2026: the page START = the APC mini's page 1, pad for pad (APC: notes 0-63 from the bottom left)
+	for (size_t i = 0; i < n; i++) {
+		PEntry e = t[i];
+		if (e.dev != D_APC || e.kind != K_NOTE || e.num < 0 || e.num >= 64)
+			continue;
+		int r = e.num / 8, c = e.num % 8;
+		e.dev = D_LPM;
+		e.num = miniMapNum(MP_START, 11 + 10 * r + c);
+		t.push_back(e);
+	}
 }
 
 static const std::vector<PEntry>& CHOPMAP() {
@@ -787,7 +799,7 @@ static std::string srcName(const Src& s, int devType) {
 	if (devType == D_LPM) {
 		if (s.kind == K_NOTE && s.num >= 128) {
 			int note = s.num % 128;
-			return string::f("%s R%d·%d", s.num / 128 == MP_SONG ? "SONG" : "SPUR", note / 10, note % 10);
+			return string::f("%s R%d·%d", s.num / 128 == MP_SONG ? "SONG" : s.num / 128 == MP_START ? "START" : "SPUR", note / 10, note % 10);
 		}
 		if (s.kind == K_NOTE && s.num >= 11 && s.num <= 88)
 			return string::f("R%d·%d", (int) s.num / 10, (int) s.num % 10);
@@ -1091,7 +1103,8 @@ struct MapX : Module {
 			int nn = msg.bytes[1];
 			int pg = lpmPg[d].load(std::memory_order_relaxed);
 			bool pad = hi != 0xb && lpxCell(nn) >= 0;
-			if (hi == 0xb && nn % 10 == 9 && nn >= 89 - 10 * (NUM_MINI_PAGES - 1) && nn <= 89) { // the right column's top keys: the page
+			int npg = d == virtD.load(std::memory_order_relaxed) ? NUM_MINI_PAGES : MP_START; // START: the Push only
+			if (hi == 0xb && nn % 10 == 9 && nn >= 89 - 10 * (npg - 1) && nn <= 89) { // the right column's top keys: the page
 				if (on)
 					lpmPg[d].store((89 - nn) / 10);
 				return;
@@ -1106,7 +1119,7 @@ struct MapX : Module {
 					kh->push(lpxCell(nn), on ? std::max(1, (int) msg.bytes[2]) : 0);
 				return;
 			}
-			if (pad && (pg == MP_SPUREN || pg == MP_SONG))
+			if (pad && (pg == MP_SPUREN || pg == MP_SONG || pg == MP_START))
 				lpmMap = true;
 		}
 		if (isLpm[d].load(std::memory_order_relaxed) && !lpmMap) {
@@ -2001,6 +2014,19 @@ struct MapX : Module {
 			kistegrid::Host* kh = kistegrid::Registry::get().first();
 			for (int cell = 0; cell < 64; cell++)
 				led(d, 0x90, (uint8_t) (11 + 10 * (cell / 8) + cell % 8), kh ? kh->colour(cell) : 0, full);
+		} else if (pg == MP_START) { // the APC's page 1: SPUREN's colours, the square top right in the APC's
+			const char* sq[64] = {};
+			for (const PEntry& e : table())
+				if (e.dev == D_LPM && e.kind == K_NOTE && e.num / 128 == MP_START && e.param != G_FREE) {
+					int nn = e.num % 128, cell = 8 * (nn / 10 - 1) + nn % 10 - 1;
+					if (cell >= 0 && cell < 64)
+						sq[cell] = e.name;
+				}
+			for (int cell = 0; cell < 64; cell++) {
+				int row = cell / 8, c = cell % 8;
+				uint8_t col = row >= 4 && c >= 4 ? apcColour(sq[cell]) : miniPageCol(MP_SPUREN, row, c, g, nullptr);
+				led(d, 0x90, (uint8_t) (11 + 10 * row + c), col, full);
+			}
 		} else { // SPUREN / SONG: the Launchpad's Custom 1 / 2 (13 Dec 2026: own colours, sketches minis_farben.png, mini_song.png)
 			gx::Host* hs = pg == MP_SONG ? gridHost() : nullptr;
 			for (int cell = 0; cell < 64; cell++)
@@ -2038,9 +2064,10 @@ struct MapX : Module {
 			led(d, 0xb0, (uint8_t) (91 + b), col, full);
 		}
 		// the right column: the page (the top five), the rest dark
+		int npg = d == virtD.load() ? NUM_MINI_PAGES : MP_START;
 		for (int row = 0; row < 8; row++) {
 			uint8_t col = 0;
-			if (row < NUM_MINI_PAGES)
+			if (row < npg)
 				col = row == pg ? MINI_PAGE_COL[row] : (uint8_t) (MINI_PAGE_COL[row] + 2);
 			led(d, 0xb0, (uint8_t) miniRowCC(row), col, full);
 		}
@@ -3403,6 +3430,14 @@ struct MapXWidget : ModuleWidget {
 		}
 		m->presetStep();
 		m->stepTapStep();
+		{ // MAP-PUSH (17 Dec 2026): the pads follow the Push's page (its page START, the steps' mode DRUMS)
+			pushbus::Bus& b = pushbus::bus();
+			int rp = b.reqPage.exchange(-1), rm = b.reqMode.exchange(-1), vd = m->virtD.load();
+			if (vd >= 0 && rp >= 0 && rp < NUM_MINI_PAGES)
+				m->lpmPg[vd].store(rp);
+			if (rm >= 0)
+				m->miniSetMode(rm);
+		}
 		m->miniStep();
 		m->ledStep();
 

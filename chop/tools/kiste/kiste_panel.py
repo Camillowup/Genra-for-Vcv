@@ -157,6 +157,26 @@ def _draw(p, s, x, y, w, h):
 
 
 gpanel.sec_size, gpanel.draw_section = _size, _draw
+
+# CHOP 2.39 (Bastian 17 Dec 2026, sketch Project-2501 entwuerfe/kiste/kiste_generate_stems2.png): STEMS' title on the left,
+# GENERATE STEMS (the only way to split; the module draws it: blinks while splitting, lit when the stems are there) on
+# the right of its head
+_section = gpanel.Panel.section
+
+
+def _sec(self, x, y, w, h, title, dyn=None):
+    if title != "STEMS":
+        return _section(self, x, y, w, h, title, dyn)
+    self.e(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" rx="1.2" fill="{gpanel.PLATE}"/>')
+    self.e(f'<rect x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="0.88" rx="0.44" fill="{self.acc}"/>')
+    self.text(x + 3.5, y + 5.0, title, 2.03, self.acc, 800, "start", 0.75)
+    bx, by, bw, bh = x + w - 26.5, y + 1.7, 24.5, 4.6
+    self.area("STEMGEN", bx, by, bw, bh)
+    self.e(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bh:.2f}" rx="1.0" fill="{choplook.RED}"/>', mock=True)
+    self.text(bx + bw / 2, by + bh / 2 + 0.7, "GENERATE STEMS", 1.9, "#ffffff", 800, "middle", 0.2, mock=True)
+
+
+gpanel.Panel.section = _sec
 p = gpanel.build(SPEC)
 
 choplook.header(p, "KISTE", "CRATE DIGGER" if choplook.DARKLOOK else "CRATE DIGGER · GENRA CHOP")

@@ -3,6 +3,24 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.39.0 (17 Dec 2026, test build, no release)
+- **MAP-PUSH: the pages and the pads follow each other** (Bastian's test of 2.38):
+  - PAGE ◀ ▶ (or SHIFT + a button) takes the pads along: MIX and STIL → the new pad page **START**, SCHLAG and SPLITTER →
+    the step sequencer in DRUMS, CHOP → the chops, BREAK → BREAK, KISTE → KISTE; BEBEN leaves them.
+  - The pad page (the column right of the pads) takes the display along: START and SPUREN → MIX, the chops → CHOP,
+    BREAK → BREAK, KISTE → KISTE; STEPS and SONG leave it.
+  - **New pad page START** (1/32, the column's lowest key): the APC mini's page 1 pad for pad - the tracks with NEW per
+    track and NEW ALL, top right the parts INTRO … OUTRO, UNDO PART, CLEAR SONG and the FX DJ pads. Only on the Push
+    (the Launchpad Minis keep their five pages).
+- **MAP-PUSH: the display's new look** (sketch Project-2501 `entwuerfe/push2/push2_display_rahmen_ring_alle.png`): the
+  buttons' names in rounded frames (the active one in the page's colour), the picture and each encoder in a thin frame
+  with the name in its edge, a small ring beside each knob's value; MIX and STIL with a large ring per knob. The
+  encoder last turned lights its frame for a moment.
+- **KISTE: GENERATE STEMS** in the head of STEMS - the only way to split the loop (with its key on the Minis / the
+  Push and right-click); turning a STEMS knob or pressing MUTE no longer starts it. Dim without stems, blinking (with
+  the percentage) while splitting, lit when they are there. MIDI-MAP can map it.
+- **KISTE: the split takes at most half the cores, at low priority** (2.35 took all but one: Rack crackled while it ran).
+
 ### GENRA CHOP 2.38.0 (17 Dec 2026, test build, no release)
 - **New module MAP-PUSH**: the Ableton Push 2 as GENRA CHOP's master controller (User mode; Ableton Live closed),
   after the sketches in Project-2501 `entwuerfe/push2`:

@@ -24,7 +24,7 @@ editor, effects, drums, three voices and a MIDI mapper.
 | **FUNKE** | Melody voice: 8 models (Rhodes, organ, bell, marimba, pluck, square, saw lead, flute) |
 | **SCHMELZ** | String machine of the 70s/80s with a polyphonic solo section |
 | **MAP-X CHOP** | MIDI mapper for 4 controllers (MIDImix, Launchpad X, MPK mini, APC mini), LEARN, Ableton Link |
-| **MAP-PUSH** | The Ableton Push 2 as master controller: 8 encoder pages, the pads (chops or the Minis' pages via MAP-X), its display (Windows) |
+| **MAP-PUSH** | The Ableton Push 2 as master controller: 8 encoder pages, the pads (chops, START or the Minis' pages via MAP-X; pages and pads follow each other), its display (Windows) |
 | **BLANK CHOP** | Blank panel, 2–4 HP, with your own name and colour; the block blinks with its track |
 | **KISTE** | Crate digger: a record from the Internet Archive or your music folder, a loop in time, its key, chords and stems; GENRA CHOP follows it |
 

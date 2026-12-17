@@ -18,6 +18,10 @@ struct Bus {
 	// MAP-X (UI thread) -> MAP-PUSH (UI thread): the lights, [0] notes (grid), [1] CCs (top row, right column)
 	std::atomic<uint8_t> led[2][128];
 	std::atomic<uint32_t> ledVer{0};
+	// MAP-PUSH (UI thread) -> MAP-X (UI thread), 17 Dec 2026: the pad page wanted (MAP-X's MiniPage) and the step
+	// sequencer's mode (MiniMode: 0 DRUMS), so the pads follow the Push's page; -1: nothing wanted
+	std::atomic<int> reqPage{-1};
+	std::atomic<int> reqMode{-1};
 	Bus() {
 		for (auto& x : ring)
 			x.store(0);

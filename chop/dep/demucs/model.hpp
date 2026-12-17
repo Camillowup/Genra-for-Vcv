@@ -15,6 +15,8 @@ namespace demucscpp
 {
 // KISTE: threads for the chunks of one model (model_apply.cpp; 1: as upstream)
 extern int split_threads;
+// KISTE (CHOP 2.39): called first in each chunk thread (KISTE lowers the thread's priority there); may be null
+extern void (*thread_start)();
 
 
 // Define a type for your callback function

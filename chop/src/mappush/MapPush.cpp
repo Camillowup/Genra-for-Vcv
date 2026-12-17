@@ -91,6 +91,9 @@ static const NVGcolor PAGE_COL[NUM_PAGES] = {nvgRGB(0xe0, 0x44, 0x3a), nvgRGB(0x
                                             nvgRGB(0x4f, 0xd0, 0x5a), nvgRGB(0x5f, 0xb7, 0xff)};
 static const uint8_t PAGE_LED[NUM_PAGES] = {5, 13, 21, 49, 9, 37, 21, 41};
 static const char* const TR[4] = {"DR", "BS", "ML", "PD"};
+// the pads' pages (MAP-X's MiniPage; -1: GENRA CHOP's chops). 17 Dec 2026: START = the APC mini's page 1
+enum PadPage { PM_STEPS, PM_SPUREN, PM_SONG, PM_BREAK, PM_KISTE, PM_START, NUM_PAD_PAGES };
+static const char* const PAD_NAME[NUM_PAD_PAGES] = {"STEPS", "SPUREN", "SONG", "BREAK", "KISTE", "START"};
 static const char* const DRUM[8] = {"KICK", "SNARE", "CLAP", "RIM", "C.HAT", "O.HAT", "TOM", "PERC"};
 
 /** The page's encoder e (layer: SCHLAG's knobs). */
@@ -415,7 +418,7 @@ struct MapPush : Module {
 	uint32_t qr = 0;
 	// the state (UI thread; padMode / chop read by the audio thread)
 	std::atomic<int> page{PG_MIX};
-	std::atomic<int> padMode{-1}; // -1: the pads are GENRA CHOP's chops; 0..4: a Mini page through MAP-X
+	std::atomic<int> padMode{-1}; // -1: the pads are GENRA CHOP's chops; 0..5: a Mini page through MAP-X (5: START)
 	int miniPage = 1;             // the Mini page last chosen (SPUREN)
 	int layer = 0;                // SCHLAG's layer
 	std::atomic<GenraChop*> chop{nullptr};
@@ -477,9 +480,9 @@ struct MapPush : Module {
 		if (json_t* j = json_object_get(r, "page"))
 			page = clamp((int) json_integer_value(j), 0, NUM_PAGES - 1);
 		if (json_t* j = json_object_get(r, "padMode"))
-			padMode = clamp((int) json_integer_value(j), -1, 4);
+			padMode = clamp((int) json_integer_value(j), -1, (int) PM_START);
 		if (json_t* j = json_object_get(r, "miniPage"))
-			miniPage = clamp((int) json_integer_value(j), 0, 4);
+			miniPage = clamp((int) json_integer_value(j), 0, (int) PM_START);
 		if (json_t* j = json_object_get(r, "layer"))
 			layer = clamp((int) json_integer_value(j), 0, 5);
 		if (json_t* j = json_object_get(r, "in"))
@@ -539,12 +542,44 @@ static void txt(NVGcontext* vg, float x, float y, const std::string& s, float si
 	nvgText(vg, x, y, s.c_str(), nullptr);
 }
 static std::string fit(std::string s, size_t n) { return s.size() > n ? s.substr(0, n) : s; }
+// 17 Dec 2026 (sketch Project-2501 entwuerfe/push2/push2_display_rahmen_ring_alle.png): the display's frames and rings
+static void frame(NVGcontext* vg, float x, float y, float w, float h, NVGcolor c, float r = 6.f, float sw = 1.5f) {
+	nvgBeginPath(vg);
+	nvgRoundedRect(vg, x, y, w, h, r);
+	(nvgStrokeColor)(vg, c);
+	nvgStrokeWidth(vg, sw);
+	nvgStroke(vg);
+}
+static void ring(NVGcontext* vg, float cx, float cy, float r, float v, NVGcolor c, NVGcolor back, float sw) {
+	const float a0 = 0.75f * (float) M_PI, span = 1.5f * (float) M_PI;
+	nvgLineCap(vg, NVG_ROUND);
+	nvgBeginPath(vg);
+	nvgArc(vg, cx, cy, r, a0, a0 + span, NVG_CW);
+	(nvgStrokeColor)(vg, back);
+	nvgStrokeWidth(vg, sw);
+	nvgStroke(vg);
+	nvgBeginPath(vg);
+	nvgArc(vg, cx, cy, r, a0, a0 + span * std::max(0.005f, clamp(v, 0.f, 1.f)), NVG_CW);
+	(nvgStrokeColor)(vg, c);
+	nvgStroke(vg);
+	nvgLineCap(vg, NVG_BUTT);
+}
+static float textW(NVGcontext* vg, const std::string& s, float size, float sp = 0.6f) {
+	auto f = gui::boldFont();
+	if (!f || f->handle < 0 || s.empty())
+		return 0.f;
+	nvgFontFaceId(vg, f->handle);
+	nvgFontSize(vg, size);
+	nvgTextLetterSpacing(vg, sp);
+	float b[4];
+	return nvgTextBounds(vg, 0, 0, s.c_str(), nullptr, b);
+}
 
 struct MapPushWidget : ModuleWidget {
 	MapPush* mp = nullptr;
 	Usb usb;
 	Screen scr;
-	double lastFrame = 0, lastFind = -10, lastPort = -10, lastPal = -10;
+	double lastFrame = 0, lastFind = -10, lastPort = -10, lastPal = -10, lastPadSync = -10;
 	int64_t modId[NUM_MODS] = {-1, -1, -1, -1, -1, -1};
 	uint8_t ledSent[2][128];
 	uint32_t seenLed = 0;
@@ -560,6 +595,8 @@ struct MapPushWidget : ModuleWidget {
 	std::vector<std::pair<int, Held>> held;
 	int previewImg = -1;
 	bool shift = false; // SHIFT held
+	int touchEnc = -1;    // the encoder last turned (its frame lights for a moment)
+	double touchAt = -10;
 	std::vector<uint8_t> preview;
 
 	MapPushWidget(MapPush* module) {
@@ -748,6 +785,7 @@ struct MapPushWidget : ModuleWidget {
 		// encoders (relative: 1..63 right, 127..64 left)
 		int d = v < 64 ? v : v - 128;
 		if (cc >= CC_ENC && cc < CC_ENC + 8) {
+			touchEnc = cc - CC_ENC, touchAt = system::getTime();
 			turn(encOf(pg, cc - CC_ENC, mp->layer), d);
 			return;
 		}
@@ -818,23 +856,52 @@ struct MapPushWidget : ModuleWidget {
 				pushbus::bus().push(0xB0, (uint8_t) (91 + cc - CC_LOWER), 127);
 			return;
 		}
-		// the scene column (1/4 top … 1/32t bottom): the pads' page
+		// the scene column (1/4 top … 1/32t bottom): the pads' page; 17 Dec 2026: the display follows
+		// (START, SPUREN -> MIX; CHOPS -> CHOP; BREAK, KISTE -> theirs; STEPS, SONG: the page stays)
 		if (cc >= CC_SCENE && cc < CC_SCENE + 8) {
 			int k = cc - CC_SCENE;
-			if (k < 5) {
-				mp->miniPage = k;
-				mp->padMode = k;
-				pushbus::bus().push(0xB0, (uint8_t) (89 - 10 * k), 127);
-				pushbus::bus().push(0xB0, (uint8_t) (89 - 10 * k), 0);
-			} else if (k == 5)
+			if (k < 5)
+				padTo(k);
+			else if (k == 5)
 				mp->padMode = -1;
+			else if (k == 6)
+				padTo(PM_START);
+			else
+				return;
+			int pm = mp->padMode.load();
+			if (pm == PM_START || pm == PM_SPUREN)
+				mp->page = PG_MIX;
+			else if (pm == PM_BREAK)
+				mp->page = PG_BREAK;
+			else if (pm == PM_KISTE)
+				mp->page = PG_KISTE;
+			else if (pm < 0)
+				mp->page = PG_CHOP;
 			return;
 		}
 	}
+	/** The pads to a Mini page through MAP-X (mode: the steps' mode, 0 DRUMS). */
+	void padTo(int k, int mode = -1) {
+		mp->miniPage = k;
+		mp->padMode = k;
+		pushbus::bus().reqPage = k;
+		if (mode >= 0)
+			pushbus::bus().reqMode = mode;
+	}
+	/** 17 Dec 2026 (Bastian): the pads follow the page (MIX, STIL: START; SCHLAG, SPLITTER: the steps in DRUMS; CHOP:
+	 *  the chops; BREAK, KISTE: theirs; BEBEN: they stay). */
 	void setPage(int p) {
 		mp->page = p;
-		if (p == PG_CHOP)
-			mp->padMode = -1; // the chops on the pads (Entwurf 4)
+		switch (p) {
+			case PG_MIX:
+			case PG_STIL: padTo(PM_START); break;
+			case PG_SCHLAG:
+			case PG_SPLIT: padTo(PM_STEPS, 0); break;
+			case PG_CHOP: mp->padMode = -1; break;
+			case PG_BREAK: padTo(PM_BREAK); break;
+			case PG_KISTE: padTo(PM_KISTE); break;
+			default: break;
+		}
 	}
 
 	// ---- lights
@@ -868,6 +935,8 @@ struct MapPushWidget : ModuleWidget {
 				v = pm == k ? 37 : 39;
 			else if (k == 5)
 				v = pm < 0 ? 13 : 15;
+			else if (k == 6)
+				v = pm == PM_START ? 9 : 11;
 			led(1, CC_SCENE + k, v);
 		}
 		// above the display: the page's buttons
@@ -977,37 +1046,44 @@ struct MapPushWidget : ModuleWidget {
 		               LINE = nvgRGB(0x22, 0x24, 0x2b), WAVE = nvgRGB(0x8a, 0x8d, 0x99);
 		int pg = mp->page.load();
 		NVGcolor C = PAGE_COL[pg];
+		const NVGcolor FR = nvgRGB(0x2c, 0x2f, 0x38), FRB = nvgRGB(0x3a, 0x3d, 0x47);
 		fill(vg, 0, 0, DW, DH, BG);
 		float cw = DW / 8.f;
-		// the buttons above: their names (SHIFT: the pages)
+		// the buttons above: their names in pills (SHIFT: the pages); the active one (layer, held, page) in the colour
 		for (int b = 0; b < 8; b++) {
 			std::string s;
-			NVGcolor c = TXT;
+			bool act = false;
 			if (shift)
-				s = PAGE_NAME[b], c = b == pg ? C : DIM;
+				s = PAGE_NAME[b], act = b == pg;
 			else {
 				Btn x = btnOf(pg, b);
 				if (pg == PG_MIX)
 					s = std::string(TR[b % 4]) + (b < 4 ? " NEW" : " CLEAR");
 				else if (x.name)
 					s = x.name;
-				if (x.kind == BT_LAYER && mp->layer == x.param)
-					c = C;
+				act = x.kind == BT_LAYER && mp->layer == x.param;
+				for (auto& h : held)
+					if (h.first == CC_UPPER + b)
+						act = true;
 			}
-			txt(vg, cw * b + cw / 2, 15, s, 13, c);
+			if (s.empty())
+				continue;
+			frame(vg, cw * b + 6, 3, cw - 12, 19, act ? C : FRB, 9.5f);
+			txt(vg, cw * b + cw / 2, 16.5f, s, 12, act ? C : (shift ? DIM : TXT));
 		}
-		fill(vg, 6, 21, DW - 12, 1, LINE);
-		// the picture (y 24 .. 96)
+		// the picture (y 26 .. 96)
 		float py = 26, ph = 66;
 		bool cols = pg == PG_SCHLAG || pg == PG_SPLIT;
 		if (pg == PG_CHOP) {
 			GenraChop* g = dynamic_cast<GenraChop*>(mod(M_CHOP));
 			const ChopSet* cs = g ? g->uiChops.load() : nullptr;
+			frame(vg, 6, 27, DW - 12, 70, FR);
+			py = 32, ph = 60;
 			if (cs && !cs->peaks.empty() && cs->data.frames()) {
-				drawWave(vg, cs->peaks, 8, py, DW - 16, ph, WAVE);
+				drawWave(vg, cs->peaks, 14, py, DW - 28, ph, WAVE);
 				double fr = (double) cs->data.frames();
 				for (int i = 0; i < cs->info.count; i++) {
-					float x = 8 + (DW - 16) * (float) (cs->start[i] / fr);
+					float x = 14 + (DW - 28) * (float) (cs->start[i] / fr);
 					fill(vg, x, py, 1.5f, ph, nvgRGB(0xe0, 0x44, 0x3a));
 					if (cs->info.count <= 32)
 						txt(vg, x + 3, py + 10, std::to_string(i + 1), 10, nvgRGB(0xe0, 0x44, 0x3a), NVG_ALIGN_LEFT, 0.f);
@@ -1015,7 +1091,7 @@ struct MapPushWidget : ModuleWidget {
 				int sp = g->selPad.load();
 				if (sp >= 0 && sp < cs->info.count) {
 					float a = (float) (cs->start[sp] / fr), b = (float) (cs->end[sp] / fr);
-					fill(vg, 8 + (DW - 16) * a, py, (DW - 16) * (b - a), ph, nvgRGBA(0xe8, 0xc5, 0x47, 60));
+					fill(vg, 14 + (DW - 28) * a, py, (DW - 28) * (b - a), ph, nvgRGBA(0xe8, 0xc5, 0x47, 60));
 				}
 				txt(vg, 10, py + ph + 0, "", 1, TXT);
 			} else
@@ -1023,25 +1099,27 @@ struct MapPushWidget : ModuleWidget {
 		} else if (pg == PG_BREAK || pg == PG_KISTE) {
 			breakgrid::Host* h = pg == PG_BREAK ? breakgrid::Registry::get().first() : kistegrid::Registry::get().first();
 			breakgrid::Host::Picture p;
+			frame(vg, 6, 27, DW - 12, 70, FR);
 			if (h && h->picture(p)) {
-				txt(vg, 10, py + 10, string::uppercase(fit(p.title, 90)), 12, C, NVG_ALIGN_LEFT, 0.6f);
-				float wy = py + 14, wh = ph - 14;
-				drawWave(vg, p.peaks, 8, wy, DW - 16, wh, WAVE, p.selA, p.selB, C);
+				txt(vg, 16, 41, string::uppercase(fit(p.title, 90)), 11, C, NVG_ALIGN_LEFT, 0.6f);
+				float wy = 45, wh = 48;
+				drawWave(vg, p.peaks, 14, wy, DW - 28, wh, WAVE, p.selA, p.selB, C);
 				static const NVGcolor KC[5] = {nvgRGB(0xe0, 0x44, 0x3a), nvgRGB(0xe8, 0xc5, 0x47), nvgRGB(0x5f, 0xb7, 0xff),
 				                               nvgRGB(0xff, 0x6f, 0xb1), nvgRGB(0x6c, 0xc4, 0x6c)};
 				for (size_t i = 0; i < p.marks.size(); i++) {
 					int k = i < p.markKind.size() ? p.markKind[i] : -1;
-					float x = 8 + (DW - 16) * p.marks[i];
+					float x = 14 + (DW - 28) * p.marks[i];
 					NVGcolor c = k >= 0 ? KC[k] : DIM;
 					fill(vg, x, wy, 1.5f, wh, c);
-					float nx = i + 1 < p.marks.size() ? 8 + (DW - 16) * p.marks[i + 1] : DW - 8;
+					float nx = i + 1 < p.marks.size() ? 14 + (DW - 28) * p.marks[i + 1] : DW - 14;
 					fill(vg, x + 1, wy, std::max(1.f, nx - x - 2), 4, c);
 				}
 				if (p.pos >= 0.f)
-					fill(vg, 8 + (DW - 16) * p.pos, wy, 2, wh, nvgRGB(0xff, 0xff, 0xff));
+					fill(vg, 14 + (DW - 28) * p.pos, wy, 2, wh, nvgRGB(0xff, 0xff, 0xff));
 			} else
 				txt(vg, DW / 2, py + ph / 2 + 6, pg == PG_BREAK ? "NO BREAK IN THE RACK" : "NO KISTE IN THE RACK", 18, DIM);
 		} else if (pg == PG_BEBEN) {
+			frame(vg, 6, 27, DW - 12, 70, FR);
 			Module* m = mod(M_BEBEN);
 			if (m) {
 				static const char* const L[3] = {"SUB", "BODY", "TOP"};
@@ -1070,7 +1148,7 @@ struct MapPushWidget : ModuleWidget {
 				(nvgStrokeColor)(vg, C);
 				nvgStrokeWidth(vg, 2.5f);
 				nvgStroke(vg);
-				txt(vg, fx + fw / 2, py + ph + 2, "FILTER (CUTOFF · RESO)", 10, DIM);
+				txt(vg, fx + fw / 2, py + ph - 1, "FILTER (CUTOFF · RESO)", 10, DIM);
 			} else
 				txt(vg, DW / 2, py + ph / 2 + 6, "NO BEBEN IN THE RACK", 18, DIM);
 		} else if (cols) {
@@ -1120,41 +1198,71 @@ struct MapPushWidget : ModuleWidget {
 					}
 					txt(vg, x + w / 2, y + h + 11, DRUM[i], 10, TXT);
 				}
+				frame(vg, x - 2, y - 2, w + 4, h + 4, FR, 4.f);
 			}
-		} else { // MIX, STIL: the values large, bars under them
-			for (int i = 0; i < 8; i++) {
+		} else { // MIX, STIL: a frame with a large ring per knob; the fields side by side in one frame
+			int i = 0;
+			while (i < 8) {
 				Enc e = encOf(pg, i, mp->layer);
 				if (e.kind == T_KNOB) {
-					fill(vg, cw * i + 24, py + 40, cw - 48, 10, LINE, 5);
-					fill(vg, cw * i + 24, py + 40, (cw - 48) * frac(e), 10, C, 5);
+					frame(vg, cw * i + 8, 28, cw - 16, 67, FR);
+					float v = frac(e);
+					ring(vg, cw * i + cw / 2, 62, 23, v, C, LINE, 4.f);
+					txt(vg, cw * i + cw / 2, 67, std::to_string((int) std::round(v * 100.f)), 14, TXT);
+					i++;
+					continue;
 				}
+				int j = i;
+				std::string names;
+				while (j < 8 && encOf(pg, j, mp->layer).kind == T_FIELD) {
+					Enc f = encOf(pg, j, mp->layer);
+					std::string n = pg == PG_MIX ? std::string(TR[j % 4]) : string::uppercase(encName(f, j));
+					names += (names.empty() ? "" : " · ") + n;
+					j++;
+				}
+				if (j == i) {
+					i++;
+					continue;
+				}
+				frame(vg, cw * i + 8, 28, cw * (j - i) - 16, 67, FR);
+				txt(vg, cw * (i + j) / 2, 59, names, 14, DIM);
+				txt(vg, cw * (i + j) / 2, 78, pg == PG_MIX ? "SPUR-MODUS" : "STIL", 11, nvgRGB(0x4a, 0x4d, 0x58));
+				i = j;
 			}
 		}
-		// the 8 encoders: name and value
-		fill(vg, 6, 104, DW - 12, 1, LINE);
+		// the 8 encoders: a frame each, the name in its top edge, the value (a small ring beside it; MIX, STIL: above)
+		bool bigRings = pg == PG_MIX || pg == PG_STIL;
+		bool touched = system::getTime() - touchAt < 1.5;
 		for (int i = 0; i < 8; i++) {
 			Enc e = encOf(pg, i, mp->layer);
 			if (e.kind == T_NONE)
 				continue;
-			std::string nm = cols ? encName(e, i) : encName(e, i);
+			float x = cw * i + 6, cx = cw * i + cw / 2;
+			std::string nm = encName(e, i);
 			if (cols && pg == PG_SCHLAG)
 				nm = std::string(DRUM[i]) + " " + nm;
-			txt(vg, cw * i + cw / 2, 120, fit(string::uppercase(nm), 16), 13, C);
-			txt(vg, cw * i + cw / 2, 142, fit(string::uppercase(valueText(e)), 12), 18, TXT);
-			if (i)
-				fill(vg, cw * i, 108, 1, 40, LINE);
+			nm = fit(string::uppercase(nm), 14);
+			frame(vg, x, 101, cw - 12, 46, touched && touchEnc == i ? C : FRB);
+			float tw = std::min(cw - 24, textW(vg, nm, 11) + 10);
+			fill(vg, cx - tw / 2, 95, tw, 12, BG);
+			txt(vg, cx, 104.5f, nm, 11, C);
+			std::string v = string::uppercase(valueText(e));
+			if (e.kind == T_KNOB && !bigRings) {
+				ring(vg, x + 24, 126, 12, frac(e), C, LINE, 3.f);
+				txt(vg, cx + 17, 132, fit(v, 9), 17, TXT);
+			} else
+				txt(vg, cx, 132, fit(v, 12), 18, TXT);
 		}
 		// the foot line: the pages
-		static const char* const MP[5] = {"STEPS", "SPUREN", "SONG", "BREAK", "KISTE"};
 		int pm = mp->padMode.load();
-		std::string foot = std::string("REGLER ") + std::to_string(pg + 1) + " " + PAGE_NAME[pg] + "  ·  PADS " +
-		                   (pm < 0 ? "CHOP" : MP[pm]) + (pg == PG_SCHLAG ? std::string("  ·  EBENE ") + std::to_string(mp->layer + 1) : "");
-		txt(vg, 10, 157, foot, 10, DIM, NVG_ALIGN_LEFT, 0.6f);
+		std::string foot = std::string(PAGE_NAME[pg]) + "  ·  PADS " +
+		                   (pm < 0 ? "CHOP" : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]) + (pg == PG_SCHLAG ? std::string("  ·  EBENE ") + std::to_string(mp->layer + 1) : "");
+		txt(vg, 10, 157.5f, foot, 9, DIM, NVG_ALIGN_LEFT, 0.8f);
 		GenraChop* g = dynamic_cast<GenraChop*>(mod(M_CHOP));
 		if (g && g->paramQuantities.size() > C_SWING) {
-			std::string r = "GENRA CHOP · " + g->paramQuantities[C_BPM]->getDisplayValueString() + " BPM · SWING " +
-			                 g->paramQuantities[C_SWING]->getDisplayValueString() + "%";
-			txt(vg, DW - 10, 157, r, 10, DIM, NVG_ALIGN_RIGHT, 0.6f);
+			std::string r = g->paramQuantities[C_BPM]->getDisplayValueString() + " BPM · SW " +
+			                g->paramQuantities[C_SWING]->getDisplayValueString() + "%";
+			txt(vg, DW - 10, 157.5f, r, 9, DIM, NVG_ALIGN_RIGHT, 0.8f);
 		}
 	}
 	void render() {
@@ -1196,6 +1304,12 @@ struct MapPushWidget : ModuleWidget {
 		if (now - lastPort > 1.0) {
 			lastPort = now;
 			ports();
+		}
+		// MAP-X keeps the place's page itself (saved apart): every second it hears again which one the pads show
+		if (now - lastPadSync > 1.0) {
+			lastPadSync = now;
+			if (mp->padMode.load() >= 0)
+				pushbus::bus().reqPage = mp->padMode.load();
 		}
 		if (now - lastFind > 0.5) {
 			lastFind = now;
@@ -1254,9 +1368,8 @@ struct MapPushWidget : ModuleWidget {
 			line(1, midiOk ? "MIDI USER PORT  OK" : "MIDI  NO PUSH 2", midiOk ? T : nvgRGB(0xff, 0x8a, 0x2a));
 			line(2, us == 2 ? "DISPLAY USB  OK" : us < 0 ? "DISPLAY  (WINDOWS ONLY)" : "DISPLAY  LOOKING …", us == 2 ? T : D);
 			line(3, std::string("REGLER  ") + std::to_string(mp->page.load() + 1) + " " + PAGE_NAME[mp->page.load()], T);
-			static const char* const MP[5] = {"STEPS", "SPUREN", "SONG", "BREAK", "KISTE"};
 			int pm = mp->padMode.load();
-			line(4, std::string("PADS  ") + (pm < 0 ? "CHOP" : MP[pm]), T);
+			line(4, std::string("PADS  ") + (pm < 0 ? "CHOP" : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]), T);
 			line(5, modId[M_CHOP] >= 0 ? "GENRA CHOP  OK" : "NO GENRA CHOP", modId[M_CHOP] >= 0 ? T : D);
 			line(6, "ABLETON LIVE: CLOSE IT", D);
 		}

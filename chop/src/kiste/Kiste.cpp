@@ -141,6 +141,7 @@ struct Kiste : Module, kistegrid::Host {
 		POS_PARAM, TIME_PARAM, REV_PARAM, // 2.2
 		ENUMS(STEM_PARAM, 4), ENUMS(SMUTE_PARAM, 4), // 2.3
 		PARTPREV_PARAM, PARTNEXT_PARAM, // 2.35: a part back / on (MIDI-MAP)
+		GENSTEM_PARAM,                  // CHOP 2.39: GENERATE STEMS (the only way to split)
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -296,6 +297,7 @@ struct Kiste : Module, kistegrid::Host {
 		configButton(KEEP_PARAM, "KEEP: save this record in the keep folder");
 		configButton(PARTPREV_PARAM, "PART ◀: the part before");
 		configButton(PARTNEXT_PARAM, "PART ▶: the next part");
+		configButton(GENSTEM_PARAM, "GENERATE STEMS: split the loop playing (blinks while splitting, lit when its stems are there)");
 		configSwitch(FIND_PARAM, 0.f, NUM_FIND - 1, 0.f, "FIND", {"GROOVE (drums with music)", "BREAK (drums, little music)",
 		                                                          "MUSIC (little or no drums)", "ANY (anywhere on the bar)",
 		                                                          "VOCAL (singing; rough, without stems)",
@@ -1218,16 +1220,10 @@ struct Kiste : Module, kistegrid::Host {
 	std::atomic<int> padPress{0}; // bit i: PAD i pressed (audio thread)
 
 	// ---------------------------------------------------------------- the stems (worker)
-	/** A wish to split (a STEMS knob or MUTE moved, or right-click), the separation running, its result. */
+	/** A wish to split (CHOP 2.39: only GENERATE STEMS, its key on the Minis or right-click; Bastian 17 Dec 2026: no
+	 *  more by turning a STEMS knob or pressing MUTE), the separation running, its result. */
 	void stemStep() {
-		float key = 0.f;
-		for (int k = 0; k < stems::NUM_STEMS; k++)
-			key += params[STEM_PARAM + k].getValue() * (k + 1) * 7.f + params[SMUTE_PARAM + k].getValue() * (k + 3) * 13.f;
 		Play* sp = alive.empty() ? nullptr : alive.back().get();
-		bool moved = lastStemKey >= 0.f && std::fabs(key - lastStemKey) > 1e-4f;
-		lastStemKey = key;
-		if (moved && sp && !sp->stems && !stemJob)
-			reqStems = true;
 		if (reqStems.exchange(false) && sp && !stemJob) {
 			if (sp->stems)
 				setStatus("STEMS ARE THERE");
@@ -1332,7 +1328,7 @@ struct Kiste : Module, kistegrid::Host {
 	void saveStems(int which) {
 		Play* p = alive.empty() ? nullptr : alive.back().get();
 		if (!p || !p->stems) {
-			setStatus("NO STEMS YET · TURN A STEMS KNOB TO SPLIT");
+			setStatus("NO STEMS YET · PRESS GENERATE STEMS");
 			return;
 		}
 		const Rec& r = *p->rec;
@@ -2260,7 +2256,14 @@ struct Kiste : Module, kistegrid::Host {
 	}
 
 	// ---------------------------------------------------------------- the audio thread
+	bool genWas = false; // GENERATE STEMS as last seen (audio thread)
 	void process(const ProcessArgs& args) override {
+		{
+			bool g = params[GENSTEM_PARAM].getValue() > 0.5f;
+			if (g && !genWas)
+				reqStems = true;
+			genWas = g;
+		}
 		const float sr = args.sampleRate;
 		gridIn(); // 2.35: the Minis' page KISTE (MAP-X)
 		// ---- buttons and triggers
@@ -2954,6 +2957,50 @@ struct PartBtn : ParamWidget {
 };
 
 /** 2.37: a switch of two halves (PART | LOOP under ◀ ▶, BEAT | BAR under POSITION); a click flips it. */
+/** CHOP 2.39 (sketch Project-2501 entwuerfe/kiste/kiste_generate_stems2.png): GENERATE STEMS in STEMS' head. Held while
+ *  pressed (MIDI-MAP can map it); dim when the loop has no stems, blinking while they are split, lit when they are there. */
+struct StemGen : app::ParamWidget {
+	Kiste* k = nullptr;
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && e.action == GLFW_PRESS) {
+			if (engine::ParamQuantity* pq = getParamQuantity())
+				pq->setValue(1.f);
+			e.consume(this);
+			return;
+		}
+		ParamWidget::onButton(e);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT)
+			if (engine::ParamQuantity* pq = getParamQuantity())
+				pq->setValue(0.f);
+		ParamWidget::onDragEnd(e);
+	}
+	void draw(const DrawArgs& args) override {}
+	void drawLayer(const DrawArgs& args, int layer) override {
+		ParamWidget::drawLayer(args, layer);
+		if (layer != 1)
+			return;
+		NVGcontext* vg = args.vg;
+		int ph = k ? k->stemPhase.load() : 0;
+		bool have = k ? k->stemsNow.load() : false;
+		bool down = getParamQuantity() && getParamQuantity()->getValue() > 0.5f;
+		bool blink = ((int) (system::getTime() * 3.0)) % 2 == 0;
+		float a = !k ? 1.f : down ? 1.f : ph ? (blink ? 1.f : 0.35f) : have ? 1.f : 0.45f;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, mm2px(1.0f));
+		nvgFillColor(vg, nvgRGBAf(0.88f, 0.27f, 0.23f, a));
+		nvgFill(vg);
+		if (have && !ph) {
+			nvgStrokeColor(vg, nvgRGB(0xff, 0xff, 0xff));
+			nvgStrokeWidth(vg, 0.8f);
+			nvgStroke(vg);
+		}
+		std::string t = ph == 1 ? "LOADING MODEL" : ph == 2 ? string::f("STEMS %d %%", (int) (k->stemProgress.load() * 100.f)) : "GENERATE STEMS";
+		gui::text(vg, gui::boldFont(), box.size.x / 2, box.size.y / 2 + 2.3f, t, 6.6f, nvgRGB(0xff, 0xff, 0xff), NVG_ALIGN_CENTER, 0.6f);
+	}
+};
+
 struct ModeToggle : OpaqueWidget {
 	std::string a, b;
 	std::function<bool()> get;      // true: the right half
@@ -3307,6 +3354,12 @@ struct KisteWidget : ModuleWidget {
 		tabs(L::TIME, Kiste::TIME_PARAM, {"AUTO", "½", "1×", "×2"}, module);
 		tabs(L::SYNC, Kiste::SYNC_PARAM, {"STRETCH", "REPITCH", "SLICE", "FREE"}, module);
 		addParam(createParamCentered<GSmallKnob>(P(L::POS), module, Kiste::POS_PARAM));
+		{ // CHOP 2.39: GENERATE STEMS
+			StemGen* g = createParam<StemGen>(mm2px(Vec(L::STEMGEN[0], L::STEMGEN[1])), module, Kiste::GENSTEM_PARAM);
+			g->k = module;
+			g->box.size = mm2px(Vec(L::STEMGEN[2], L::STEMGEN[3]));
+			addParam(g);
+		}
 		{ // 2.37: BEAT | BAR under POSITION (it snaps POSITION to beats or bars; was in the display)
 			ModeToggle* t = new ModeToggle;
 			t->a = "BEAT", t->b = "BAR";

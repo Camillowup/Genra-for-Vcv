@@ -63,6 +63,7 @@ static Eigen::Tensor3dXf segment_inference(
 
 // KISTE: threads for the chunks of one model (1: as upstream)
 int demucscpp::split_threads = 1;
+void (*demucscpp::thread_start)() = nullptr;
 
 Eigen::Tensor3dXf demucscpp::demucs_inference(const struct demucs_model &model,
                                               const Eigen::MatrixXf &audio,
@@ -249,7 +250,11 @@ split_inference(const struct demucscpp::demucs_model &model,
         };
         std::vector<std::thread> th;
         for (int k = 0; k < nt; k++)
-            th.emplace_back(work);
+            th.emplace_back([&work]() {
+                if (demucscpp::thread_start)
+                    demucscpp::thread_start();
+                work();
+            });
         for (auto &x : th)
             x.join();
         if (ep)
