@@ -38,6 +38,7 @@
 #include "../gridx/GridX.hpp"
 #include "../core/MidiCycle.hpp"
 #include "../core/KisteGrid.hpp"
+#include "../core/MiniPages.hpp"
 #include "../core/BreakGrid.hpp"
 #include "../core/PushBus.hpp"
 #include <osdialog.h>
@@ -1868,14 +1869,14 @@ struct MapX : Module {
 	}
 	/** GENRA CHOP on a Mini: the colour of a pad of SPUREN / SONG (row from the bottom). Novation's palette: the base is
 	 *  bright, base + 2 dim. Tracks: DRUMS violet, BASS green, MELODY cyan, PADS pink, CHOP yellow (GENRA's). */
-	uint8_t miniPageCol(int pg, int row, int col, Module* g, gx::Host* hs) {
+	uint8_t miniPageCol(int pg, int row, int col, Module* g, gx::Host* hs) { return chop ? chopPageCol(pg, row, col, g, hs) : 0; }
+	/** The same for GENRA CHOP, without a MAP-X (MAP-PUSH, 17 Dec 2026). */
+	static uint8_t chopPageCol(int pg, int row, int col, Module* g, gx::Host* hs, const int* parts = nullptr) {
 		static const uint8_t TR[5] = {49, 21, 37, 57, 13};
 		static const uint8_t PART[6] = {37, 21, 13, 49, 57, 5}; // INTRO VERSE HOOK BRIDGE BREAK OUTRO
 		const uint8_t NEUT = 1, RED = 5, YEL = 13, GRN = 21, ORG = 9, BLU = 45, MAG = 53, WHT = 3, SKY = 41;
 		auto dim = [](uint8_t c) { return (uint8_t) (c + 2); };
 		auto st = [&](int light) { return lightState(g, light); };
-		if (!chop)
-			return 0;
 		if (pg == MP_SPUREN) {
 			if (row == 0) {
 				switch (col) {
@@ -1906,7 +1907,7 @@ struct MapX : Module {
 		if (col >= 4 && row < 4) { // the 16 pattern pads: the colour of their part (an original orange)
 			int i = row * 4 + (col - 4);
 			int s = st(CL_SPAD + i);
-			int part = hs ? hs->padPart(i) : -3;
+			int part = hs ? hs->padPart(i) : parts ? parts[i] : -3;
 			if (part == -3) // unknown: as on the Launchpad
 				return s == 2 ? YEL : s == 1 ? dim(YEL) : 0;
 			if (part == -2)
@@ -3550,3 +3551,35 @@ struct MapXWidget : ModuleWidget {
 };
 
 Model* modelMapX = genraModel<MapX, MapXWidget>("GenraMapX");
+
+// ---------------------------------------------------------------- MAP-PUSH without MAP-X (17 Dec 2026)
+namespace minipages {
+bool chopPad(int page, int cell, Fn& f) {
+	if (cell < 0 || cell > 63 || (page != MP_SPUREN && page != MP_SONG && page != MP_START))
+		return false;
+	int16_t num = miniMapNum(page, 11 + 10 * (cell / 8) + cell % 8);
+	for (const PEntry& e : CHOPMAP())
+		if (e.dev == D_LPM && e.kind == K_NOTE && e.num == num && e.param != G_FREE) {
+			if (e.target != mapx::T_GENRA && e.target != mapx::T_FX && e.target != mapx::T_SCHLAG)
+				return false;
+			f.target = e.target, f.param = e.param, f.mode = e.mode, f.dir = e.dir, f.name = e.name;
+			return true;
+		}
+	return false;
+}
+uint8_t chopColour(int page, int cell, rack::engine::Module* g, const int* parts) {
+	if (cell < 0 || cell > 63)
+		return 0;
+	int row = cell / 8, c = cell % 8;
+	if (page == MP_START) { // the APC's page 1: SPUREN's colours, the square top right in the APC's
+		if (row >= 4 && c >= 4) {
+			Fn f;
+			return chopPad(page, cell, f) ? apcColour(f.name) : 0;
+		}
+		return MapX::chopPageCol(MP_SPUREN, row, c, g, nullptr);
+	}
+	if (page == MP_SPUREN || page == MP_SONG)
+		return MapX::chopPageCol(page, row, c, g, nullptr, page == MP_SONG ? parts : nullptr);
+	return 0;
+}
+} // namespace minipages

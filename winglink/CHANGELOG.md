@@ -1,5 +1,19 @@
 # WING-LINK – Änderungen
 
+## 2.13.0 (17. Dez. 2026, Zweig `umbau`, kein Release)
+
+- **Fehler 1 behoben:** Umbenennen traf mit „Link Customization to Source“ die USB-Quelle (bei Stereo-Paaren auch den
+  Nachbarkanal). Kanäle, die Racks Audio über USB bekommen, werden jetzt einmal entkoppelt (clink aus); Name, Farbe und
+  Icon gehen an den Kanal selbst. Kanäle auf eigenen WING-Eingängen bleiben, wie sie sind.
+- **Fehler 2 behoben:** WING-LINK X zeigt seine Kanäle richtig (4 Stereo-Paare: CH 13 – 16 · 4 ST statt CH 13 – 20).
+- **Fehler 3 behoben:** SYNC (auch am X) schickt keine alten USB-Nummern aus einem früheren MIRROR mehr, sondern nimmt
+  die, die die WING jetzt hat.
+- **Fehler 4 behoben:** Die rechte Spur eines Stereo-Paars folgt der linken (eigener WING-Eingang ja/nein) und schickt
+  wieder Audio.
+- **Fehler behoben:** Eine Spur per Rechtsklick auf einen anderen Kanal nimmt Name, Farbe und Icon mit an die WING.
+- **Schrift** nach der Regel (mind. 1,8 mm, unter Reglern und Buchsen 2,0 mm) auf allen WING-Panels; über SYNC / MIRROR
+  „TO WING“ / „FROM WING“.
+
 ## 2.12.0 (1. Dez. 2026, Zweig `umbau`, kein Release)
 
 - **WING-LINK X hat einen eigenen SYNC** (Rack › WING, nur seine 8 Spuren: Namen, Farben, Icons, USB-Routing,

@@ -84,6 +84,13 @@ class Panel:
         self.out.append(s)
 
     def text(self, x, y, s, size=1.8, color=DIM, weight=600, anchor="middle", sp=0.25):
+        # the font rule (Project-2501 REGELN, 15 Dec 2026; WING-LINK 2.13.0): at least 1.8 mm, labels (centred) 2.0 mm;
+        # the word stays about as wide as before (letters move closer), as in GENRA's panels (tools/panels/gpanel.py)
+        big = max(size, 2.0 if anchor == "middle" else 1.8)
+        if big > size and len(s) > 1:
+            w0 = width(s, size, weight, sp)
+            sp = max(0.03, sp - (width(s, big, weight, sp) - w0 * 1.06) / (len(s) - 1))
+        size = big
         gs, cmap, upm, hmtx = font(weight)
         scale = size / upm
         glyphs = [cmap.get(ord(c), "space") for c in s]

@@ -445,6 +445,11 @@ struct WingLink : Module {
 			if (on != pairSeen[p])
 				changed = true;
 			pairSeen[p] = on;
+			// 2.13.0 (Bastian 17.12.2026, Fehler 4): a pair's right strip is routed by its left one, so it keeps the
+			// WING's own input only when the left one does (MIRROR marked it alone, and it then sent no AUDIO: BREAK on
+			// CH 13 only on the left)
+			if (on && st[2 * p + 1].keep.load() != st[2 * p].keep.load())
+				st[2 * p + 1].keep = st[2 * p].keep.load();
 		}
 		return changed;
 	}
@@ -1797,8 +1802,21 @@ struct WingLink : Module {
 		}
 	}
 	/** One part (name, colour or icon) of a WING channel's meta. */
-	void sendMetaPart(int key, int part, const Meta& m) {
+	void sendMetaPart(int key, int part, Meta& m) {
 		P::Tgt t = keyTgt(key);
+		// 2.13.0 (Bastian 17.12.2026, Fehler 1): a channel that takes Rack's audio (its source a USB input) and is linked
+		// to that source ("Link Customization to Source"): the name went to the USB input, and of a stereo pair the
+		// other channel was renamed too. Such a channel is unlinked once (clink off), then name, colour and icon go to the
+		// channel itself. Channels on the WING's own inputs stay as they are.
+		if (viaSource(t, m) && m.grp == "USB") {
+			m.link = 0;
+			m.dirty |= part; // (this part again, now to the channel)
+			sendSet(P::tgtNode(t) + ".clink=0");
+			if (logging())
+				logLine(string::f("--   %s took its name from %s (linked): unlinked, name / colour / icon go to the channel",
+				                  P::tgtLabel(t).c_str(), metaNode(t, m).c_str()));
+			return;
+		}
 		bool src = viaSource(t, m);
 		std::string what;
 		if (part == M_NAME) {
@@ -2245,6 +2263,21 @@ struct WingLink : Module {
 					// 2.11: a pair: the USB input becomes a stereo source (n and n + 1); a mono strip on an odd USB
 					// input: mono again (it may have been a pair)
 					bool pr = paired(s);
+					// 2.13.0 (Bastian 17.12.2026, Fehler 3): a strip whose USB input an earlier MIRROR set (st[s].usb)
+					// takes the one the WING has now (asked every 6 s), so a SYNC (above all one of a WING-LINK X) no
+					// longer sends old USB numbers back after the WING was set up anew
+					if (st[s].usb.load() > 0) {
+						std::lock_guard<std::mutex> lock(metaMutex);
+						auto it = meta.find(metaKey(home));
+						if (it != meta.end() && it->second.grp == "USB" && it->second.in > 0 && it->second.in != st[s].usb.load()) {
+							if (logging())
+								logLine(string::f("--   SYNC: %s takes USB %d on the WING now (MIRROR had USB %d)",
+								                  P::tgtLabel(home).c_str(), it->second.in, st[s].usb.load()));
+							st[s].usb = it->second.in;
+							if (pr && s + 1 < NT && st[s + 1].usb.load() > 0)
+								st[s + 1].usb = it->second.in + 1;
+						}
+					}
 					int u = usbOf(s);
 					if (pr || (u & 1))
 						outbox.push_back(string::f("io.in.USB.%d.mode=%s", u, pr ? "ST" : "M"));
@@ -2708,8 +2741,24 @@ struct WingLink : Module {
 	void setIcon(int s, int i) { editMeta(s, M_ICON, [&](Meta& m) { m.icon = i; }, 0.2f); }
 
 	void setTarget(int s, P::Tgt t) {
+		// 2.13.0 (Bastian 17.12.2026, older Fehler): a strip put on another channel (right-click) takes its name,
+		// colour and icon along; they go to the WING on the new channel (before: the new channel showed the WING's own,
+		// nothing of the strip arrived)
+		Meta was = getMeta(s);
+		bool had = !was.name.empty() || was.colour > 0 || was.icon >= 0;
 		st[s].tType = t.ok() ? t.type : 0;
 		st[s].tNum = t.ok() ? t.n : 0;
+		if (had && target(s).ok()) {
+			int parts = (!was.name.empty() ? M_NAME : 0) | (was.colour > 0 ? M_COL : 0) | (was.icon >= 0 ? M_ICON : 0);
+			editMeta(s, parts, [&](Meta& m) {
+				if (!was.name.empty())
+					m.name = was.name;
+				if (was.colour > 0)
+					m.colour = was.colour;
+				if (was.icon >= 0)
+					m.icon = was.icon;
+			}, 0.6f);
+		}
 		wantReset = true;
 	}
 
@@ -3322,7 +3371,7 @@ struct ScribbleWidget : OpaqueWidget {
 				nvgStrokeColor(vg, STEREO_C);
 				nvgStrokeWidth(vg, 0.6f);
 				nvgStroke(vg);
-				text(vg, boldFont(), box.size.x / 2, ly + lh / 2 + 1.6f, "L + R LINKED", 4.6f, STEREO_C, NVG_ALIGN_CENTER, 0.4f);
+				text(vg, boldFont(), box.size.x / 2, ly + lh / 2 + 1.6f, "L + R LINKED", 5.4f, STEREO_C, NVG_ALIGN_CENTER, 0.1f);
 			}
 		}
 		OpaqueWidget::drawLayer(args, layer);
@@ -3491,7 +3540,7 @@ struct AudioLabel : TransparentWidget {
 			nvgRect(args.vg, 0, 0, box.size.x, box.size.y);
 			nvgFillColor(args.vg, nvgRGB(0x21, 0x23, 0x29));
 			nvgFill(args.vg);
-			text(args.vg, boldFont(), box.size.x / 2, box.size.y / 2 + 1.9f, (s & 1) ? "AUDIO R" : "AUDIO L", 5.2f, STEREO_C,
+			text(args.vg, boldFont(), box.size.x / 2, box.size.y / 2 + 1.9f, (s & 1) ? "AUDIO R" : "AUDIO L", 5.4f, STEREO_C,
 			     NVG_ALIGN_CENTER, 0.4f);
 		}
 		Widget::drawLayer(args, layer);
@@ -4172,8 +4221,16 @@ struct XDisplay : Widget {
 					if (h->xMods[k].load() == module)
 						pos = k;
 				int a = h->xStartNow(std::max(0, pos));
+				// 2.13.0 (Bastian 17.12.2026, Fehler 2): a stereo pair takes one WING channel, so 4 pairs are CH 13–16,
+				// not 13–20 (as the main module counts them)
+				int b0 = NSM + NS * std::max(0, pos), used = std::max(1, h->slotsBefore(b0 + NS) - h->slotsBefore(b0));
 				std::string chs = a > P::NUM_IN ? "NO CHANNELS LEFT"
-				                                : P::label(a) + " – " + P::label(std::min(P::NUM_IN, a + NS - 1));
+				                                : P::label(a) + " – " + P::label(std::min(P::NUM_IN, a + used - 1));
+				int np = 0;
+				for (int j = 0; j < NS / 2; j++)
+					np += h->pairOn((b0 + 2 * j) / 2) ? 1 : 0;
+				if (np > 0 && a <= P::NUM_IN)
+					chs += string::f(" · %d ST", np);
 				text(vg, boldFont(), x, mm2px(4.6f), chs, 11.f, WHITE, NVG_ALIGN_LEFT, 0.4f);
 				bool live = pos >= 0;
 				int nx = std::max(h->numX(), pos + 1);

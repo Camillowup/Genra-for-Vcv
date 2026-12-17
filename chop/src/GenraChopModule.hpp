@@ -1607,10 +1607,11 @@ struct GenraChop : Module {
 			int w = padQw.load();
 			if (padQr == w)
 				break;
-			int v = padQ[padQr % 32].load();
+			int v = padQ[padQr % 32].exchange(-1);
+			if (v < 0)
+				break; // (2.41.0) taken, not written yet: on the next sample
 			padQr++;
-			if (v >= 0)
-				padHit(v & 0xff, ((v >> 8) & 0xff) / 127.f, sr);
+			padHit(v & 0xff, ((v >> 8) & 0xff) / 127.f, sr);
 		}
 		midi::Message msg;
 		while (midiIn.tryPop(&msg, args.frame)) {
@@ -1943,10 +1944,12 @@ struct GenraChop : Module {
 	}
 
 	/** UI thread: queue a pad hit for the audio thread. */
+	/** Any thread (the panel, MAP-PUSH's audio thread): a pad hit. 2.41.0: the place taken with fetch_add, so two at the
+	 *  same moment (a click and the Push) no longer write into the same place (one hit was lost); the place stays empty
+	 *  (-1) until written. */
 	void queuePad(int pad, float vel) {
-		int w = padQw.load();
+		int w = padQw.fetch_add(1);
 		padQ[w % 32] = pad | ((int) (vel * 127.f) << 8);
-		padQw = w + 1;
 	}
 
 	/** UI thread: after the audio thread let go of a ChopSet (and the panel too), delete it. */

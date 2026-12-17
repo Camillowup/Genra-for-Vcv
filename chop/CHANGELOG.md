@@ -3,6 +3,21 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.41.0 (17 Dec 2026, test build, no release)
+- **MAP-PUSH works without MAP-X** (Bastian: only MAP-PUSH and the Push): the pad pages SPUREN, SONG and START are
+  played by MAP-PUSH itself (MAP-X's map and colours, shared/src/core/MiniPages.hpp), BREAK and KISTE go straight to
+  the module. Only STEPS (the step sequencer) still needs MAP-X.
+- **MAP-PUSH: the Push's own brightness** - DISPLAY sets the display's backlight, the new knob PADS the pads' and
+  buttons' LEDs (SysEx); before, DISPLAY only laid a black veil over the picture.
+- **MAP-PUSH: a picture of the Push on the panel** (sketch mappush_skizze2): the buttons above and under its display,
+  the pages, the 64 pads and the scene column, in the colours they show right now.
+- **MAP-PUSH: STOP and REC swapped** - STOP on the key Record (beside Play), REC on Stop Clip (lit while recording).
+- **Fixed:** touching an encoder of the Push played a pad (SCHLAG: a drum) - its touch note was taken for a pad.
+- **Fixed:** a pad clicked with the mouse at the same moment as one hit on the Push could get lost.
+- **KISTE: 1|1 ◀ ▶** under BARS (sketch kiste_eins_eins): the song's 1-1 a beat or a bar (BEAT | BAR) earlier / later;
+  the loop playing moves, the next loops of the song start there too. On the pad page KISTE top right, on the Push
+  SHIFT + PART ◀ ▶ (page KISTE).
+
 ### GENRA CHOP 2.40.0 (17 Dec 2026, test build, no release)
 - **MAP-PUSH: 11 encoder pages in a new order** (Bastian): MIX, CHOP, STIL, BREAK, KISTE, SCHLAG, SPLITTER, BEBEN, then
   FUNKE, SCHMELZ, HIRN. SHIFT + a button above the display: pages 1-8; SHIFT + a key of the scene column: pages 9-16.

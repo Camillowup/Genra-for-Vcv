@@ -161,8 +161,8 @@ struct DynCurveWidget : Widget {
 		text(vg, boldFont(), X(cthr) + 3.f, mm2px(6.f),
 		     std::string(module ? DYN_RATIOS[clamp((int) std::round(module->params[D_CRATIO].getValue()), 0, NRATIO - 1)] : "4.0") + ":1",
 		     5.8f, COMP_C, NVG_ALIGN_LEFT, 0.3f);
-		text(vg, boldFont(), mm2px(1.4f), mm2px(3.f), "OUT", 5.2f, FAINT, NVG_ALIGN_LEFT, 0.3f);
-		text(vg, boldFont(), box.size.x - mm2px(1.4f), box.size.y - mm2px(1.f), "IN", 5.2f, FAINT, NVG_ALIGN_RIGHT, 0.3f);
+		text(vg, boldFont(), mm2px(1.4f), mm2px(3.f), "OUT", 5.4f, FAINT, NVG_ALIGN_LEFT, 0.3f);
+		text(vg, boldFont(), box.size.x - mm2px(1.4f), box.size.y - mm2px(1.f), "IN", 5.4f, FAINT, NVG_ALIGN_RIGHT, 0.3f);
 		Widget::drawLayer(args, layer);
 	}
 };

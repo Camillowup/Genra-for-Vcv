@@ -87,6 +87,13 @@ class Panel:
         self.out.append(s)
 
     def text(self, x, y, s, size=1.8, color=DIM, weight=600, anchor="middle", sp=0.25):
+        # the font rule (Project-2501 REGELN, 15 Dec 2026; WING-LINK 2.13.0): at least 1.8 mm, labels (centred) 2.0 mm;
+        # the word stays about as wide as before (letters move closer), as in GENRA's panels (tools/panels/gpanel.py)
+        big = max(size, 2.0 if anchor == "middle" else 1.8)
+        if big > size and len(s) > 1:
+            w0 = width(s, size, weight, sp)
+            sp = max(0.03, sp - (width(s, big, weight, sp) - w0 * 1.06) / (len(s) - 1))
+        size = big
         gs, cmap, upm, hmtx = font(weight)
         scale = size / upm
         glyphs = [cmap.get(ord(c), "space") for c in s]
@@ -186,10 +193,10 @@ main.area("STEP", bx + 11.6, 12.2, 6.3, 6.4)  # the step (1 or 8): the module wr
 main.text(bx + 14.75, 21.6, "STEP", 1.3, DIM, 700, "middle", 0.2)
 main.button("SYNC", bx + 33.2, 15.4)
 main.text(bx + 33.2, 21.6, "SYNC", 1.4, ACC, 800, "middle", 0.3)
-main.text(bx + 33.2, 9.2, "RACK › WING", 1.15, DIM, 700, "middle", 0.15)
+main.text(bx + 33.2, 9.2, "TO WING", 1.15, DIM, 700, "middle", 0.15)
 main.button("MIRROR", bx + 47.0, 15.4)
 main.text(bx + 47.0, 21.6, "MIRROR", 1.4, "#3dc9ff", 800, "middle", 0.3)
-main.text(bx + 47.0, 9.2, "WING › RACK", 1.15, DIM, 700, "middle", 0.15)
+main.text(bx + 47.0, 9.2, "FROM WING", 1.15, DIM, 700, "middle", 0.15)
 main.text(bx + 6.0, 21.6, "−", 1.9, TXT, 800)
 main.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
 # the SD recorder (WING-LIVE card): two cards (the module draws them; a click starts / stops), the number of tracks
@@ -227,10 +234,10 @@ xp.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
 for _p in (xp,):
     _p.button("SYNC", bx + 33.2, 15.4)
     _p.text(bx + 33.2, 21.6, "SYNC", 1.4, ACC, 800, "middle", 0.3)
-    _p.text(bx + 33.2, 9.2, "RACK › WING", 1.15, DIM, 700, "middle", 0.15)
+    _p.text(bx + 33.2, 9.2, "TO WING", 1.15, DIM, 700, "middle", 0.15)
     _p.button("MIRROR", bx + 47.0, 15.4)
     _p.text(bx + 47.0, 21.6, "MIRROR", 1.4, "#3dc9ff", 800, "middle", 0.3)
-    _p.text(bx + 47.0, 9.2, "WING › RACK", 1.15, DIM, 700, "middle", 0.15)
+    _p.text(bx + 47.0, 9.2, "FROM WING", 1.15, DIM, 700, "middle", 0.15)
 xp.strips()
 xp.finish()
 xp2 = Panel("wlx")
@@ -250,10 +257,10 @@ xp2.text(bx + 23.5, 21.6, "+", 1.9, TXT, 800)
 for _p in (xp2,):
     _p.button("SYNC", bx + 33.2, 15.4)
     _p.text(bx + 33.2, 21.6, "SYNC", 1.4, ACC, 800, "middle", 0.3)
-    _p.text(bx + 33.2, 9.2, "RACK › WING", 1.15, DIM, 700, "middle", 0.15)
+    _p.text(bx + 33.2, 9.2, "TO WING", 1.15, DIM, 700, "middle", 0.15)
     _p.button("MIRROR", bx + 47.0, 15.4)
     _p.text(bx + 47.0, 21.6, "MIRROR", 1.4, "#3dc9ff", 800, "middle", 0.3)
-    _p.text(bx + 47.0, 9.2, "WING › RACK", 1.15, DIM, 700, "middle", 0.15)
+    _p.text(bx + 47.0, 9.2, "FROM WING", 1.15, DIM, 700, "middle", 0.15)
 xp2.strips()
 xp2.finish()
 

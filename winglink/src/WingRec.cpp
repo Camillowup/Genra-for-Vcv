@@ -787,7 +787,7 @@ struct RecDisplay : Widget {
 			}
 			if (!module)
 				dir = "D:\\Recordings\\2026-11-22 17-46 UK Garage";
-			text(vg, boldFont(), x, mm2px(10.2f), dir, 5.f, DIM, NVG_ALIGN_LEFT, 0.1f);
+			text(vg, boldFont(), x, mm2px(10.2f), dir, 5.4f, DIM, NVG_ALIGN_LEFT, 0.1f);
 		}
 		Widget::drawLayer(args, layer);
 	}
@@ -832,7 +832,7 @@ struct TargetTile : OpaqueWidget {
 				else
 					sub = "–";
 			}
-			text(vg, boldFont(), cx, mm2px(8.6f), sub, 5.2f, sc, NVG_ALIGN_CENTER, 0.1f);
+			text(vg, boldFont(), cx, mm2px(8.6f), sub, 5.4f, sc, NVG_ALIGN_CENTER, 0.1f);
 		}
 		OpaqueWidget::drawLayer(args, layer);
 	}
@@ -1026,7 +1026,7 @@ struct TrackTile : OpaqueWidget {
 				nvgFillColor(vg, wingCol(col, ACCENT));
 				nvgFill(vg);
 				text(vg, boldFont(), mm2px(1.2f), mm2px(4.4f), t < NRL ? string::f("%02d", t + 1) : string::f("I%d", t - NRL + 1),
-				     5.f, FAINT, NVG_ALIGN_LEFT, 0.f);
+				     5.4f, FAINT, NVG_ALIGN_LEFT, 0.f);
 				text(vg, boldFont(), w / 2 + mm2px(1.0f), mm2px(4.6f), string::uppercase(nm).substr(0, 9), 6.6f, WHITE,
 				     NVG_ALIGN_CENTER, 0.2f);
 				bool arm = module ? module->params[WingRec::ARM_PARAM + t].getValue() > 0.5f : true;

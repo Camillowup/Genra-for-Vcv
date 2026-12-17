@@ -5,8 +5,9 @@
 //    KISTE, BEBEN, SPLITTER; PAGE ◀ ▶ or SHIFT + a button above the display), TEMPO and SWING always, PLAY STOP
 //    RECORD UNDO NEW always;
 //  - the 64 pads: the scene column (1/4 … 1/16) chooses a page of the Launchpad Minis (STEPS, SPUREN, SONG, BREAK,
-//    KISTE) - MAP-X plays them on a free place as if a Mini were there (core/PushBus.hpp), the buttons under the display
-//    are the Mini's top row; 1/16t (or the encoder page CHOP) gives the pads the 64 chops of GENRA CHOP (banks A-D);
+//    KISTE); 2.41.0: MAP-PUSH plays them itself (SPUREN, SONG, START with MAP-X's map, core/MiniPages.hpp; BREAK, KISTE
+//    straight to the module), no MAP-X needed; only STEPS (the step sequencer) still goes to MAP-X on a free place as if a
+//    Mini were there (core/PushBus.hpp), the buttons under the display then its top row; 1/16t (or the encoder page CHOP) gives the pads the 64 chops of GENRA CHOP (banks A-D);
 //  - the display (960 x 160) through USB (Windows' WinUSB with the driver Ableton Live installs; Windows only for now): names and values, GENRA CHOP's
 //    waveform, BREAK's chops, KISTE's record, SCHLAG's samples, SPLITTER's fractals. It is drawn with NanoVG into a
 //    framebuffer on the UI thread and sent by a thread of its own.
@@ -19,6 +20,7 @@
 #include "../../../shared/src/core/BreakGrid.hpp"
 #include "../../../shared/src/core/KisteGrid.hpp"
 #include "../../../shared/src/core/PushPeek.hpp"
+#include "../../../shared/src/core/MiniPages.hpp"
 #include "../../../shared/src/beben/BebenIds.hpp"
 #include "../../../shared/src/Follow.hpp"
 #include <atomic>
@@ -52,9 +54,9 @@ static const uint8_t SYSEX_HEAD[6] = {0xF0, 0x00, 0x21, 0x1D, 0x01, 0x01};
 
 // ---------------------------------------------------------------- the targets
 // (M_HIRN: the test plugin GENRA Hirn, found by its plugin's slug; the others are GENRA CHOP's)
-enum Mod { M_CHOP, M_BREAK, M_KISTE, M_SCHLAG, M_BEBEN, M_SPLIT, M_FUNKE, M_SCHMELZ, M_HIRN, NUM_MODS };
+enum Mod { M_CHOP, M_BREAK, M_KISTE, M_SCHLAG, M_BEBEN, M_SPLIT, M_FUNKE, M_SCHMELZ, M_HIRN, M_FX, NUM_MODS };
 static const char* const MOD_SLUG[NUM_MODS] = {"GenraChop", "GenraChopBreak", "Kiste", "Schlag", "Beben", "Splitter",
-                                               "Funke", "Schmelz", "Hirn"};
+                                               "Funke", "Schmelz", "Hirn", "GenraChopFx"};
 
 // GENRA CHOP's parameter ids (as MAP-X: shared/src/mapx/MapX.cpp ChopParam / ChopBtn / ChopFld)
 enum {
@@ -66,7 +68,7 @@ enum { CF_ERA = 0, CF_STYLE, CF_KEY, CF_MODE, CF_CPAT, CF_WMODE, CF_LBARS, CF_TM
 // GENRA CHOP BREAK (chop/src/ChopBreak.cpp ParamId)
 enum { B_PITCH = 12, B_DECAY, B_STUTTER, B_SHUFFLE, B_RATE, B_MORPH = 45, B_CUT, B_PUNCH, B_GEST = 48 + 4 };
 // KISTE (chop/src/kiste/Kiste.cpp ParamId)
-enum { K_NEXT = 0, K_LOOP, K_BACK, K_KEEP, K_BARS = 7, K_PITCH = 20, K_LEVEL = 23, K_POS = 37, K_STEM = 40, K_PPREV = 48, K_PNEXT };
+enum { K_NEXT = 0, K_LOOP, K_BACK, K_KEEP, K_BARS = 7, K_PITCH = 20, K_LEVEL = 23, K_POS = 37, K_STEM = 40, K_PPREV = 48, K_PNEXT, K_GENSTEM, K_ONEPREV, K_ONENEXT };
 // SCHLAG (shared/src/schlag/Schlag.cpp ParamId; 8 tracks, 4 knobs each)
 enum { S_SAMPLE = 0, S_RAND = 8, S_BASIC = 16, S_MUTE = 24, S_SOLO = 32, S_K = 40, S_RNDALL = 107, S_UNDO = 108 };
 // SPLITTER (shared/src/splitter/Splitter.cpp ParamId)
@@ -494,7 +496,7 @@ struct Usb {
 
 // ---------------------------------------------------------------- the module
 struct MapPush : Module {
-	enum ParamId { BRIGHT_PARAM, PARAMS_LEN };
+	enum ParamId { BRIGHT_PARAM, LED_PARAM, PARAMS_LEN }; // LED_PARAM: 2.41.0
 	enum InputId { INPUTS_LEN };
 	enum OutputId { OUTPUTS_LEN };
 	enum LightId { LIGHTS_LEN };
@@ -520,6 +522,7 @@ struct MapPush : Module {
 	MapPush() {
 		config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
 		configParam(BRIGHT_PARAM, 0.f, 1.f, 0.7f, "Brightness of the Push's display", " %", 0.f, 100.f);
+		configParam(LED_PARAM, 0.f, 1.f, 1.f, "Brightness of the Push's pads and buttons", " %", 0.f, 100.f);
 		for (auto& x : q)
 			x.store(0);
 		in.setChannel(-1);
@@ -537,11 +540,19 @@ struct MapPush : Module {
 				int n = d1 - PAD0, r = n / 8, c = n % 8;
 				int vel = hi == 0x8 ? 0 : d2;
 				int pm = padMode.load();
-				if (pm == PM_MOD) { // a module's page: the UI thread plays it (MAP-PUSH sets its params)
+				// 2.41.0 (Bastian: MAP-PUSH alone, without MAP-X): BREAK and KISTE straight to the module, SPUREN, SONG,
+				// START and the module pages through the UI thread here; only STEPS still goes to MAP-X
+				if (pm == PM_MOD || pm == PM_SPUREN || pm == PM_SONG || pm == PM_START) {
 					uint32_t w = qw.load(std::memory_order_relaxed);
-					q[w % QN].store((uint32_t) (vel ? 0x90 : 0x80) | ((uint32_t) n << 8) | ((uint32_t) vel << 16), std::memory_order_relaxed);
+					q[w % QN].store((uint32_t) (vel ? 0x90 : 0x80) | ((uint32_t) d1 << 8) | ((uint32_t) vel << 16), std::memory_order_relaxed);
 					qw.store(w + 1, std::memory_order_release);
-				} else if (pm >= 0)
+				} else if (pm == PM_BREAK) {
+					if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+						bh->push(n, vel);
+				} else if (pm == PM_KISTE) {
+					if (kistegrid::Host* kh = kistegrid::Registry::get().first())
+						kh->push(n, vel ? std::max(1, vel) : 0);
+				} else if (pm == PM_STEPS)
 					pushbus::bus().push(vel ? 0x90 : 0x80, (uint8_t) (11 + 10 * r + c), (uint8_t) vel);
 				else if (vel) {
 					GenraChop* g = chop.load();
@@ -554,8 +565,8 @@ struct MapPush : Module {
 				}
 				continue;
 			}
-			if (hi == 0xa || hi == 0xd)
-				continue; // pressure
+			if (hi == 0xa || hi == 0xd || hi == 0x9 || hi == 0x8)
+				continue; // pressure; the encoders' touch notes (0-12) are no pads (2.41.0: they played SCHLAG)
 			uint32_t w = qw.load(std::memory_order_relaxed);
 			q[w % QN].store((uint32_t) st | ((uint32_t) d1 << 8) | ((uint32_t) d2 << 16), std::memory_order_relaxed);
 			qw.store(w + 1, std::memory_order_release);
@@ -710,6 +721,7 @@ struct MapPushWidget : ModuleWidget {
 		int param;
 		double at;
 		bool up;
+		float off; // the value on release (2.41.0: a Mini pad's HOLD can have other values than 0 / 1)
 	};
 	std::vector<std::pair<int, Held>> held;
 	int previewImg = -1;
@@ -726,7 +738,9 @@ struct MapPushWidget : ModuleWidget {
 		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
 		addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
-		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(30.48f, 108.f)), module, MapPush::BRIGHT_PARAM));
+		// 2.41.0: two knobs, the display's and the pads' brightness (the Push's own, by SysEx)
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(18.f, 108.f)), module, MapPush::BRIGHT_PARAM));
+		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(42.96f, 108.f)), module, MapPush::LED_PARAM));
 		std::memset(ledSent, 0xff, sizeof(ledSent));
 		for (auto& m : modId)
 			m = -1;
@@ -844,18 +858,19 @@ struct MapPushWidget : ModuleWidget {
 		if (mp->out.getDeviceId() >= 0 && !userSent) {
 			userSent = true;
 			sysex({0x0A, 0x01}); // MIDI mode: User
+			sentDisp = sentLed = -1;
 			setPalette();
 			lastPal = system::getTime();
 		}
 	}
 
 	// ---- the Push's controls (UI thread)
-	void press(int cc, int64_t id, int param) {
+	void press(int cc, int64_t id, int param, float on = 1.f, float off = 0.f) {
 		Module* m = id >= 0 ? APP->engine->getModule(id) : nullptr;
 		if (!m || param < 0 || param >= (int) m->params.size())
 			return;
-		m->params[param].setValue(1.f);
-		held.push_back({cc, {id, param, system::getTime(), false}});
+		m->params[param].setValue(on);
+		held.push_back({cc, {id, param, system::getTime(), false, off}});
 	}
 	void release(int cc) {
 		for (auto& h : held)
@@ -869,7 +884,7 @@ struct MapPushWidget : ModuleWidget {
 			if (h.up && now - h.at > 0.03) {
 				if (Module* m = APP->engine->getModule(h.mod))
 					if (h.param < (int) m->params.size())
-						m->params[h.param].setValue(0.f);
+						m->params[h.param].setValue(h.off);
 				held.erase(held.begin() + i);
 			} else
 				i++;
@@ -943,6 +958,64 @@ struct MapPushWidget : ModuleWidget {
 		return m && param >= 0 && param < (int) m->params.size() ? m->params[param].getValue() : 0.f;
 	}
 	void toggleParam(int md, int param) { setParam(md, param, getParam(md, param) > 0.5f ? 0.f : 1.f); }
+	/** 2.41.0: a pad of the Minis' pages SPUREN, SONG, START, played here as MAP-X would (its map: core/MiniPages.hpp). */
+	void miniPad(int pm, int n, int vel) {
+		int key = -3000 - n;
+		if (!vel) {
+			release(key);
+			return;
+		}
+		minipages::Fn f;
+		if (!minipages::chopPad(pm, n, f))
+			return;
+		int md = f.target == minipages::T_FX ? M_FX : f.target == minipages::T_SCHLAG ? M_SCHLAG : M_CHOP;
+		Module* m = mod(md);
+		if (!m || f.param < 0 || f.param >= (int) m->paramQuantities.size() || !m->paramQuantities[f.param])
+			return;
+		engine::ParamQuantity* pq = m->paramQuantities[f.param];
+		float lo = pq->getMinValue(), hi = pq->getMaxValue();
+		switch (f.mode) {
+			case minipages::M_TOGGLE: pq->setValue(pq->getValue() > (lo + hi) / 2 ? lo : hi); break;
+			case minipages::M_STEP:
+				if (pq->snapEnabled) {
+					int cnt = (int) std::round(hi - lo) + 1;
+					int v = (int) std::round(pq->getValue() - lo);
+					v = ((v + f.dir) % cnt + cnt) % cnt;
+					pq->setValue(lo + v);
+				} else {
+					float x = pq->getValue() + f.dir * (hi - lo) * 0.1f;
+					if (x > hi + 1e-4f) x = lo;
+					if (x < lo - 1e-4f) x = hi;
+					pq->setValue(clamp(x, lo, hi));
+				}
+				break;
+			case minipages::M_ONCE:
+				press(key, modId[md], f.param, hi, lo);
+				release(key);
+				break;
+			default: // HOLD (and DIRECT on a pad): on while held, at least 30 ms
+				press(key, modId[md], f.param, hi, lo);
+				break;
+		}
+	}
+	/** 2.41.0: the Push's own brightness (SysEx), display 0..255 and the LEDs 0..127, sent when a knob moved. */
+	int sentDisp = -1, sentLed = -1;
+	void brightness() {
+		if (mp->out.getDeviceId() < 0) {
+			sentDisp = sentLed = -1;
+			return;
+		}
+		int d = (int) std::round(mp->params[MapPush::BRIGHT_PARAM].getValue() * 255.f);
+		int l = (int) std::round(mp->params[MapPush::LED_PARAM].getValue() * 127.f);
+		if (d != sentDisp) {
+			sentDisp = d;
+			sysex({0x08, (uint8_t) (d & 0x7f), (uint8_t) (d >> 7)});
+		}
+		if (l != sentLed) {
+			sentLed = l;
+			sysex({0x06, (uint8_t) l});
+		}
+	}
 	/** The module of the page with presets (BEBEN, FUNKE, SCHMELZ), as a preset host. */
 	follow::Host* presetHost(int pg) {
 		int md = pg == PG_BEBEN ? M_BEBEN : pg == PG_FUNKE ? M_FUNKE : pg == PG_SCHMELZ ? M_SCHMELZ : -1;
@@ -991,7 +1064,7 @@ struct MapPushWidget : ModuleWidget {
 		}
 		bool modPads = mp->padMode.load() == PM_MOD;
 		if (!on) {
-			if (cc >= CC_LOWER && cc < CC_LOWER + 8 && mp->padMode.load() >= 0 && !modPads)
+			if (cc >= CC_LOWER && cc < CC_LOWER + 8 && mp->padMode.load() == PM_STEPS)
 				pushbus::bus().push(0xB0, (uint8_t) (91 + cc - CC_LOWER), 0);
 			release(cc);
 			return;
@@ -999,8 +1072,9 @@ struct MapPushWidget : ModuleWidget {
 		// fixed
 		switch (cc) {
 			case CC_PLAY: press(cc, modId[M_CHOP], C_BTN + CB_PLAY); return;
-			case CC_STOP: press(cc, modId[M_CHOP], C_BTN + CB_STOP); return;
-			case CC_REC: press(cc, modId[M_CHOP], C_BTN + CB_REC); return;
+			// 2.41.0 (Bastian): STOP on the key Record (beside Play), REC (the chop pads recorded) on Stop Clip
+			case CC_REC: press(cc, modId[M_CHOP], C_BTN + CB_STOP); return;
+			case CC_STOP: press(cc, modId[M_CHOP], C_BTN + CB_REC); return;
 			case CC_UNDO: press(cc, modId[M_CHOP], C_BTN + CB_UNDO); return;
 			case CC_NEW: press(cc, modId[M_CHOP], C_BTN + CB_NEWALL); return;
 			case CC_PAGEL: setPage((pg + NUM_PAGES - 1) % NUM_PAGES); return;
@@ -1009,6 +1083,10 @@ struct MapPushWidget : ModuleWidget {
 		// above the display: the page's buttons (SHIFT: pages 1-8)
 		if (cc >= CC_UPPER && cc < CC_UPPER + 8) {
 			int b = cc - CC_UPPER;
+			if (shift && pg == PG_KISTE && (b == 4 || b == 5)) { // 2.41.0: SHIFT + PART ◀ ▶ = KISTE's 1|1 ◀ ▶
+				press(cc, modId[M_KISTE], b == 4 ? K_ONEPREV : K_ONENEXT);
+				return;
+			}
 			if (shift) {
 				setPage(b);
 				return;
@@ -1056,7 +1134,7 @@ struct MapPushWidget : ModuleWidget {
 					else if (k == 3)
 						press(cc, modId[M_SPLIT], P_SAVE);
 				}
-			} else if (mp->padMode.load() >= 0)
+			} else if (mp->padMode.load() == PM_STEPS)
 				pushbus::bus().push(0xB0, (uint8_t) (91 + k), 127);
 			return;
 		}
@@ -1316,12 +1394,23 @@ struct MapPushWidget : ModuleWidget {
 		const ChopSet* cs = g ? g->uiChops.load() : nullptr;
 		int count = cs ? cs->info.count : 0;
 		static const uint8_t BANK[4] = {13, 9, 21, 41};
+		int parts[16];
+		for (int i = 0; i < 16; i++)
+			parts[i] = g ? g->padPartPub[i].load() : -3;
 		for (int n = 0; n < 64; n++) {
 			int r = n / 8, c = n % 8;
 			uint8_t v;
 			if (modPads)
 				v = modPadLight(mpg, r, c);
-			else if (pm >= 0)
+			else if (pm == PM_SPUREN || pm == PM_SONG || pm == PM_START)
+				v = minipages::chopColour(pm, n, g, g ? parts : nullptr);
+			else if (pm == PM_BREAK) {
+				breakgrid::Host* bh = breakgrid::Registry::get().first();
+				v = bh ? bh->colour(n) : 0;
+			} else if (pm == PM_KISTE) {
+				kistegrid::Host* kh = kistegrid::Registry::get().first();
+				v = kh ? kh->colour(n) : 0;
+			} else if (pm >= 0)
 				v = bus.led[0][11 + 10 * r + c].load();
 			else {
 				int bank = (r < 4 ? 0 : 2) + (c < 4 ? 0 : 1);
@@ -1341,7 +1430,7 @@ struct MapPushWidget : ModuleWidget {
 				for (auto& h : held)
 					if (h.first == CC_LOWER + k)
 						v = 3;
-			} else if (pm >= 0)
+			} else if (pm == PM_STEPS)
 				v = bus.led[1][91 + k].load();
 			led(1, CC_LOWER + k, v);
 		}
@@ -1387,8 +1476,9 @@ struct MapPushWidget : ModuleWidget {
 			led(1, w, 8);
 		bool run = g && g->lights.size() > 0 && g->lights[0].getBrightness() > 0.5f;
 		led(1, CC_PLAY, run ? 127 : 30);
-		led(1, CC_STOP, 30);
-		led(1, CC_REC, 30);
+		bool rec = g && (int) g->lights.size() > 2 && g->lights[2].getBrightness() > 0.5f; // (GENRA CHOP's REC light)
+		led(1, CC_REC, 30);                    // STOP (2.41.0)
+		led(1, CC_STOP, rec ? 127 : 30);       // REC (2.41.0)
 		led(1, CC_UNDO, 40);
 		led(1, CC_NEW, 40);
 		led(1, CC_PAGEL, 60);
@@ -1754,10 +1844,7 @@ struct MapPushWidget : ModuleWidget {
 		nvgBeginFrame(fbVg, DW, DH, 1.f);
 		nvgSave(fbVg);
 		scene(fbVg);
-		// the brightness: darker on top (the Push's backlight is limited on USB power)
-		float br = mp->params[MapPush::BRIGHT_PARAM].getValue();
-		if (br < 0.99f)
-			fill(fbVg, 0, 0, DW, DH, nvgRGBAf(0, 0, 0, 1.f - br));
+		// (the brightness: 2.41.0 the Push's own backlight by SysEx, brightness(); no more a black veil over the picture)
 		nvgRestore(fbVg);
 		nvgEndFrame(fbVg);
 		scr.rgba.resize((size_t) DW * DH * 4);
@@ -1796,8 +1883,13 @@ struct MapPushWidget : ModuleWidget {
 			int st = v & 0xff, d1 = (v >> 8) & 0x7f, d2 = (v >> 16) & 0x7f;
 			if ((st >> 4) == 0xb)
 				onCc(d1, d2);
-			else if ((st >> 4) == 0x9 || (st >> 4) == 0x8)
-				onPad(d1, (st >> 4) == 0x9 ? d2 : 0);
+			else if (((st >> 4) == 0x9 || (st >> 4) == 0x8) && d1 >= PAD0 && d1 < PAD0 + 64) {
+				int pm = mp->padMode.load(), vel = (st >> 4) == 0x9 ? d2 : 0;
+				if (pm == PM_MOD)
+					onPad(d1 - PAD0, vel);
+				else if (pm == PM_SPUREN || pm == PM_SONG || pm == PM_START)
+					miniPad(pm, d1 - PAD0, vel);
+			}
 		}
 		releaseStep();
 		if (presetWant >= 0 && now - presetAt > 0.3) {
@@ -1806,14 +1898,54 @@ struct MapPushWidget : ModuleWidget {
 					h->hostPresetLoad(presetWant);
 			presetWant = -1;
 		}
-		if (mp->out.getDeviceId() >= 0)
+		if (mp->out.getDeviceId() >= 0) {
+			brightness();
 			lights();
+		}
 		if (now - lastFrame >= 1.0 / 30.0) {
 			lastFrame = now;
 			render();
 		}
 	}
 
+	/** 2.41.0: the Push small on the panel (63.5 - 96.5 mm): the buttons above and under its display, a strip with the
+	 *  pages, the 64 pads and the scene column, each in the colour MAP-PUSH sent it last (ledSent; none yet: unlit). */
+	void drawPush(NVGcontext* vg) {
+		const float cell = 3.15f, bx0 = (60.96f - 9 * cell - 0.6f) / 2, by0 = 63.5f;
+		auto R = [&](float x, float y, float w, float h, NVGcolor c, float r) {
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, mm2px(x), mm2px(y), mm2px(w), mm2px(h), r);
+			(nvgFillColor)(vg, c);
+			nvgFill(vg);
+		};
+		auto col = [&](int kind, int n) {
+			uint8_t v = n >= 0 && n < 128 ? ledSent[kind][n] : 0xff;
+			if (v == 0xff || v == 0)
+				return nvgRGB(0x3a, 0x3b, 0x42);
+			uint8_t r, g, b;
+			novationRgb(v, r, g, b);
+			return nvgRGB(r, g, b);
+		};
+		R(bx0 - 1.2f, by0 - 0.8f, 9 * cell + 3.f, 96.5f - by0 + 0.8f, nvgRGB(0x1c, 0x1d, 0x22), 6.f);
+		float y = by0;
+		for (int i = 0; i < 8; i++)
+			R(bx0 + i * cell + 0.25f, y, cell - 0.5f, 1.2f, col(1, CC_UPPER + i), 1.5f);
+		y += 1.6f;
+		R(bx0 + 0.25f, y, 8 * cell - 0.5f, 3.f, nvgRGB(0, 0, 0), 0.f);
+		int pm = mp->padMode.load();
+		std::string s = std::string(PAGE_NAME[mp->page.load()]) + "  ·  PADS " +
+		                (pm < 0 ? "CHOP" : pm == PM_MOD ? PAGE_NAME[mp->padModPg.load()] : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]);
+		txt(vg, mm2px(bx0 + 0.8f), mm2px(y + 2.15f), s, 5.6f, nvgRGB(0x8a, 0x8d, 0x99), NVG_ALIGN_LEFT, 0.3f);
+		y += 3.4f;
+		for (int i = 0; i < 8; i++)
+			R(bx0 + i * cell + 0.25f, y, cell - 0.5f, 1.2f, col(1, CC_LOWER + i), 1.5f);
+		y += 1.8f;
+		for (int r = 0; r < 8; r++) {
+			for (int c = 0; c < 8; c++)
+				R(bx0 + c * cell + 0.2f, y + (7 - r) * cell + 0.2f, cell - 0.4f, cell - 0.4f, col(0, PAD0 + r * 8 + c), 1.5f);
+			R(bx0 + 8 * cell + 0.6f, y + r * cell + 0.9f, cell - 0.9f, cell - 1.8f, col(1, CC_SCENE + r), 1.5f);
+		}
+	}
 	void draw(const DrawArgs& args) override {
 		ModuleWidget::draw(args);
 		NVGcontext* vg = args.vg;
@@ -1854,7 +1986,11 @@ struct MapPushWidget : ModuleWidget {
 			line(5, modId[M_CHOP] >= 0 ? "GENRA CHOP  OK" : "NO GENRA CHOP", modId[M_CHOP] >= 0 ? T : D);
 			line(6, "ABLETON LIVE: CLOSE IT", D);
 		}
-		txt(vg, box.size.x / 2, mm2px(101.f), "DISPLAY", 11.f, nvgRGB(0x80, 0x80, 0x80));
+		// 2.41.0 (Bastian, sketch mappush_skizze2): a picture of the Push in the free field, in the colours it shows now
+		if (mp)
+			drawPush(vg);
+		txt(vg, mm2px(18.f), mm2px(101.f), "DISPLAY", 11.f, nvgRGB(0x80, 0x80, 0x80));
+		txt(vg, mm2px(42.96f), mm2px(101.f), "PADS", 11.f, nvgRGB(0x80, 0x80, 0x80));
 	}
 
 	void appendContextMenu(Menu* menu) override {

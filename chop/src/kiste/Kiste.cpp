@@ -78,6 +78,9 @@ struct Rec {
 	std::vector<float> overview; // 240 peaks of the whole record (display)
 	int loosen = 0;
 	double fromSrc = 0; // 2.37: a PAD's part of a record: where it starts in the song (meta.file: the song)
+	int oneShift = 0;   // CHOP 2.41: 1|1 ◀ ▶ moved the song's 1-1 by this many beats (worker thread only)
+	/** Where the bars start: the analysis's downbeat phase, moved by 1|1. */
+	int downPh() const { return ((an.downPhase + oneShift) % 4 + 4) % 4; }
 };
 
 /** The stems of a part of a record (a loop with some room around it): DRUMS, BASS, VOCAL, OTHER from `from` on. */
@@ -142,6 +145,7 @@ struct Kiste : Module, kistegrid::Host {
 		ENUMS(STEM_PARAM, 4), ENUMS(SMUTE_PARAM, 4), // 2.3
 		PARTPREV_PARAM, PARTNEXT_PARAM, // 2.35: a part back / on (MIDI-MAP)
 		GENSTEM_PARAM,                  // CHOP 2.39: GENERATE STEMS (the only way to split)
+		ONEPREV_PARAM, ONENEXT_PARAM,   // CHOP 2.41: 1|1 ◀ ▶, the song's 1-1 a step earlier / later (BEAT | BAR)
 		PARAMS_LEN
 	};
 	enum InputId {
@@ -267,6 +271,7 @@ struct Kiste : Module, kistegrid::Host {
 
 	// ---- the audio thread
 	dsp::SchmittTrigger partBtn[2];
+	dsp::SchmittTrigger oneBtn[2]; // CHOP 2.41: 1|1 ◀ ▶
 	dsp::SchmittTrigger btn[4], btnIn[2], clockT, resetT, retrigT, padBtn[NUM_PADS], padIn[NUM_PADS];
 	int clockCount = -1;
 	double sinceClock = 1e9, clockPeriod = 0;
@@ -297,6 +302,8 @@ struct Kiste : Module, kistegrid::Host {
 		configButton(KEEP_PARAM, "KEEP: save this record in the keep folder");
 		configButton(PARTPREV_PARAM, "PART ◀: the part before");
 		configButton(PARTNEXT_PARAM, "PART ▶: the next part");
+		configButton(ONEPREV_PARAM, "1|1 ◀: the song's 1-1 a step earlier (BEAT | BAR: a beat or a bar)");
+		configButton(ONENEXT_PARAM, "1|1 ▶: the song's 1-1 a step later (BEAT | BAR: a beat or a bar)");
 		configButton(GENSTEM_PARAM, "GENERATE STEMS: split the loop playing (blinks while splitting, lit when its stems are there)");
 		configSwitch(FIND_PARAM, 0.f, NUM_FIND - 1, 0.f, "FIND", {"GROOVE (drums with music)", "BREAK (drums, little music)",
 		                                                          "MUSIC (little or no drums)", "ANY (anywhere on the bar)",
@@ -822,7 +829,7 @@ struct Kiste : Module, kistegrid::Host {
 		if (pl.empty())
 			return nullptr;
 		idx = ((idx % (int) pl.size()) + (int) pl.size()) % (int) pl.size();
-		int beat = (r == cur && curForce >= 0) ? curForce : pl[idx].beat; // (a click in the display: there)
+		int beat = (r == cur && curForce >= 0) ? curForce : std::max(0, pl[idx].beat + r->oneShift); // (a click in the display: there; 1|1 moves the places)
 		Loop lp;
 		int part = -1;
 		if (bars == 0 && an.partCount() > 0) {
@@ -843,8 +850,8 @@ struct Kiste : Module, kistegrid::Host {
 			if (last < 0)
 				return nullptr;
 			beat = clamp(beat + pos, 0, last);
-			if (posBar.load() || pos == 0) // (on a downbeat)
-				while (beat > 0 && ((beat - an.downPhase) % 4 + 4) % 4 != 0)
+			if (posBar.load() || pos == 0) // (on a downbeat; 1|1 moves them)
+				while (beat > 0 && ((beat - r->downPh()) % 4 + 4) % 4 != 0)
 					beat--;
 			if (!makeLoopT(an, beat, b, tf, lp))
 				return nullptr;
@@ -1650,6 +1657,26 @@ struct Kiste : Module, kistegrid::Host {
 				keep(*cur);
 			// a click in the whole record: PART - that part; else the bar there (BEAT: the beat)
 			long cp = reqClickPos.exchange(-1);
+			// CHOP 2.41: 1|1 ◀ ▶ - the song's 1-1 a beat or a bar earlier / later; the loop playing moves with it, and the
+			// next loops of this song start there too (Rec::oneShift)
+			if (int os = reqOne.exchange(0)) {
+				if (cur && curPad < 0 && bars != 0 && cur->an.beats.size() > 8 && !alive.empty() && alive.back()->rec == cur) {
+					const Analysis& an = cur->an;
+					int nb = (int) an.beats.size(), step = posBar.load() ? 4 : 1;
+					const Loop& lp = alive.back()->loop;
+					int b0 = clamp((int) (std::lower_bound(an.beats.begin(), an.beats.end(), lp.start() - 1) - an.beats.begin()), 0, nb - 1);
+					int tb = clamp(b0 + os * step, 0, std::max(0, nb - 5));
+					if (tb != b0) {
+						cur->oneShift += os * step;
+						pushHistory();
+						curFind = find, curBars = bars, curTf = tempoReading(*cur), curPos = posOffset(*cur, bars);
+						curFromStep = false;
+						curForce = std::max(0, tb - curPos); // (build adds POSITION again)
+						handOver(build(cur, find, bars, curPlace, curTf, curPos));
+						setStatus(string::f("1|1 %s A %s", os > 0 ? "LATER" : "EARLIER", step == 4 ? "BAR" : "BEAT"));
+					}
+				}
+			}
 			// 2.35: PART ◀ / ▶ - the start of the part before / after the one playing (as a click there)
 			int ps = reqPartStep.exchange(0);
 			// 2.37: a PAD plays - ◀ ▶ go on in the PAD's song, from the PAD's loop
@@ -1723,7 +1750,7 @@ struct Kiste : Module, kistegrid::Host {
 					if (pi >= 0)
 						b = an.barBeat[an.parts[pi].startBar];
 				} else if (posBar.load())
-					while (b > 0 && ((b - an.downPhase) % 4 + 4) % 4 != 0)
+					while (b > 0 && ((b - cur->downPh()) % 4 + 4) % 4 != 0)
 						b--;
 				pushHistory();
 				curFind = find, curBars = bars, curTf = tempoReading(*cur), curPos = posOffset(*cur, bars);
@@ -1839,6 +1866,7 @@ struct Kiste : Module, kistegrid::Host {
 	int curForce = -1;        // worker: a click in the display chose this beat of the record (-1: the place found)
 	std::atomic<long> reqClickPos{-1}; // UI -> worker: a click in the whole record (its sample position)
 	std::atomic<int> reqPartStep{0};   // audio -> worker: 2.35, PART ◀ (-1) / PART ▶ (+1)
+	std::atomic<int> reqOne{0};        // audio -> worker: CHOP 2.41, 1|1 ◀ (-1) / 1|1 ▶ (+1)
 	Loop stepLoop;
 
 	void pushHistory() {
@@ -2083,8 +2111,9 @@ struct Kiste : Module, kistegrid::Host {
 	int gridParam(int cell) {
 		int r = cell / 8, c = cell % 8;
 		if (r == 7) {
-			static const int P[5] = {PARTPREV_PARAM, PARTNEXT_PARAM, NEXT_PARAM, -1, LOOP_PARAM};
-			return c < 5 ? P[c] : -1;
+			// CHOP 2.41: 1|1 ◀ ▶ right (sketch Project-2501 entwuerfe/kiste/kiste_eins_eins.png)
+			static const int P[8] = {PARTPREV_PARAM, PARTNEXT_PARAM, NEXT_PARAM, -1, LOOP_PARAM, -1, ONEPREV_PARAM, ONENEXT_PARAM};
+			return P[c];
 		}
 		if (r == 0) {
 			static const int P[6] = {PARTPREV_PARAM, PARTNEXT_PARAM, NEXT_PARAM, LOOP_PARAM, BACK_PARAM, KEEP_PARAM};
@@ -2199,6 +2228,8 @@ struct Kiste : Module, kistegrid::Host {
 				return stepLoopMode.load() ? C_YELLOW : C_CYAN_D; // LOOP yellow, PART cyan
 			if (c == 4)
 				return held(LOOP_PARAM) ? C_WHITE : C_CYAN;
+			if (c >= 6) // CHOP 2.41: 1|1 ◀ ▶, white
+				return held(c == 6 ? ONEPREV_PARAM : ONENEXT_PARAM) ? C_CYAN : C_WHITE;
 			return C_OFF;
 		}
 		if (r == 6 && c < 2) { // CLEAR PAD, CLEAR ALL
@@ -2282,6 +2313,10 @@ struct Kiste : Module, kistegrid::Host {
 			reqPartStep = -1;
 		if (partBtn[1].process(params[PARTNEXT_PARAM].getValue()))
 			reqPartStep = 1;
+		if (oneBtn[0].process(params[ONEPREV_PARAM].getValue()))
+			reqOne = -1;
+		if (oneBtn[1].process(params[ONENEXT_PARAM].getValue()))
+			reqOne = 1;
 		if (pressed[1])
 			reqLoop = 1;
 		if (pressed[2])
@@ -3038,6 +3073,73 @@ struct ModeToggle : OpaqueWidget {
 	}
 };
 
+/** CHOP 2.41: 1|1 ◀ ▶ under BARS (sketch Project-2501 entwuerfe/kiste/kiste_eins_eins.png), as big as BEAT | BAR: the
+ *  left third ◀, the right third ▶ (held while the mouse is down: the params, so MIDI-MAP can take them too). */
+struct OneOne : OpaqueWidget {
+	Module* module = nullptr;
+	int prevId = -1, nextId = -1;
+	int down = -1; // the param held by the mouse
+	void onButton(const ButtonEvent& e) override {
+		if (e.button == GLFW_MOUSE_BUTTON_LEFT && module) {
+			if (e.action == GLFW_PRESS) {
+				float t = e.pos.x / box.size.x;
+				down = t < 0.4f ? prevId : t > 0.6f ? nextId : -1;
+				if (down >= 0)
+					module->params[down].setValue(1.f);
+			} else if (e.action == GLFW_RELEASE && down >= 0) {
+				module->params[down].setValue(0.f);
+				down = -1;
+			}
+			e.consume(this);
+			return;
+		}
+		OpaqueWidget::onButton(e);
+	}
+	void onDragEnd(const DragEndEvent& e) override {
+		if (module && down >= 0)
+			module->params[down].setValue(0.f);
+		down = -1;
+	}
+	void draw(const DrawArgs& args) override {}
+	void drawLayer(const DrawArgs& args, int layer) override {
+		if (layer != 1)
+			return;
+		NVGcontext* vg = args.vg;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0, 0, box.size.x, box.size.y, mm2px(0.6f));
+		nvgFillColor(vg, nvgRGB(0x2a, 0x29, 0x28));
+		nvgFill(vg);
+		nvgStrokeColor(vg, nvgRGB(0x55, 0x53, 0x4f));
+		nvgStrokeWidth(vg, 0.6f);
+		nvgStroke(vg);
+		float bw = box.size.x * 0.27f, h = box.size.y;
+		for (int k = 0; k < 2; k++) {
+			bool held = module && module->params[k ? nextId : prevId].getValue() > 0.5f;
+			float x = k ? box.size.x - bw - 0.6f : 0.6f;
+			nvgBeginPath(vg);
+			nvgRoundedRect(vg, x, 0.6f, bw, h - 1.2f, mm2px(0.5f));
+			nvgFillColor(vg, held ? nvgRGB(0xff, 0xff, 0xff) : ACC);
+			nvgFill(vg);
+			// the arrow
+			float cx = x + bw / 2, cy = h / 2, a = h * 0.26f;
+			nvgBeginPath(vg);
+			if (k) {
+				nvgMoveTo(vg, cx - a * 0.8f, cy - a);
+				nvgLineTo(vg, cx + a * 0.9f, cy);
+				nvgLineTo(vg, cx - a * 0.8f, cy + a);
+			} else {
+				nvgMoveTo(vg, cx + a * 0.8f, cy - a);
+				nvgLineTo(vg, cx - a * 0.9f, cy);
+				nvgLineTo(vg, cx + a * 0.8f, cy + a);
+			}
+			nvgClosePath(vg);
+			nvgFillColor(vg, nvgRGB(0x0b, 0x0c, 0x0f));
+			nvgFill(vg);
+		}
+		gui::text(vg, gui::boldFont(), box.size.x / 2, h / 2 + 1.95f, "1|1", 5.4f, gui::TXT, NVG_ALIGN_CENTER, 0.f);
+	}
+};
+
 /** A selection field: the choice, and its title on the right if both fit (else only the choice). */
 struct KField : genra_look::ParamField {
 	void drawLayer(const DrawArgs& args, int layer) override {
@@ -3373,6 +3475,14 @@ struct KisteWidget : ModuleWidget {
 			addChild(t);
 		}
 		addParam(createParamCentered<GSmallKnob>(P(L::BARSK), module, Kiste::BARS_PARAM));
+		{ // CHOP 2.41: 1|1 ◀ ▶ under BARS, as big as BEAT | BAR under POSITION
+			OneOne* o = new OneOne;
+			o->module = module;
+			o->prevId = Kiste::ONEPREV_PARAM, o->nextId = Kiste::ONENEXT_PARAM;
+			o->box.size = mm2px(Vec(10.4f, 2.5f));
+			o->box.pos = P(L::BARSK) + mm2px(Vec(-5.2f, 7.7f));
+			addChild(o);
+		}
 		addParam(createLightParamCentered<Latch<0x2e, 0xc4, 0xb6>>(P(L::REV), module, Kiste::REV_PARAM, Kiste::REV_LIGHT));
 		const float* padAt[NUM_PADS] = {L::PAD1, L::PAD2, L::PAD3, L::PAD4, L::PAD5, L::PAD6, L::PAD7, L::PAD8};
 		for (int i = 0; i < NUM_PADS; i++) {

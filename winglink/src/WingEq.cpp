@@ -321,7 +321,7 @@ struct CurveWidget : Widget {
 			nvgLineTo(vg, x1, y);
 			nvgStrokeColor(vg, d == 0 ? nvgRGB(0x34, 0x36, 0x3f) : nvgRGB(0x1d, 0x1f, 0x25));
 			nvgStroke(vg);
-			text(vg, boldFont(), x0 - mm2px(0.8f), y + 2.f, d == 0 ? "0" : string::f("%+d", d), 5.2f, FAINT, NVG_ALIGN_RIGHT, 0.f);
+			text(vg, boldFont(), x0 - mm2px(0.8f), y + 2.f, d == 0 ? "0" : string::f("%+d", d), 5.4f, FAINT, NVG_ALIGN_RIGHT, 0.f);
 		}
 		// the bands from the knobs (the mock values in the module browser); the curves are worked out again only
 		// when a knob has moved
