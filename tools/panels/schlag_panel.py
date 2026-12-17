@@ -57,7 +57,17 @@ def e(s):
     out.append(s)
 
 
+RULE = True  # the font rule applies to the printed panel, not to what the module draws (preview mock)
+
+
 def text(x, y, s, size=1.8, color=DIM, weight=600, anchor="middle", sp=0.25):
+    # the font rule (Project-2501 REGELN, 15 Dec 2026): at least 1.8 mm, labels (centred) 2.0 mm
+    if RULE:
+        big = max(size, 2.0 if anchor == "middle" else 1.8)
+        if big > size and len(s) > 1:  # keep the word about as wide as before: the letters move closer together
+            w0 = width(s, size, weight, sp)
+            sp = max(0.03, sp - (width(s, big, weight, sp) - w0 * 1.06) / (len(s) - 1))
+        size = big
     gs, cmap, upm, hmtx = font(weight)
     scale = size / upm
     glyphs = [cmap.get(ord(c), "space") for c in s]
@@ -256,6 +266,7 @@ if not PREVIEW:
     sys.exit(0)
 
 # ---------------------------------------------------------------- preview: Rack components + mock display
+RULE = False
 _cache = {}
 
 

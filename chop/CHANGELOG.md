@@ -3,6 +3,22 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.37.0 (17 Dec 2026, test build, no release)
+- **KISTE, ◀ ▶** (sketch 3): large, in a column right of the pictures in the display, centred; right under them the
+  switch **PART | LOOP**: PART goes from part to part (verse › chorus), LOOP plays the next loop from exactly where the
+  one playing ends (◀: the one before) - gap by gap through the whole song, at the length BARS gives.
+- **KISTE, BEAT | BAR** moved out of the display, under POSITION. Fixes: with BARS = PART, clicking BEAT / BAR made
+  KISTE jump between the parts (the click also chose a part in the record).
+- **KISTE, a PAD remembers its song**: while a PAD plays, LOOP and ◀ ▶ go on in that PAD's song (it is read again;
+  archive records stay in the cache while a PAD needs them). Older PADS: as before (the record dug last).
+- **MAP-X, the Minis' page KISTE**: the top row PART ◀, PART ▶, NEXT, the switch PART | LOOP, LOOP (the bottom row
+  stays); row 7 **CLEAR PAD** (hold it and press a PAD: that PAD is empty) and **CLEAR ALL** (hold it a moment: all
+  PADS empty; it blinks while held).
+- **SPLITTER, dark look**: the eight small fractals take the dark look's blue too (they stayed green).
+- **Font rule** on all panels (CHOP, BREAK, GRID, FX, SCHLAG, SPLITTER, MONO, FUNKE, SCHMELZ, MAP-X): printed text at
+  least 1.8 mm, labels under knobs and jacks 2.0 mm, same widths (where it got tight, the letters moved closer).
+  The CHOP mode field says **Trans** (the menu still says Transient).
+
 ### GENRA CHOP 2.36.0 (17 Dec 2026, test build, no release)
 - **ERA TECHNO**: the styles of GENRA TECHNO (discontinued) live on in GENRA CHOP, appended after LEFTFIELD (saved
   style numbers stay): Detroit Classic, Detroit Soul, Hypnotic, Minimal, Dub Techno, Warehouse, Acid Techno, Acid House,

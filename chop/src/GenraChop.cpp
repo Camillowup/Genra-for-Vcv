@@ -881,7 +881,7 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 		// CHOP: the cut (narrow since 2.7.0: its text shrinks to fit) and the kind of chop pattern next to it
 		HHField* mode = at<LoopBarsField>(hhl::MODE);
 		mode->light = true; // dark mode: light grey (Transient, 14 Dec 2026)
-		mode->value = [=]() { return std::string(CHOP_MODES[m ? m->chopMode : 0]); };
+		mode->value = [=]() { int c = m ? m->chopMode : 0; return std::string(c == CM_TRANSIENT ? "Trans" : CHOP_MODES[c]); };  // short in the field, full in the menu
 		mode->count = []() { return (int) NUM_CHOP_MODES; };
 		mode->current = [=]() { return m ? m->chopMode : 0; };
 		mode->item = [](int i) { return std::string(CHOP_MODES[i]); };

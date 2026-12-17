@@ -76,6 +76,13 @@ class Panel:
         self.prev.append(s)
 
     def text(self, x, y, s, size=1.6, color=TXT, w=700, anchor="middle", sp=0.15, check=True, preview=False):
+        # the font rule (Project-2501 REGELN, 15 Dec 2026): at least 1.8 mm, labels (centred) 2.0 mm
+        if check and not preview:
+            big = max(size, 2.0 if anchor == "middle" else 1.8)
+            if big > size and len(s) > 1:  # keep the word about as wide as before: letters move closer
+                w0 = twidth(s, size, w, sp)
+                sp = max(0.03, sp - (twidth(s, big, w, sp) - w0 * 1.06) / (len(s) - 1))
+            size = big
         gs, cmap, upm, hmtx = font(w)
         sc = size / upm
         tw = twidth(s, size, w, sp)

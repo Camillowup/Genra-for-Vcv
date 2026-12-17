@@ -2636,7 +2636,7 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		load->textCol = C_YELLOWINK;
 		HHField* cm = at<FitField>(cbl::CMODE);
 		cm->light = true; // dark mode: light grey (Transient, 14 Dec 2026)
-		cm->value = [=]() { return std::string(CHOP_MODES[m ? m->chopMode : 0]); };
+		cm->value = [=]() { int c = m ? m->chopMode : 0; return std::string(c == CM_TRANSIENT ? "Trans" : CHOP_MODES[c]); };  // short in the field, full in the menu
 		cm->count = []() { return (int) NUM_CHOP_MODES; };
 		cm->current = [=]() { return m ? m->chopMode : 0; };
 		cm->item = [](int i) { return std::string(i == 0 ? "Transient (on the hits)" : "Equal (parts of the same length)"); };

@@ -741,6 +741,7 @@ struct Picture {
 	uint32_t key = 0xffffffffu;
 	float keyMorph = -1.f;
 	bool keyLock = false;
+	int keyLook = -1;
 	~Picture() {
 		if (image >= 0 && owner && APP && APP->window && APP->window->vg == owner)
 			nvgDeleteImage(owner, image);
@@ -748,7 +749,9 @@ struct Picture {
 	void draw(NVGcontext* vg, uint32_t seed, float morph, bool lockedVoice, int pw, int ph, float zoom, float bw, float bh) {
 		if (image >= 0 && owner != vg)
 			image = -1;
-		bool dirty = seed != key || morph != keyMorph || lockedVoice != keyLock || pw != w || ph != h || image < 0;
+		// 2.37: the look too (light / dark switch at run time; the small pictures stayed green in the dark look)
+		int lookNow = (int) palette::LOOK;
+		bool dirty = seed != key || morph != keyMorph || lockedVoice != keyLock || pw != w || ph != h || image < 0 || lookNow != keyLook;
 		if (dirty) {
 			float cr, ci;
 			juliaC(seed, morph, cr, ci);
@@ -771,7 +774,7 @@ struct Picture {
 				owner = vg;
 			} else
 				nvgUpdateImage(vg, image, rgba.data());
-			key = seed, keyMorph = morph, keyLock = lockedVoice;
+			key = seed, keyMorph = morph, keyLock = lockedVoice, keyLook = lookNow;
 		}
 		if (image < 0)
 			return;

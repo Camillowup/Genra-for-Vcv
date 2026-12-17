@@ -49,7 +49,11 @@ def e(s):
     out.append(s)
 
 
-def text(x, y, s, size=1.6, color=INK, w=700, anchor="middle", sp=0.15, check=True):
+def text(x, y, s, size=1.6, color=INK, w=700, anchor="middle", sp=0.15, check=True, lab=True):
+    # the font rule (Project-2501 REGELN, 15 Dec 2026): printed text at least 1.8 mm, labels (centred under knobs and
+    # jacks) 2.0 mm; group captions (lab=False) 1.8 mm. (check=False: what the module draws, only in the preview)
+    if check:
+        size = max(size, 2.0 if anchor == "middle" and lab else 1.8)
     gs, cmap, upm, hmtx = font(w)
     sc = size / upm
     tw = twidth(s, size, w, sp)
@@ -265,10 +269,10 @@ jack("CHOP_L", x, Y2, "CHOP L", True)
 jack("CHOP_R", x + J, Y2, "CHOP R", True)
 # group names in the gap between the rows (small, dim)
 for gx, gn in ((9.6 + 2 * J, "BASS"), (9.6 + 7 * J + 3.0, "MELODY"), (9.6 + 11.5 * J + 6.0, "PADS")):
-    text(gx, 125.3, gn, 1.3, "#8f8a7c", 700)
-text(52.0 + 3.5 * J, 110.3, "DRUMS", 1.3, "#8f8a7c", 700)
-text(137.4, 110.3, "SONG IN", 1.3, "#8f8a7c", 700)
-text(155.9, 125.3, "SONG", 1.3, "#8f8a7c", 700)
+    text(gx, 125.3, gn, 1.3, "#8f8a7c", 700, lab=False)
+text(52.0 + 3.5 * J, 110.3, "DRUMS", 1.3, "#8f8a7c", 700, lab=False)
+text(137.4, 110.3, "SONG IN", 1.3, "#8f8a7c", 700, lab=False)
+text(155.9, 125.3, "SONG", 1.3, "#8f8a7c", 700, lab=False)
 
 # ---------------------------------------------------------------- checks
 bad = []

@@ -50,7 +50,11 @@ def e(s):
     out.append(s)
 
 
-def text(x, y, s, size=1.6, color=INK, w=700, anchor="middle", sp=0.15, check=True):
+def text(x, y, s, size=1.6, color=INK, w=700, anchor="middle", sp=0.15, check=True, lab=True):
+    # the font rule (Project-2501 REGELN, 15 Dec 2026): printed text at least 1.8 mm, labels (centred under knobs and
+    # jacks) 2.0 mm; group captions (lab=False) 1.8 mm. (check=False: what the module draws, only in the preview)
+    if check:
+        size = max(size, 2.0 if anchor == "middle" and lab else 1.8)
     gs, cmap, upm, hmtx = font(w)
     sc = size / upm
     tw = twidth(s, size, w, sp)

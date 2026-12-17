@@ -169,6 +169,8 @@ LT, LD = choplook.LCD_TXT, choplook.LCD_DIM
 p.mock = [m.replace(gpanel.mix(p.acc, gpanel.DARK, 0.15), '#2f2e2c' if not choplook.DARKLOOK else '#101114') for m in p.mock]
 A = {n: (x, y, kw) for k, n, x, y, kw in p.comps if k == "area"}
 sx, sy, k = A["SCREEN"]; sw, sh = k["w"], k["h"]
+sw0 = sw
+sw = sw - 11.5  # 2.37 (sketch 3): a column on the right for ◀ ▶ and PART | LOOP
 random.seed(3)
 # top: the loop as four stem lanes
 lh = sh * 0.30
@@ -223,11 +225,33 @@ x0 = sx + 1 + (sw - 2) * (0.07 + 0.15 + 0.11 + 0.15 + 0.02)
 p.e(f'<rect x="{x0:.2f}" y="{tops:.2f}" width="{(sw - 2) * 0.05:.2f}" height="{bot - tops:.2f}" fill="none" stroke="{ACC}" stroke-width="0.35"/>', mock=True)
 p.e(f'<line x1="{x0 + (sw - 2) * 0.021:.2f}" y1="{tops:.2f}" x2="{x0 + (sw - 2) * 0.021:.2f}" y2="{bot:.2f}" stroke="#ffffff" stroke-width="0.3"/>', mock=True)
 p.text(sx + 2, sy + sh - 0.8, "PART · CHORUS 2 OF 3 · 2 BARS · GROOVE · 96 → 92 BPM · STEMS · NEXT READY", 1.2, LD, 600, "start", 0.2, mock=True)
-bx, by, bw, bhh = sx + sw - 11.5, sy + sh - 3.0, 10.5, 2.5
-p.e(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bhh:.2f}" rx="0.6" fill="{"#15171c" if choplook.DARKLOOK else "#2a2928"}" stroke="#55534f" stroke-width="0.2"/>', mock=True)
-p.e(f'<rect x="{bx + bw / 2:.2f}" y="{by + 0.2:.2f}" width="{bw / 2 - 0.2:.2f}" height="{bhh - 0.4:.2f}" rx="0.5" fill="{ACC}"/>', mock=True)
-p.text(bx + bw / 4, by + 1.75, "BEAT", 1.1, LT, 700, "middle", 0.15, mock=True)
-p.text(bx + bw * 3 / 4, by + 1.75, "BAR", 1.1, "#1b1a19", 700, "middle", 0.15, mock=True)
+DK = "#15171c" if choplook.DARKLOOK else "#2a2928"
+
+
+def toggle(bx, by, bw, bhh, a, b, right):
+    p.e(f'<rect x="{bx:.2f}" y="{by:.2f}" width="{bw:.2f}" height="{bhh:.2f}" rx="0.6" fill="{DK}" stroke="#55534f" stroke-width="0.2"/>', mock=True)
+    hx = bx + (bw / 2 if right else 0)
+    p.e(f'<rect x="{hx + 0.2:.2f}" y="{by + 0.2:.2f}" width="{bw / 2 - 0.4:.2f}" height="{bhh - 0.4:.2f}" rx="0.5" fill="{ACC}"/>', mock=True)
+    p.text(bx + bw / 4, by + bhh / 2 + 0.6, a, 1.8, "#1b1a19" if not right else LT, 700, "middle", 0.0, mock=True)
+    p.text(bx + bw * 3 / 4, by + bhh / 2 + 0.6, b, 1.8, "#1b1a19" if right else LT, 700, "middle", 0.0, mock=True)
+
+
+# the column: ◀ ▶ large, centred; PART | LOOP under them
+cx0 = sx + sw + 0.5
+cw = 10.5
+ah, gap, th = 9.0, 0.6, 2.6
+top0 = sy + (sh - (ah + gap + th)) / 2
+bw2 = (cw - gap) / 2
+for kk in range(2):
+    x = cx0 + kk * (bw2 + gap)
+    p.e(f'<rect x="{x:.2f}" y="{top0:.2f}" width="{bw2:.2f}" height="{ah:.2f}" rx="0.6" fill="{DK}" stroke="#55534f" stroke-width="0.2"/>', mock=True)
+    c, cy, t = x + bw2 / 2, top0 + ah / 2, min(bw2 * 0.32, ah * 0.2)
+    pts = [(c - t * 0.75, cy - t), (c + t * 0.95, cy), (c - t * 0.75, cy + t)] if kk else [(c + t * 0.75, cy - t), (c - t * 0.95, cy), (c + t * 0.75, cy + t)]
+    p.e('<path d="M' + " L".join(f"{a:.2f},{b:.2f}" for a, b in pts) + f' Z" fill="{LT}"/>', mock=True)
+toggle(cx0, top0 + ah + gap, cw, th, "PART", "LOOP", False)
+# BEAT | BAR under POSITION
+POSXY = {n: (x, y) for k, n, x, y, kw in p.comps if n == "POS"}["POS"]
+toggle(POSXY[0] - 5.2, POSXY[1] + 7.7, 10.4, 2.5, "BEAT", "BAR", True)
 ix, iy, k = A["INFO"]
 for i, (t, c) in enumerate([("THE CLASH", LT), ("“LONDON CALLING” · 1979", ACC), ("PUNK · LOCAL", LD),
                             ("134 BPM · G MAJ · LOOP 3 OF 11", LD)]):

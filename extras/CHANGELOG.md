@@ -1,5 +1,10 @@
 # GENRA Extras – Changelog
 
+## 2.1.1 (17 Dec 2026, test build, no release)
+
+- Font rule on the panels of KRATZ, SCHLEIFE and DRUM-X: printed text at least 1.8 mm, labels under knobs and jacks
+  2.0 mm, same widths.
+
 ## 2.1.0 (17 Dec 2026, test build, no release)
 
 - New: **KUGEL**, the XY pad with a ball that follows physics, from GENRA TECHNO (discontinued). Light and dark look
