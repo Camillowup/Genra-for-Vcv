@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace breakgrid {
@@ -42,6 +43,16 @@ struct Host {
 	}
 	/** The colour of a cell (Launchpad / APC mk2 palette index; 0: off). */
 	virtual uint8_t colour(int cell) = 0;
+	/** MAP-PUSH (17 Dec 2026): what the Push 2's display shows of this module (UI thread); false: nothing. */
+	struct Picture {
+		std::vector<float> peaks;      // the waveform, 0..1, left to right
+		std::vector<float> marks;      // cut lines, 0..1 (chops)
+		std::vector<int> markKind;     // per mark: 0 KICK, 1 SNARE, 2 HAT, 3 CLAP, 4 PERC, -1 none (BREAK)
+		float selA = -1.f, selB = -1.f; // a part shown (the loop playing), 0..1
+		float pos = -1.f;              // the play head, 0..1 (-1: none)
+		std::string title;
+	};
+	virtual bool picture(Picture& p) { return false; }
 };
 
 /** The hosts alive (constructor / destructor of the module register; the engine is locked meanwhile). */

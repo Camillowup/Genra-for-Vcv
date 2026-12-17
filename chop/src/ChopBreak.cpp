@@ -839,6 +839,31 @@ struct ChopBreak : Module, breakgrid::Host {
 				break;
 		}
 	}
+	/** MAP-PUSH (17 Dec 2026): the break for the Push 2's display (UI thread). */
+	bool picture(Picture& p) override {
+		const ChopSet* cs = uiChops.load();
+		if (!cs || cs->peaks.empty() || !cs->data.frames())
+			return false;
+		p.peaks = cs->peaks;
+		double fr = (double) cs->data.frames();
+		int n = std::min(cs->info.count, BRK_PADS);
+		for (int i = 0; i < n; i++) {
+			p.marks.push_back((float) (cs->start[i] / fr));
+			int v = voiceOf(i), k = -1;
+			if (v == KICK) k = 0;
+			else if (v == SNARE) k = 1;
+			else if (v == CH || v == OH) k = 2;
+			else if (v == CLAP) k = 3;
+			else if (v >= 0) k = 4;
+			p.markKind.push_back(k);
+		}
+		p.pos = posPub.load();
+		p.title = cs->data.name;
+		if (cs->bpm > 0.f)
+			p.title += string::f(" · %.0f BPM", cs->bpm);
+		p.title += string::f(" · %d CHOPS", n);
+		return true;
+	}
 	/** The grid's colours (UI thread): what is on lights up, the rest dim. */
 	uint8_t colour(int cell) override {
 		int r = cell / 8, c = cell % 8;

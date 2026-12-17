@@ -1,7 +1,7 @@
 {
   "slug": "GenraChop",
   "name": "GENRA CHOP",
-  "version": "2.37.0",
+  "version": "2.38.0",
   "license": "GPL-3.0-only",
   "brand": "Genra",
   "author": "Bastian Ofner",
@@ -162,6 +162,15 @@
       "tags": [
         "Sampler",
         "Sequencer"
+      ]
+    },
+    {
+      "slug": "MapPush",
+      "name": "MAP-PUSH",
+      "description": "The Ableton Push 2 as GENRA CHOP's master controller (User mode; Ableton Live closed): eight pages for the encoders and the buttons above the display (MIX, CHOP, STIL, SCHLAG, BREAK, KISTE, BEBEN, SPLITTER), PLAY, STOP, RECORD, UNDO, NEW, TEMPO, SWING; the pads play the chops or the Launchpad Minis' pages through MAP-X (STEPS, SPUREN, SONG, BREAK, KISTE); its display shows names, values, waveforms and pictures (USB, Windows).",
+      "tags": [
+        "Controller",
+        "Utility"
       ]
     }
   ]

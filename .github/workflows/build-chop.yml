@@ -50,6 +50,7 @@ jobs:
             make zip tar zstd sed git
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-eigen3
+            mingw-w64-x86_64-libusb
 
       - name: Test the engines (without Rack)
         if: steps.check.outputs.ok == 'true'

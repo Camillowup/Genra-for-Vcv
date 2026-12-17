@@ -27,5 +27,6 @@ void init(Plugin* p) {
 	p->addModel(modelSplitter);
 	p->addModel(modelBeben); // 14 Dec 2026: from GENRA Test
 	p->addModel(modelKiste); // 16 Dec 2026: the crate digger, from GENRA Test
+	p->addModel(modelMapPush); // 17 Dec 2026: the Ableton Push 2 as master controller
 	// (14 Dec 2026: KRATZ, SCHLEIFE and DRUM-X moved to GENRA Extras)
 }

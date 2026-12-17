@@ -2426,3 +2426,27 @@ bool sendFrame(Module* m, int side, float& l, float& r, int64_t frame) {
 }  // namespace schlag_link
 
 Model* modelSchlag = genraModel<schlag::Schlag, schlag::SchlagWidget>("Schlag");
+
+// MAP-PUSH (17 Dec 2026): a track for the Push 2's display
+#include "../core/PushPeek.hpp"
+bool pushpeek::schlagTrack(rack::engine::Module* mm, int t, float peaks[64], std::string& name, float& flash) {
+	schlag::Schlag* m = dynamic_cast<schlag::Schlag*>(mm);
+	if (!m || t < 0 || t >= schlag::NT)
+		return false;
+	flash = m->hitFlash[t].load();
+	schlag::Bank* b = m->bank[t].load();
+	if (!b || !b->count())
+		return false;
+	int li = m->lastIdx[t].load();
+	int i = li >= 0 && li < b->count() ? li : m->baseIndex(t, b);
+	std::shared_ptr<schlag::Sample> s = b->files[i];
+	if (!s)
+		return false;
+	for (int k = 0; k < 64; k++)
+		peaks[k] = s->peaks[k];
+	name = s->name;
+	size_t dot = name.rfind('.');
+	if (dot != std::string::npos)
+		name = name.substr(0, dot);
+	return true;
+}

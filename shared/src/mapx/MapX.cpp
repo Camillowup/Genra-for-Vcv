@@ -39,6 +39,7 @@
 #include "../core/MidiCycle.hpp"
 #include "../core/KisteGrid.hpp"
 #include "../core/BreakGrid.hpp"
+#include "../core/PushBus.hpp"
 #include <osdialog.h>
 #include <algorithm>
 #include <atomic>
@@ -1308,6 +1309,17 @@ struct MapX : Module {
 			while (midiIn[d].tryPop(&msg, args.frame))
 				onMessage(d, msg, A, n);
 		}
+		{ // MAP-PUSH's Push 2 as a Mini
+			int vd = virtD.load(std::memory_order_relaxed);
+			uint32_t pm;
+			while (pushbus::bus().pop(pm))
+				if (vd >= 0) {
+					midi::Message msg;
+					msg.setSize(3);
+					msg.bytes[0] = pm & 0xff, msg.bytes[1] = (pm >> 8) & 0x7f, msg.bytes[2] = (pm >> 16) & 0x7f;
+					onMessage(vd, msg, A, n);
+				}
+		}
 		for (int i = 0; i < MAXH; i++)
 			if (onceLeft[i] > 0 && --onceLeft[i] == 0)
 				if (engine::ParamQuantity* pq = pqOf(i))
@@ -1361,12 +1373,20 @@ struct MapX : Module {
 	/** The place the ready-made map of this controller listens to (-1: none). */
 	int devOfType(int type) {
 		for (int d = 0; d < NDEV; d++)
-			if (devType[d] == type && midiIn[d].getDeviceId() >= 0)
+			if (devType[d] == type && live(d))
 				return d;
 		return -1;
 	}
 
+	// MAP-PUSH (17 Dec 2026): the Push 2 as a virtual Launchpad Mini on a free place (-1: none). UI thread sets it.
+	std::atomic<int> virtD{-1};
+	bool pushAlive() const { return system::getTime() - pushbus::bus().alive.load() < 1.5; }
+	/** The place has a controller: a MIDI input, or MAP-PUSH's Push 2. */
+	bool live(int d) { return d == virtD.load() || midiIn[d].getDeviceId() >= 0; }
+
 	std::string deviceName(int d) {
+		if (d == virtD.load())
+			return "PUSH 2 (MAP-PUSH)";
 		int id = midiIn[d].getDeviceId();
 		if (id < 0)
 			return "";
@@ -1374,6 +1394,8 @@ struct MapX : Module {
 	}
 	/** The ready-made map of a place: chosen, or (AUTO) from the device's name. */
 	int typeOf(int d) {
+		if (d == virtD.load())
+			return D_LPM;
 		if (profile[d] == PF_AUTO)
 			return devTypeOfName(deviceName(d));
 		return PROFILE_TYPE[clamp(profile[d], 0, NUM_PROFILES - 1)];
@@ -1563,6 +1585,16 @@ struct MapX : Module {
 		if (note > 127 || (!full && ledSent[d][ch][note] == v))
 			return;
 		ledSent[d][ch][note] = v;
+		if (d == virtD.load()) { // MAP-PUSH's Push 2: the lights go to the bus
+			int hi = status >> 4;
+			pushbus::Bus& b = pushbus::bus();
+			if (hi == 0x9 || hi == 0x8)
+				b.led[0][note].store(hi == 0x8 ? 0 : vel);
+			else if (hi == 0xb)
+				b.led[1][note].store(vel);
+			b.ledVer.fetch_add(1);
+			return;
+		}
 		midi::Message msg;
 		msg.setSize(3);
 		msg.bytes[0] = status;
@@ -1591,7 +1623,7 @@ struct MapX : Module {
 	int miniStepsCount() {
 		int n = 0;
 		for (int k = 0; k < NDEV; k++)
-			if (devType[k] == D_LPM && midiIn[k].getDeviceId() >= 0 && lpmPg[k].load() == MP_STEPS)
+			if (devType[k] == D_LPM && live(k) && lpmPg[k].load() == MP_STEPS)
 				n++;
 		return n;
 	}
@@ -2050,9 +2082,9 @@ struct MapX : Module {
 		double now = system::getTime();
 		for (int d = 0; d < NDEV; d++) {
 			int ty = devType[d];
-			if (!lightOn[d] || midiIn[d].getDeviceId() < 0 || (ty != D_LPX && ty != D_APC && ty != D_MIX && ty != D_LPM))
+			if (!lightOn[d] || !live(d) || (ty != D_LPX && ty != D_APC && ty != D_MIX && ty != D_LPM))
 				continue;
-			if (!outFor(d))
+			if (d != virtD.load() && !outFor(d))
 				continue;
 			bool full = now - ledFull[d] > 1.0;
 			if (full)
@@ -2166,6 +2198,20 @@ struct MapX : Module {
 	/** Builds the rows (display) and the table of the audio thread, binds the handles. */
 	void rebuild() {
 		dirty = false;
+		{ // MAP-PUSH: the last place without a controller is the Push 2's (while MAP-PUSH is there)
+			int vd = -1;
+			if (pushAlive())
+				for (int d = NDEV - 1; d >= 0 && vd < 0; d--)
+					if (midiIn[d].getDeviceId() < 0)
+						vd = d;
+			if (vd != virtD.load()) {
+				virtD.store(vd);
+				for (int d = 0; d < NDEV; d++)
+					for (int c = 0; c < 16; c++)
+						for (int k = 0; k < 128; k++)
+							ledSent[d][c][k] = 0xffff;
+			}
+		}
 		for (int d = 0; d < NDEV; d++) {
 			devType[d] = typeOf(d);
 			isLpx[d].store(devType[d] == D_LPX);
@@ -2212,7 +2258,7 @@ struct MapX : Module {
 			int places[NDEV], np = 0;
 			if (e.dev == D_LPM) { // the Minis: each its own page, so the map on every Mini
 				for (int k = 0; k < NDEV; k++)
-					if (devType[k] == D_LPM && midiIn[k].getDeviceId() >= 0)
+					if (devType[k] == D_LPM && live(k))
 						places[np++] = k;
 			} else if (devOfType(e.dev) >= 0)
 				places[np++] = devOfType(e.dev);
@@ -3348,6 +3394,12 @@ struct MapXWidget : ModuleWidget {
 			m->linkWanted = false;
 			m->rebuild();
 			m->setLink(true);
+		}
+		{ // MAP-PUSH came or went, or its place got a controller: build again
+			bool want = m->pushAlive();
+			int vd = m->virtD.load();
+			if (want != (vd >= 0) || (vd >= 0 && m->midiIn[vd].getDeviceId() >= 0))
+				m->rebuild();
 		}
 		m->presetStep();
 		m->stepTapStep();

@@ -17,6 +17,8 @@ FLAGS += -Idep -Idep/rubberband
 # demucs.cpp (dep/demucs, MIT), which needs C++17 and Eigen (header-only, MPL-2.0; MSYS2: mingw-w64-x86_64-eigen3)
 SOURCES += $(wildcard src/kiste/*.cpp)
 SOURCES += $(wildcard dep/demucs/*.cpp)
+# MAP-PUSH (17 Dec 2026): the Ableton Push 2; its display through libusb (MSYS2: mingw-w64-x86_64-libusb), Windows for now
+SOURCES += $(wildcard src/mappush/*.cpp)
 EIGEN_DIR ?= /mingw64/include/eigen3
 
 include $(RACK_DIR)/arch.mk
@@ -40,6 +42,11 @@ endif
 ifdef ARCH_WIN
 	LINK_FLAGS += -DLINK_PLATFORM_WINDOWS=1 -D_WIN32_WINNT=0x0601
 	LDFLAGS += -lws2_32 -liphlpapi -lmswsock
+endif
+ifdef ARCH_WIN
+LIBUSB_DIR ?= /mingw64
+build/src/mappush/MapPush.cpp.o: CXXFLAGS += -DGENRA_PUSH_USB -I$(LIBUSB_DIR)/include/libusb-1.0
+LDFLAGS += -Wl,-Bstatic -L$(LIBUSB_DIR)/lib -lusb-1.0 -Wl,-Bdynamic
 endif
 $(LINK_DIR)/include/ableton/Link.hpp:
 	sh ../tools/fetch_link.sh

@@ -1248,3 +1248,28 @@ struct SplitterWidget : ModuleWidget {
 }  // namespace splitter
 
 Model* modelSplitter = genraModel<splitter::Splitter, splitter::SplitterWidget>("Splitter");
+
+// MAP-PUSH (17 Dec 2026): a voice's fractal for the Push 2's display (the dark look's colours, as on GENRA's dark panel)
+#include "../core/PushPeek.hpp"
+bool pushpeek::splitterVoice(rack::engine::Module* mm, int v, int w, int h, std::vector<uint8_t>& rgba, bool& locked, float& hit) {
+	splitter::Splitter* m = dynamic_cast<splitter::Splitter*>(mm);
+	if (!m || v < 0 || v >= splitter::NV || w <= 0 || h <= 0)
+		return false;
+	locked = m->locked(v);
+	hit = clamp(m->meterOut[v].load() * 0.6f, 0.f, 1.f);
+	float cr, ci;
+	splitter::juliaC(m->seedOf(v), std::round(m->morphOf(v) * 100.f) / 100.f, cr, ci);
+	std::vector<float> val;
+	splitter::picture(cr, ci, w, h, 1.05f, val, 48);
+	rgba.resize((size_t) w * h * 4);
+	static const float A[3] = {0x0c, 0x0d, 0x12}, B[3] = {0x2a, 0x21, 0x60}, C[3] = {0x7b, 0x6c, 0xff}, D[3] = {0xbd, 0xf6, 0xff};
+	for (int i = 0; i < w * h && i < (int) val.size(); i++) {
+		float e = val[i], t = std::pow(e, 0.5f), c[3];
+		for (int k = 0; k < 3; k++)
+			c[k] = t < 0.45f ? A[k] + (B[k] - A[k]) * t / 0.45f : t < 0.8f ? B[k] + (C[k] - B[k]) * (t - 0.45f) / 0.35f : C[k] + (D[k] - C[k]) * (t - 0.8f) / 0.2f;
+		if (locked && e >= 1.f)
+			c[0] = 0xff, c[1] = 0x8a, c[2] = 0x2a;
+		rgba[i * 4 + 0] = (uint8_t) c[0], rgba[i * 4 + 1] = (uint8_t) c[1], rgba[i * 4 + 2] = (uint8_t) c[2], rgba[i * 4 + 3] = 255;
+	}
+	return true;
+}

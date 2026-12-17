@@ -3,6 +3,25 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.38.0 (17 Dec 2026, test build, no release)
+- **New module MAP-PUSH**: the Ableton Push 2 as GENRA CHOP's master controller (User mode; Ableton Live closed),
+  after the sketches in Project-2501 `entwuerfe/push2`:
+  - **8 encoder pages** (PAGE ◀ ▶ or SHIFT + a button above the display): MIX (DENS and the tracks' kinds, NEW and CLEAR
+    on the buttons), CHOP (MUTATE … CHOP LVL; LOAD, NEW ALL, LOCK, ROOT), STIL (ERA, STYLE, KEY, WARP MODE, the tracks'
+    second knobs), SCHLAG (the 8 drums; layers LEVEL / RANDOM / SAMPLE / knobs 2-4 on the buttons, RND ALL, UNDO),
+    BREAK (MANGLE and PERFORM; the 8 gestures held on the buttons), KISTE (POSITION, BARS, PITCH, LEVEL, the stems;
+    NEXT, LOOP, BACK, KEEP, PART ◀ ▶, PART | LOOP, SPLIT), BEBEN (SUB, BODY, TOP, CUTOFF, RESO, FLT ENV, DRIVE, GLIDE),
+    SPLITTER (the 8 voices; NEW SET, UNDO, MODE).
+  - Always: TEMPO = BPM, SWING = SWING, PLAY, STOP, RECORD, UNDO, NEW (NEW ALL).
+  - **The pads**: the column right of them chooses the page - 1/4 … 1/16 the Launchpad Minis' pages STEPS, SPUREN,
+    SONG, BREAK, KISTE (MAP-X plays them on a free place as if a Mini were there; the buttons under the display are the
+    Mini's top row), 1/16t (and the encoder page CHOP) the 64 chops of GENRA CHOP, banks A-D as 4 × 4 each, with velocity.
+  - **The display** (USB, Windows): the buttons' names on top, under them GENRA CHOP's waveform with its cuts, BREAK's
+    chops in their drums' colours, KISTE's record with the loop, SCHLAG's samples, SPLITTER's fractals, BEBEN's layers
+    and filter; the 8 encoders' names and values at the bottom. The module shows the picture small, the MIDI and USB
+    state and a BRIGHTNESS knob. Untested with the hardware.
+- MAP-X: takes MAP-PUSH's Push 2 as a Launchpad Mini on its last free place.
+
 ### GENRA CHOP 2.37.0 (17 Dec 2026, test build, no release)
 - **KISTE, ◀ ▶** (sketch 3): large, in a column right of the pictures in the display, centred; right under them the
   switch **PART | LOOP**: PART goes from part to part (verse › chorus), LOOP plays the next loop from exactly where the

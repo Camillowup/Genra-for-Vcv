@@ -2166,6 +2166,29 @@ struct Kiste : Module, kistegrid::Host {
 		}
 	}
 	/** The colours of the page (UI thread; Launchpad palette, breakgrid::C_…). */
+	/** MAP-PUSH (17 Dec 2026): the record for the Push 2's display (UI thread): the whole song, the loop in it. */
+	bool picture(Picture& pc) override {
+		std::shared_ptr<Rec> rec;
+		std::shared_ptr<Play> pp;
+		{
+			std::lock_guard<std::mutex> lk(smx);
+			rec = shownRec;
+			pp = shownPlay;
+		}
+		if (!rec || rec->overview.empty())
+			return false;
+		pc.peaks = rec->overview;
+		double tot = (double) std::max((size_t) 1, rec->audio.frames());
+		if (pp && pp->rec == rec && !pp->loop.beatPos.empty() && pp->pad < 0) {
+			pc.selA = (float) (pp->loop.start() / tot), pc.selB = (float) (pp->loop.end() / tot);
+			float ph = loopPhase.load();
+			if (ph >= 0.f)
+				pc.pos = pc.selA + (pc.selB - pc.selA) * ph;
+		}
+		const Meta& m = rec->meta;
+		pc.title = (m.artist.empty() ? "" : m.artist + " · ") + m.title + string::f(" · %.0f BPM", rec->an.bpm);
+		return true;
+	}
 	uint8_t colour(int cell) override {
 		using namespace breakgrid;
 		int r = cell / 8, c = cell % 8;
