@@ -16,7 +16,7 @@ Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Rep
   - **The pads**: the column right of them chooses the page - 1/4 … 1/16 the Launchpad Minis' pages STEPS, SPUREN,
     SONG, BREAK, KISTE (MAP-X plays them on a free place as if a Mini were there; the buttons under the display are the
     Mini's top row), 1/16t (and the encoder page CHOP) the 64 chops of GENRA CHOP, banks A-D as 4 × 4 each, with velocity.
-  - **The display** (USB, Windows): the buttons' names on top, under them GENRA CHOP's waveform with its cuts, BREAK's
+  - **The display** (USB through WinUSB with the driver Ableton Live installs; Windows): the buttons' names on top, under them GENRA CHOP's waveform with its cuts, BREAK's
     chops in their drums' colours, KISTE's record with the loop, SCHLAG's samples, SPLITTER's fractals, BEBEN's layers
     and filter; the 8 encoders' names and values at the bottom. The module shows the picture small, the MIDI and USB
     state and a BRIGHTNESS knob. Untested with the hardware.

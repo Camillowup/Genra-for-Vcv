@@ -7,7 +7,7 @@
 //  - the 64 pads: the scene column (1/4 … 1/16) chooses a page of the Launchpad Minis (STEPS, SPUREN, SONG, BREAK,
 //    KISTE) - MAP-X plays them on a free place as if a Mini were there (core/PushBus.hpp), the buttons under the display
 //    are the Mini's top row; 1/16t (or the encoder page CHOP) gives the pads the 64 chops of GENRA CHOP (banks A-D);
-//  - the display (960 x 160) through USB (libusb; Windows only for now: GENRA_PUSH_USB): names and values, GENRA CHOP's
+//  - the display (960 x 160) through USB (Windows' WinUSB with the driver Ableton Live installs; Windows only for now): names and values, GENRA CHOP's
 //    waveform, BREAK's chops, KISTE's record, SCHLAG's samples, SPLITTER's fractals. It is drawn with NanoVG into a
 //    framebuffer on the UI thread and sent by a thread of its own.
 // Ableton Live must not use the Push meanwhile (one program at a time). MIDI: the Push's second port (User).
@@ -25,8 +25,16 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
-#ifdef GENRA_PUSH_USB
-#include <libusb.h>
+#ifdef ARCH_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <setupapi.h>
+#include <winusb.h>
 #endif
 
 namespace mappush {
@@ -230,14 +238,97 @@ struct Usb {
 	bool fresh = false, quit = false;
 	std::atomic<int> state{0}; // 0 not tried, 1 looking, 2 sending, -1 no USB in this build
 	std::thread th;
-#ifdef GENRA_PUSH_USB
-	void run() {
-		libusb_context* ctx = nullptr;
-		libusb_device_handle* h = nullptr;
-		if (libusb_init(&ctx) != 0) {
-			state = -1;
-			return;
+#ifdef ARCH_WIN
+	// The Push 2's display interface (VID 2982, PID 1967, interface 0) through WinUSB: its device node's
+	// DeviceInterfaceGUIDs, then the interface's path (as libusb does it).
+	HANDLE file = INVALID_HANDLE_VALUE;
+	WINUSB_INTERFACE_HANDLE wu = nullptr;
+	void close() {
+		if (wu)
+			WinUsb_Free(wu), wu = nullptr;
+		if (file != INVALID_HANDLE_VALUE)
+			CloseHandle(file), file = INVALID_HANDLE_VALUE;
+	}
+	bool open() {
+		HDEVINFO all = SetupDiGetClassDevsA(nullptr, "USB", nullptr, DIGCF_ALLCLASSES | DIGCF_PRESENT);
+		if (all == INVALID_HANDLE_VALUE)
+			return false;
+		std::vector<GUID> guids;
+		SP_DEVINFO_DATA di;
+		di.cbSize = sizeof(di);
+		for (DWORD i = 0; SetupDiEnumDeviceInfo(all, i, &di); i++) {
+			char hw[1024] = {};
+			if (!SetupDiGetDeviceRegistryPropertyA(all, &di, SPDRP_HARDWAREID, nullptr, (PBYTE) hw, sizeof(hw) - 2, nullptr))
+				continue;
+			std::string h = string::uppercase(hw);
+			if (h.find("VID_2982&PID_1967") == std::string::npos)
+				continue;
+			if (h.find("&MI_") != std::string::npos && h.find("&MI_00") == std::string::npos)
+				continue;
+			HKEY key = SetupDiOpenDevRegKey(all, &di, DICS_FLAG_GLOBAL, 0, DIREG_DEV, KEY_READ);
+			if (key == INVALID_HANDLE_VALUE)
+				continue;
+			char buf[1024] = {};
+			DWORD len = sizeof(buf) - 2, type = 0;
+			if (RegQueryValueExA(key, "DeviceInterfaceGUIDs", nullptr, &type, (LPBYTE) buf, &len) != ERROR_SUCCESS) {
+				len = sizeof(buf) - 2;
+				RegQueryValueExA(key, "DeviceInterfaceGUID", nullptr, &type, (LPBYTE) buf, &len);
+			}
+			RegCloseKey(key);
+			for (char* p = buf; *p; p += std::strlen(p) + 1) {
+				GUID g;
+				unsigned long a;
+				unsigned int b, c, d[8];
+				if (std::sscanf(p, "{%8lx-%4x-%4x-%2x%2x-%2x%2x%2x%2x%2x%2x}", &a, &b, &c, &d[0], &d[1], &d[2], &d[3], &d[4],
+				                &d[5], &d[6], &d[7]) == 11) {
+					g.Data1 = a, g.Data2 = (unsigned short) b, g.Data3 = (unsigned short) c;
+					for (int k = 0; k < 8; k++)
+						g.Data4[k] = (unsigned char) d[k];
+					guids.push_back(g);
+				}
+				if (type != REG_MULTI_SZ)
+					break;
+			}
 		}
+		SetupDiDestroyDeviceInfoList(all);
+		for (const GUID& g : guids) {
+			HDEVINFO set = SetupDiGetClassDevsA(&g, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+			if (set == INVALID_HANDLE_VALUE)
+				continue;
+			SP_DEVICE_INTERFACE_DATA ifd;
+			ifd.cbSize = sizeof(ifd);
+			for (DWORD i = 0; SetupDiEnumDeviceInterfaces(set, nullptr, &g, i, &ifd); i++) {
+				DWORD need = 0;
+				SetupDiGetDeviceInterfaceDetailA(set, &ifd, nullptr, 0, &need, nullptr);
+				std::vector<char> mem(need + 8);
+				SP_DEVICE_INTERFACE_DETAIL_DATA_A* det = (SP_DEVICE_INTERFACE_DETAIL_DATA_A*) mem.data();
+				det->cbSize = sizeof(SP_DEVICE_INTERFACE_DETAIL_DATA_A);
+				if (!SetupDiGetDeviceInterfaceDetailA(set, &ifd, det, need, nullptr, nullptr))
+					continue;
+				std::string path = string::lowercase(det->DevicePath);
+				if (path.find("vid_2982&pid_1967") == std::string::npos)
+					continue;
+				file = CreateFileA(det->DevicePath, GENERIC_WRITE | GENERIC_READ, FILE_SHARE_WRITE | FILE_SHARE_READ, nullptr,
+				                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, nullptr);
+				if (file == INVALID_HANDLE_VALUE)
+					continue;
+				if (WinUsb_Initialize(file, &wu)) {
+					ULONG to = 1000;
+					WinUsb_SetPipePolicy(wu, 0x01, PIPE_TRANSFER_TIMEOUT, sizeof(to), &to);
+					SetupDiDestroyDeviceInfoList(set);
+					return true;
+				}
+				close();
+			}
+			SetupDiDestroyDeviceInfoList(set);
+		}
+		return false;
+	}
+	bool write(const uint8_t* b, size_t n) {
+		ULONG done = 0;
+		return WinUsb_WritePipe(wu, 0x01, (PUCHAR) b, (ULONG) n, &done, nullptr) && done == n;
+	}
+	void run() {
 		std::vector<uint8_t> buf;
 		double lastTry = -10.0;
 		while (true) {
@@ -249,40 +340,25 @@ struct Usb {
 				if (fresh)
 					buf.swap(frame), fresh = false;
 			}
-			if (!h) {
+			if (!wu) {
 				double now = system::getTime();
 				if (now - lastTry < 2.0)
 					continue;
 				lastTry = now;
 				state = 1;
-				h = libusb_open_device_with_vid_pid(ctx, 0x2982, 0x1967);
-				if (h && libusb_claim_interface(h, 0) != 0) {
-					libusb_close(h);
-					h = nullptr;
-				}
-				if (!h)
+				if (!open())
 					continue;
 				state = 2;
 			}
 			if (buf.empty())
 				continue;
 			static const uint8_t head[16] = {0xFF, 0xCC, 0xAA, 0x88};
-			int done = 0;
-			int r = libusb_bulk_transfer(h, 0x01, (unsigned char*) head, 16, &done, 1000);
-			if (r == 0)
-				r = libusb_bulk_transfer(h, 0x01, buf.data(), (int) buf.size(), &done, 1000);
-			if (r != 0) {
-				libusb_release_interface(h, 0);
-				libusb_close(h);
-				h = nullptr;
+			if (!write(head, 16) || !write(buf.data(), buf.size())) {
+				close();
 				state = 1;
 			}
 		}
-		if (h) {
-			libusb_release_interface(h, 0);
-			libusb_close(h);
-		}
-		libusb_exit(ctx);
+		close();
 	}
 	void start() { th = std::thread([this]() { run(); }); }
 #else
