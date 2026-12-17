@@ -189,6 +189,7 @@ struct Splitter : Module, follow::Host {
 	float mods[NV][NUM_FN]; // the functions' values in use (knob + CV), per voice
 	std::atomic<int> newReq{0}; // the NEW jack: the UI rolls a new set
 	std::atomic<float> meterOut[NV];
+	std::atomic<int> pushVel[NV]; // MAP-PUSH (17 Dec 2026): a pad hit (velocity 1..127; 0: none)
 
 	// ---- UI thread
 	struct Undo {
@@ -229,6 +230,7 @@ struct Splitter : Module, follow::Host {
 			recSeed[v] = 0, recMorph[v] = -1.f, recMode[v] = -1;
 			reqSeed[v] = 0, reqMorph[v] = 0.f, reqMode[v] = 0;
 			meterOut[v] = 0.f;
+			pushVel[v] = 0;
 		}
 		configParam(SET_PARAM, 0.f, (float) SEED_MAX, 1.f, "Set (the big fractal's number)");
 		paramQuantities[SET_PARAM]->snapEnabled = true;
@@ -464,6 +466,9 @@ struct Splitter : Module, follow::Host {
 			float g = inputs[TRIG_INPUT + v].getVoltage();
 			if (trigIn[v].process(g, 0.05f, 0.1f))
 				vel[v] = std::max(vel[v], clamp(g / 10.f, 0.01f, 1.f)), any = true;
+			int pv = pushVel[v].load(std::memory_order_relaxed) ? pushVel[v].exchange(0) : 0;
+			if (pv > 0)
+				vel[v] = std::max(vel[v], clamp(pv / 127.f, 0.01f, 1.f)), any = true;
 		}
 		if (inputs[DRUMS_INPUT].isConnected()) {
 			int ch = std::min(NV, inputs[DRUMS_INPUT].getChannels());
@@ -1272,4 +1277,14 @@ bool pushpeek::splitterVoice(rack::engine::Module* mm, int v, int w, int h, std:
 		rgba[i * 4 + 0] = (uint8_t) c[0], rgba[i * 4 + 1] = (uint8_t) c[1], rgba[i * 4 + 2] = (uint8_t) c[2], rgba[i * 4 + 3] = 255;
 	}
 	return true;
+}
+void pushpeek::splitterHit(rack::engine::Module* mm, int v, float vel) {
+	splitter::Splitter* m = dynamic_cast<splitter::Splitter*>(mm);
+	if (m && v >= 0 && v < splitter::NV)
+		m->pushVel[v] = clamp((int) std::round(vel * 127.f), 1, 127);
+}
+void pushpeek::splitterNew(rack::engine::Module* mm, int v) {
+	splitter::Splitter* m = dynamic_cast<splitter::Splitter*>(mm);
+	if (m && v >= 0 && v < splitter::NV)
+		m->newVoice(v);
 }

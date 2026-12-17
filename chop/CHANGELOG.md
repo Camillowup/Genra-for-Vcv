@@ -3,6 +3,25 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.40.0 (17 Dec 2026, test build, no release)
+- **MAP-PUSH: 11 encoder pages in a new order** (Bastian): MIX, CHOP, STIL, BREAK, KISTE, SCHLAG, SPLITTER, BEBEN, then
+  FUNKE, SCHMELZ, HIRN. SHIFT + a button above the display: pages 1-8; SHIFT + a key of the scene column: pages 9-16.
+- **SCHLAG and SPLITTER: a layer per track** - the button above each drum / voice goes on through its own knobs
+  (SCHLAG: knobs 1-4, RANDOM, SAMPLE; SPLITTER: knobs 1-4); each keeps its layer.
+- **Own pad pages** (the pads follow the page; 1/32t brings them back): SCHLAG (HIT, MUTE, SOLO, SAMPLE ◀ ▶, BASIC,
+  EBENE; RND ALL and UNDO under the display), SPLITTER (HIT, LOCK, NEW, SOUND ◀ ▶, EBENE; NEW SET, UNDO, MODE, SAVE WAV
+  under the display), BEBEN (SUB / BODY / TOP models and octaves, the 8 filters, FX 1-4 on and their effect, MONO /
+  LEGATO / POLY, LFO SYNC, LFO target), FUNKE (the 8 models, the 8 filters, voices, echo time), SCHMELZ (the 8
+  registrations, the solo sound, octave, ensemble, SPLIT, HOLD).
+- **BEBEN, FUNKE, SCHMELZ: layers and presets** - the buttons above the display choose the encoders' layer (BEBEN 8,
+  FUNKE 4, SCHMELZ 3); the big MASTER encoder goes through the presets (loaded when it rests), the display shows the
+  preset and the layer as bars or as its envelope.
+- **HIRN (GENRA Hirn, the test plugin) as page 11**: TASTE, LEARN and what it suggests on the encoders; SUGGEST, UNDO,
+  LIKE, SKIP, FORGET (hold) above the display.
+- **Encoders slower** (Bastian: far too fast): a stepped value moves one step every 8 ticks (SHIFT 16), a knob goes its
+  whole way in about two turns (SHIFT ten times finer).
+- **All white buttons lit dim**; the ones that do something brighter.
+
 ### GENRA CHOP 2.39.0 (17 Dec 2026, test build, no release)
 - **MAP-PUSH: the pages and the pads follow each other** (Bastian's test of 2.38):
   - PAGE ◀ ▶ (or SHIFT + a button) takes the pads along: MIX and STIL → the new pad page **START**, SCHLAG and SPLITTER →

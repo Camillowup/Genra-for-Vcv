@@ -20,6 +20,7 @@
 #include "../../../shared/src/core/KisteGrid.hpp"
 #include "../../../shared/src/core/PushPeek.hpp"
 #include "../../../shared/src/beben/BebenIds.hpp"
+#include "../../../shared/src/Follow.hpp"
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
@@ -50,8 +51,10 @@ enum : int {
 static const uint8_t SYSEX_HEAD[6] = {0xF0, 0x00, 0x21, 0x1D, 0x01, 0x01};
 
 // ---------------------------------------------------------------- the targets
-enum Mod { M_CHOP, M_BREAK, M_KISTE, M_SCHLAG, M_BEBEN, M_SPLIT, NUM_MODS };
-static const char* const MOD_SLUG[NUM_MODS] = {"GenraChop", "GenraChopBreak", "Kiste", "Schlag", "Beben", "Splitter"};
+// (M_HIRN: the test plugin GENRA Hirn, found by its plugin's slug; the others are GENRA CHOP's)
+enum Mod { M_CHOP, M_BREAK, M_KISTE, M_SCHLAG, M_BEBEN, M_SPLIT, M_FUNKE, M_SCHMELZ, M_HIRN, NUM_MODS };
+static const char* const MOD_SLUG[NUM_MODS] = {"GenraChop", "GenraChopBreak", "Kiste", "Schlag", "Beben", "Splitter",
+                                               "Funke", "Schmelz", "Hirn"};
 
 // GENRA CHOP's parameter ids (as MAP-X: shared/src/mapx/MapX.cpp ChopParam / ChopBtn / ChopFld)
 enum {
@@ -65,12 +68,25 @@ enum { B_PITCH = 12, B_DECAY, B_STUTTER, B_SHUFFLE, B_RATE, B_MORPH = 45, B_CUT,
 // KISTE (chop/src/kiste/Kiste.cpp ParamId)
 enum { K_NEXT = 0, K_LOOP, K_BACK, K_KEEP, K_BARS = 7, K_PITCH = 20, K_LEVEL = 23, K_POS = 37, K_STEM = 40, K_PPREV = 48, K_PNEXT };
 // SCHLAG (shared/src/schlag/Schlag.cpp ParamId; 8 tracks, 4 knobs each)
-enum { S_SAMPLE = 0, S_RAND = 8, S_K = 40, S_RNDALL = 107, S_UNDO = 108 };
+enum { S_SAMPLE = 0, S_RAND = 8, S_BASIC = 16, S_MUTE = 24, S_SOLO = 32, S_K = 40, S_RNDALL = 107, S_UNDO = 108 };
 // SPLITTER (shared/src/splitter/Splitter.cpp ParamId)
-enum { P_SET = 8, P_K = 17, P_MODE = 81, P_UNDO = 85 };
+enum { P_SEED = 0, P_SET = 8, P_LOCK = 9, P_K = 17, P_MODE = 81, P_UNDO = 85, P_SAVE = 86 };
+// FUNKE (shared/src/funke/Funke.cpp ParamId)
+enum {
+	F_MODEL, F_TIMBRE, F_BITE, F_WIDTH, F_SUB, F_VMODE, F_GLIDE, F_ACCENT, F_FTYPE, F_CUTOFF, F_RES, F_FENV, F_KEY, F_FATK,
+	F_FDEC, F_DRIVE, F_ATK, F_DEC, F_SUS, F_REL, F_VDEPTH, F_VRATE, F_VDELAY, F_EDIV, F_CHORUS, F_ECHO, F_FDBK, F_LOFI, F_VERB
+};
+// SCHMELZ (shared/src/schmelz/Schmelz.cpp ParamId)
+enum {
+	W_REG, W_CRESC, W_REL, W_TONE, W_ENSDEPTH, W_OCT, W_ENS, W_SOUND, W_DECAY, W_SUSTAIN, W_TREM, W_SPLIT, W_ATK, W_TRATE,
+	W_VEL, W_HOLD, W_BAL, W_ANIM, W_ARATE, W_PHASER, W_PRATE, W_VERB, W_SIZE, W_VOLUME
+};
+// GENRA Hirn (testmodulesvcv genra-hirn/src/Hirn.cpp ParamId)
+enum { H_LEARN, H_LIKE, H_SKIP, H_FORGET, H_TASTE, H_WSTYLE, H_WBPM, H_WFOLDER, H_WPATT, H_UNDO, H_SUGG };
 
 enum Kind : uint8_t { T_NONE, T_KNOB, T_FIELD };     // an encoder: a knob (its range), a field (GENRA CHOP's lists)
-enum BKind : uint8_t { BT_NONE, BT_HOLD, BT_TOGGLE, BT_GRID, BT_LAYER, BT_NEWSET };
+// BT_CYCLE (SCHLAG, SPLITTER): the track's own layer goes on; BT_LAYER: the page's layer
+enum BKind : uint8_t { BT_NONE, BT_HOLD, BT_TOGGLE, BT_GRID, BT_LAYER, BT_NEWSET, BT_CYCLE };
 struct Enc {
 	int8_t mod;
 	int16_t param;
@@ -79,25 +95,45 @@ struct Enc {
 };
 struct Btn {
 	int8_t mod;
-	int16_t param; // BT_GRID: KISTE's grid cell; BT_LAYER: the layer
+	int16_t param; // BT_GRID: KISTE's grid cell; BT_LAYER: the layer; BT_CYCLE: the track
 	BKind kind;
 	const char* name;
 };
-enum PageId { PG_MIX, PG_CHOP, PG_STIL, PG_SCHLAG, PG_BREAK, PG_KISTE, PG_BEBEN, PG_SPLIT, NUM_PAGES };
-static const char* const PAGE_NAME[NUM_PAGES] = {"MIX", "CHOP", "STIL", "SCHLAG", "BREAK", "KISTE", "BEBEN", "SPLITTER"};
+// 17 Dec 2026 (Bastian): the order MIX CHOP STIL BREAK KISTE SCHLAG SPLITTER BEBEN, then FUNKE SCHMELZ HIRN (SHIFT + the
+// scene column: pages 9-16)
+enum PageId { PG_MIX, PG_CHOP, PG_STIL, PG_BREAK, PG_KISTE, PG_SCHLAG, PG_SPLIT, PG_BEBEN, PG_FUNKE, PG_SCHMELZ, PG_HIRN, NUM_PAGES };
+static const char* const PAGE_NAME[NUM_PAGES] = {"MIX", "CHOP", "STIL", "BREAK", "KISTE", "SCHLAG", "SPLITTER", "BEBEN",
+                                                 "FUNKE", "SCHMELZ", "HIRN"};
 // the colours of the pages (display) and of their buttons (Push palette, see setPalette)
 static const NVGcolor PAGE_COL[NUM_PAGES] = {nvgRGB(0xe0, 0x44, 0x3a), nvgRGB(0xe8, 0xc5, 0x47), nvgRGB(0x6c, 0xc4, 0x6c),
-                                            nvgRGB(0x8b, 0x6c, 0xff), nvgRGB(0xff, 0x9a, 0x2e), nvgRGB(0x2e, 0xc4, 0xb6),
-                                            nvgRGB(0x4f, 0xd0, 0x5a), nvgRGB(0x5f, 0xb7, 0xff)};
-static const uint8_t PAGE_LED[NUM_PAGES] = {5, 13, 21, 49, 9, 37, 21, 41};
+                                            nvgRGB(0xff, 0x9a, 0x2e), nvgRGB(0x2e, 0xc4, 0xb6), nvgRGB(0x8b, 0x6c, 0xff),
+                                            nvgRGB(0x5f, 0xb7, 0xff), nvgRGB(0x4f, 0xd0, 0x5a), nvgRGB(0x5e, 0xe0, 0xff),
+                                            nvgRGB(0xff, 0x7f, 0xa8), nvgRGB(0x7e, 0xf2, 0xc8)};
+static const uint8_t PAGE_LED[NUM_PAGES] = {5, 13, 21, 9, 37, 49, 41, 21, 37, 57, 29};
 static const char* const TR[4] = {"DR", "BS", "ML", "PD"};
-// the pads' pages (MAP-X's MiniPage; -1: GENRA CHOP's chops). 17 Dec 2026: START = the APC mini's page 1
-enum PadPage { PM_STEPS, PM_SPUREN, PM_SONG, PM_BREAK, PM_KISTE, PM_START, NUM_PAD_PAGES };
+// the pads' pages (MAP-X's MiniPage; -1: GENRA CHOP's chops). 17 Dec 2026: START = the APC mini's page 1; PM_MOD: the
+// page of the module the encoders show (SCHLAG, SPLITTER, BEBEN, FUNKE, SCHMELZ; MAP-PUSH plays it itself)
+enum PadPage { PM_STEPS, PM_SPUREN, PM_SONG, PM_BREAK, PM_KISTE, PM_START, NUM_PAD_PAGES, PM_MOD = 8 };
 static const char* const PAD_NAME[NUM_PAD_PAGES] = {"STEPS", "SPUREN", "SONG", "BREAK", "KISTE", "START"};
 static const char* const DRUM[8] = {"KICK", "SNARE", "CLAP", "RIM", "C.HAT", "O.HAT", "TOM", "PERC"};
+static bool hasModPads(int pg) {
+	return pg == PG_SCHLAG || pg == PG_SPLIT || pg == PG_BEBEN || pg == PG_FUNKE || pg == PG_SCHMELZ;
+}
 
-/** The page's encoder e (layer: SCHLAG's knobs). */
-static Enc encOf(int pg, int e, int layer) {
+/** The layers (17 Dec 2026): SCHLAG and SPLITTER per track (the button above it goes on), the others per page. */
+struct Layers {
+	int8_t drum[8] = {0, 0, 0, 0, 0, 0, 0, 0};  // SCHLAG: 0-3 knobs 1-4, 4 RANDOM, 5 SAMPLE
+	int8_t voice[8] = {0, 0, 0, 0, 0, 0, 0, 0}; // SPLITTER: knobs 1-4
+	int8_t page[NUM_PAGES] = {};                // BEBEN, FUNKE, SCHMELZ: the layer chosen above the display
+};
+static const int SCHLAG_LAYERS = 6, SPLIT_LAYERS = 4;
+static const char* const BEBEN_LAY[8] = {"KLANG", "SCHICHTEN", "AMP ENV", "FLT ENV", "LFO", "FX 1+2", "FX 3+4", "MACRO"};
+static const char* const FUNKE_LAY[4] = {"KLANG", "FILTER", "HÜLLE", "FX"};
+static const char* const SCHMELZ_LAY[3] = {"STRINGS", "SOLO", "FX"};
+static int layerCount(int pg) { return pg == PG_BEBEN ? 8 : pg == PG_FUNKE ? 4 : pg == PG_SCHMELZ ? 3 : 0; }
+
+/** The page's encoder e. */
+static Enc encOf(int pg, int e, const Layers& lay) {
 	switch (pg) {
 		case PG_MIX:
 			if (e < 4)
@@ -117,13 +153,14 @@ static Enc encOf(int pg, int e, int layer) {
 			                         {M_CHOP, C_TK2 + 2, T_KNOB, "ML CHOP"}, {M_CHOP, C_TK2 + 3, T_KNOB, "PD CHOP"}};
 			return E[e];
 		}
-		case PG_SCHLAG:
-			// layers: 0 knob 1 (LEVEL), 1 RANDOM, 2 SAMPLE, 3-5 knobs 2-4
-			if (layer == 1)
-				return {M_SCHLAG, (int16_t) (S_RAND + e), T_KNOB, DRUM[e]};
-			if (layer == 2)
-				return {M_SCHLAG, (int16_t) (S_SAMPLE + e), T_KNOB, DRUM[e]};
-			return {M_SCHLAG, (int16_t) (S_K + e * 4 + (layer == 0 ? 0 : layer - 2)), T_KNOB, DRUM[e]};
+		case PG_SCHLAG: {
+			int l = clamp((int) lay.drum[e], 0, SCHLAG_LAYERS - 1);
+			if (l == 4)
+				return {M_SCHLAG, (int16_t) (S_RAND + e), T_KNOB, nullptr};
+			if (l == 5)
+				return {M_SCHLAG, (int16_t) (S_SAMPLE + e), T_KNOB, nullptr};
+			return {M_SCHLAG, (int16_t) (S_K + e * 4 + l), T_KNOB, nullptr};
+		}
 		case PG_BREAK: {
 			static const Enc E[8] = {{M_BREAK, B_PITCH, T_KNOB, "PITCH"}, {M_BREAK, B_DECAY, T_KNOB, "DECAY"},
 			                         {M_BREAK, B_STUTTER, T_KNOB, "STUTTER"}, {M_BREAK, B_SHUFFLE, T_KNOB, "SHUFFLE"},
@@ -139,14 +176,63 @@ static Enc encOf(int pg, int e, int layer) {
 			return E[e];
 		}
 		case PG_BEBEN: {
-			static const Enc E[8] = {{M_BEBEN, beben::SUB_LEVEL, T_KNOB, "SUB"}, {M_BEBEN, beben::BODY_LEVEL, T_KNOB, "BODY"},
-			                         {M_BEBEN, beben::TOP_LEVEL, T_KNOB, "TOP"}, {M_BEBEN, beben::CUTOFF, T_KNOB, "CUTOFF"},
-			                         {M_BEBEN, beben::RES, T_KNOB, "RESO"},      {M_BEBEN, beben::FENV, T_KNOB, "FLT ENV"},
-			                         {M_BEBEN, beben::FDRIVE, T_KNOB, "DRIVE"},  {M_BEBEN, beben::GLIDE, T_KNOB, "GLIDE"}};
-			return E[e];
+			using namespace beben;
+			static const int16_t ID[8][8] = {
+			    {SUB_LEVEL, BODY_LEVEL, TOP_LEVEL, CUTOFF, RES, FENV, FDRIVE, GLIDE},
+			    {SUB_TONE, SUB_SHAPE, SUB_DRIVE, BODY_TONE, BODY_DETUNE, BODY_CHAR, TOP_GROWL, TOP_MOTION},
+			    {AA, AD, AS, AR, KEY, SUB_PENV, BODY_FSEND, TOP_FSEND},
+			    {FA, FD, FS, FR, FVEL, FTYPE, CUTOFF, RES},
+			    {LFO_RATE, LFO_SHAPE, LFO_DEST, LFO_AMT, LFO_DEST2, LFO_AMT2, LFO_DEST3, LFO_AMT3},
+			    {FX_K + 0, FX_K + 1, FX_K + 2, FX_K + 3, FX_K + 4, FX_K + 5, FX_K + 6, FX_K + 7},
+			    {FX_K + 8, FX_K + 9, FX_K + 10, FX_K + 11, FX_K + 12, FX_K + 13, FX_K + 14, FX_K + 15},
+			    {MACRO_FX, MACRO_FX2, MACRO_FX3, MACRO_FX4, MACRO_SUBFX, MACRO_WET, FX_TYPE, FX_TYPE2}};
+			static const char* const NM[8][8] = {
+			    {"SUB", "BODY", "TOP", "CUTOFF", "RESO", "FLT ENV", "DRIVE", "GLIDE"},
+			    {"SUB TONE", "SUB SHAPE", "SUB DRIVE", "BODY TONE", "DETUNE", "CHARACTER", "GROWL", "MOTION"},
+			    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "KEY", "SUB P-ENV", "BODY > FLT", "TOP > FLT"},
+			    {"F ATTACK", "F DECAY", "F SUSTAIN", "F RELEASE", "F VELO", "FILTER", "CUTOFF", "RESO"},
+			    {"LFO RATE", "LFO SHAPE", "ZIEL 1", "MENGE 1", "ZIEL 2", "MENGE 2", "ZIEL 3", "MENGE 3"},
+			    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr},
+			    {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr},
+			    {"MACRO FX1", "MACRO FX2", "MACRO FX3", "MACRO FX4", "SUB FX", "WET", "FX1 TYPE", "FX2 TYPE"}};
+			int l = clamp((int) lay.page[PG_BEBEN], 0, 7);
+			return {M_BEBEN, ID[l][e], T_KNOB, NM[l][e]};
 		}
 		case PG_SPLIT:
-			return {M_SPLIT, (int16_t) (P_K + e * 4), T_KNOB, DRUM[e]};
+			return {M_SPLIT, (int16_t) (P_K + e * 4 + clamp((int) lay.voice[e], 0, SPLIT_LAYERS - 1)), T_KNOB, nullptr};
+		case PG_FUNKE: {
+			static const int16_t ID[4][8] = {{F_TIMBRE, F_BITE, F_WIDTH, F_SUB, F_GLIDE, F_ACCENT, F_DRIVE, F_VDEPTH},
+			                                 {F_CUTOFF, F_RES, F_FENV, F_KEY, F_FATK, F_FDEC, F_DRIVE, F_FTYPE},
+			                                 {F_ATK, F_DEC, F_SUS, F_REL, F_VDEPTH, F_VRATE, F_VDELAY, F_GLIDE},
+			                                 {F_CHORUS, F_ECHO, F_FDBK, F_LOFI, F_VERB, F_EDIV, -1, -1}};
+			static const char* const NM[4][8] = {{"TIMBRE", "BITE", "WIDTH", "SUB", "GLIDE", "ACCENT", "DRIVE", "VIBRATO"},
+			                                     {"CUTOFF", "RESO", "FLT ENV", "KEY", "F ATTACK", "F DECAY", "DRIVE", "FILTER"},
+			                                     {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "VIB TIEFE", "VIB RATE", "VIB DELAY", "GLIDE"},
+			                                     {"CHORUS", "ECHO", "FEEDBACK", "LO-FI", "REVERB", "ECHO ZEIT", nullptr, nullptr}};
+			int l = clamp((int) lay.page[PG_FUNKE], 0, 3);
+			if (ID[l][e] < 0)
+				return {-1, -1, T_NONE, nullptr};
+			return {M_FUNKE, ID[l][e], T_KNOB, NM[l][e]};
+		}
+		case PG_SCHMELZ: {
+			static const int16_t ID[3][8] = {{W_REG, W_CRESC, W_REL, W_TONE, W_ENSDEPTH, W_BAL, W_ANIM, W_ARATE},
+			                                 {W_SOUND, W_DECAY, W_SUSTAIN, W_TREM, W_TRATE, W_ATK, W_VEL, W_VOLUME},
+			                                 {W_PHASER, W_PRATE, W_VERB, W_SIZE, W_VOLUME, W_BAL, -1, -1}};
+			static const char* const NM[3][8] = {{"REGISTER", "CRESC", "RELEASE", "TONE", "ENS TIEFE", "BALANCE", "ANIMATE", "ANIM RATE"},
+			                                     {"SOLO KLANG", "DECAY", "SUSTAIN", "TREMOLO", "TREM RATE", "ATTACK", "VELOCITY", "VOLUME"},
+			                                     {"PHASER", "PHAS RATE", "REVERB", "SIZE", "VOLUME", "BALANCE", nullptr, nullptr}};
+			int l = clamp((int) lay.page[PG_SCHMELZ], 0, 2);
+			if (ID[l][e] < 0)
+				return {-1, -1, T_NONE, nullptr};
+			return {M_SCHMELZ, ID[l][e], T_KNOB, NM[l][e]};
+		}
+		case PG_HIRN: {
+			static const Enc E[8] = {{M_HIRN, H_TASTE, T_KNOB, "TASTE"},   {M_HIRN, H_LEARN, T_KNOB, "LEARN"},
+			                         {M_HIRN, H_WSTYLE, T_KNOB, "STYLE ✓"}, {M_HIRN, H_WBPM, T_KNOB, "BPM ✓"},
+			                         {M_HIRN, H_WFOLDER, T_KNOB, "FOLDER ✓"}, {M_HIRN, H_WPATT, T_KNOB, "PATT ✓"},
+			                         {-1, -1, T_NONE, nullptr}, {-1, -1, T_NONE, nullptr}};
+			return E[e];
+		}
 	}
 	return {-1, -1, T_NONE, nullptr};
 }
@@ -165,13 +251,8 @@ static Btn btnOf(int pg, int b) {
 			                         {-1, -1, BT_NONE, nullptr}};
 			return B[b];
 		}
-		case PG_SCHLAG: {
-			static const Btn B[8] = {{M_SCHLAG, 0, BT_LAYER, "LEVEL"}, {M_SCHLAG, 1, BT_LAYER, "RANDOM"},
-			                         {M_SCHLAG, 2, BT_LAYER, "SAMPLE"}, {M_SCHLAG, 3, BT_LAYER, "REGLER 2"},
-			                         {M_SCHLAG, 4, BT_LAYER, "REGLER 3"}, {M_SCHLAG, 5, BT_LAYER, "REGLER 4"},
-			                         {M_SCHLAG, S_RNDALL, BT_HOLD, "RND ALL"}, {M_SCHLAG, S_UNDO, BT_HOLD, "UNDO"}};
-			return B[b];
-		}
+		case PG_SCHLAG: return {M_SCHLAG, (int16_t) b, BT_CYCLE, nullptr};
+		case PG_SPLIT: return {M_SPLIT, (int16_t) b, BT_CYCLE, nullptr};
 		case PG_BREAK: {
 			static const char* const G[8] = {"REPEAT", "DRILL", "REVERSE", "TAPE STOP", "HALFTIME", "GATE", "THROW", "CRUSH"};
 			return {M_BREAK, (int16_t) (B_GEST + b), BT_HOLD, G[b]};
@@ -183,10 +264,20 @@ static Btn btnOf(int pg, int b) {
 			                         {M_KISTE, 7 * 8 + 3, BT_GRID, "PART|LOOP"}, {M_KISTE, 7, BT_GRID, "SPLIT"}};
 			return B[b];
 		}
-		case PG_SPLIT: {
-			static const Btn B[8] = {{M_SPLIT, P_SET, BT_NEWSET, "NEW SET"}, {M_SPLIT, P_UNDO, BT_HOLD, "UNDO"},
-			                         {M_SPLIT, P_MODE, BT_TOGGLE, "MODE"},   {-1, -1, BT_NONE, nullptr}, {-1, -1, BT_NONE, nullptr},
-			                         {-1, -1, BT_NONE, nullptr}, {-1, -1, BT_NONE, nullptr}, {-1, -1, BT_NONE, nullptr}};
+		case PG_BEBEN: return {M_BEBEN, (int16_t) b, BT_LAYER, BEBEN_LAY[b]};
+		case PG_FUNKE:
+			if (b < 4)
+				return {M_FUNKE, (int16_t) b, BT_LAYER, FUNKE_LAY[b]};
+			break;
+		case PG_SCHMELZ:
+			if (b < 3)
+				return {M_SCHMELZ, (int16_t) b, BT_LAYER, SCHMELZ_LAY[b]};
+			break;
+		case PG_HIRN: {
+			static const Btn B[8] = {{M_HIRN, H_SUGG, BT_HOLD, "SUGGEST"}, {M_HIRN, H_UNDO, BT_HOLD, "UNDO"},
+			                         {M_HIRN, H_LIKE, BT_HOLD, "LIKE"},    {M_HIRN, H_SKIP, BT_HOLD, "SKIP"},
+			                         {-1, -1, BT_NONE, nullptr}, {-1, -1, BT_NONE, nullptr}, {-1, -1, BT_NONE, nullptr},
+			                         {M_HIRN, H_FORGET, BT_HOLD, "FORGET"}};
 			return B[b];
 		}
 	}
@@ -420,7 +511,8 @@ struct MapPush : Module {
 	std::atomic<int> page{PG_MIX};
 	std::atomic<int> padMode{-1}; // -1: the pads are GENRA CHOP's chops; 0..5: a Mini page through MAP-X (5: START)
 	int miniPage = 1;             // the Mini page last chosen (SPUREN)
-	int layer = 0;                // SCHLAG's layer
+	Layers lay;                   // the layers (SCHLAG / SPLITTER per track, the others per page)
+	std::atomic<int> padModPg{PG_SCHLAG}; // PM_MOD: whose pads
 	std::atomic<GenraChop*> chop{nullptr};
 	std::atomic<uint32_t> chopEpoch{0};
 	std::atomic<int> padHit{-1}; // the chop pad last hit here (its light)
@@ -445,7 +537,11 @@ struct MapPush : Module {
 				int n = d1 - PAD0, r = n / 8, c = n % 8;
 				int vel = hi == 0x8 ? 0 : d2;
 				int pm = padMode.load();
-				if (pm >= 0)
+				if (pm == PM_MOD) { // a module's page: the UI thread plays it (MAP-PUSH sets its params)
+					uint32_t w = qw.load(std::memory_order_relaxed);
+					q[w % QN].store((uint32_t) (vel ? 0x90 : 0x80) | ((uint32_t) n << 8) | ((uint32_t) vel << 16), std::memory_order_relaxed);
+					qw.store(w + 1, std::memory_order_release);
+				} else if (pm >= 0)
 					pushbus::bus().push(vel ? 0x90 : 0x80, (uint8_t) (11 + 10 * r + c), (uint8_t) vel);
 				else if (vel) {
 					GenraChop* g = chop.load();
@@ -471,7 +567,15 @@ struct MapPush : Module {
 		json_object_set_new(r, "page", json_integer(page.load()));
 		json_object_set_new(r, "padMode", json_integer(padMode.load()));
 		json_object_set_new(r, "miniPage", json_integer(miniPage));
-		json_object_set_new(r, "layer", json_integer(layer));
+		json_t* L = json_array();
+		for (int i = 0; i < 8; i++)
+			json_array_append_new(L, json_integer(lay.drum[i]));
+		for (int i = 0; i < 8; i++)
+			json_array_append_new(L, json_integer(lay.voice[i]));
+		for (int i = 0; i < NUM_PAGES; i++)
+			json_array_append_new(L, json_integer(lay.page[i]));
+		json_object_set_new(r, "layers", L);
+		json_object_set_new(r, "padModPg", json_integer(padModPg.load()));
 		json_object_set_new(r, "in", json_string(pickIn.c_str()));
 		json_object_set_new(r, "out", json_string(pickOut.c_str()));
 		return r;
@@ -480,11 +584,23 @@ struct MapPush : Module {
 		if (json_t* j = json_object_get(r, "page"))
 			page = clamp((int) json_integer_value(j), 0, NUM_PAGES - 1);
 		if (json_t* j = json_object_get(r, "padMode"))
-			padMode = clamp((int) json_integer_value(j), -1, (int) PM_START);
+			padMode = clamp((int) json_integer_value(j), -1, (int) PM_MOD);
 		if (json_t* j = json_object_get(r, "miniPage"))
 			miniPage = clamp((int) json_integer_value(j), 0, (int) PM_START);
-		if (json_t* j = json_object_get(r, "layer"))
-			layer = clamp((int) json_integer_value(j), 0, 5);
+		if (json_t* L = json_object_get(r, "layers"))
+			for (int i = 0; i < 16 + NUM_PAGES && i < (int) json_array_size(L); i++) {
+				int v = (int) json_integer_value(json_array_get(L, i));
+				if (i < 8)
+					lay.drum[i] = (int8_t) clamp(v, 0, SCHLAG_LAYERS - 1);
+				else if (i < 16)
+					lay.voice[i - 8] = (int8_t) clamp(v, 0, SPLIT_LAYERS - 1);
+				else
+					lay.page[i - 16] = (int8_t) clamp(v, 0, 7);
+			}
+		if (json_t* j = json_object_get(r, "padModPg"))
+			padModPg = clamp((int) json_integer_value(j), 0, NUM_PAGES - 1);
+		if (padMode.load() > PM_START && padMode.load() != PM_MOD)
+			padMode = -1;
 		if (json_t* j = json_object_get(r, "in"))
 			pickIn = json_string_value(j) ? json_string_value(j) : "";
 		if (json_t* j = json_object_get(r, "out"))
@@ -580,7 +696,10 @@ struct MapPushWidget : ModuleWidget {
 	Usb usb;
 	Screen scr;
 	double lastFrame = 0, lastFind = -10, lastPort = -10, lastPal = -10, lastPadSync = -10;
-	int64_t modId[NUM_MODS] = {-1, -1, -1, -1, -1, -1};
+	int64_t modId[NUM_MODS];
+	int acc[128] = {};        // the encoders' ticks not used yet (the raster of stepped values)
+	int presetWant = -1;      // MASTER on BEBEN / FUNKE / SCHMELZ: the preset chosen, loaded when it rests
+	double presetAt = 0;
 	uint8_t ledSent[2][128];
 	uint32_t seenLed = 0;
 	bool userSent = false;
@@ -609,6 +728,8 @@ struct MapPushWidget : ModuleWidget {
 		addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
 		addParam(createParamCentered<RoundBlackKnob>(mm2px(Vec(30.48f, 108.f)), module, MapPush::BRIGHT_PARAM));
 		std::memset(ledSent, 0xff, sizeof(ledSent));
+		for (auto& m : modId)
+			m = -1;
 		if (module)
 			usb.start();
 	}
@@ -631,7 +752,9 @@ struct MapPushWidget : ModuleWidget {
 			modId[m] = -1;
 			for (int64_t id : APP->engine->getModuleIds()) {
 				Module* x = APP->engine->getModule(id);
-				if (x && x->model && x->model->plugin == pluginInstance && x->model->slug == MOD_SLUG[m]) {
+				bool ours = m == M_HIRN ? (x && x->model && x->model->plugin && x->model->plugin->slug == "GenraHirn")
+				                        : (x && x->model && x->model->plugin == pluginInstance);
+				if (ours && x->model->slug == MOD_SLUG[m]) {
 					modId[m] = id;
 					break;
 				}
@@ -752,19 +875,33 @@ struct MapPushWidget : ModuleWidget {
 				i++;
 		}
 	}
-	void turn(const Enc& e, int d) {
+	/** An encoder turned by d ticks (key: its CC, for the raster). 17 Dec 2026 (Bastian: far too fast): a stepped value
+	 *  (a field, a switch) moves one step every 8 ticks (SHIFT: 16); a knob goes its whole way in about 2 turns (400
+	 *  ticks; SHIFT: 10 times finer). */
+	void turn(const Enc& e, int d, int key) {
 		Module* m = mod(e.mod);
 		if (!m || e.param < 0 || e.param >= (int) m->params.size() || !d)
 			return;
+		auto steps = [&]() {
+			int r = shift ? 16 : 8;
+			int& a = acc[key & 127];
+			if ((a > 0 && d < 0) || (a < 0 && d > 0))
+				a = 0;
+			a += d;
+			int n = a / r;
+			a -= n * r;
+			return n;
+		};
 		if (e.kind == T_FIELD) {
 			HHField* f = fieldOf(modId[e.mod], e.param);
 			if (!f)
 				return;
 			int n = f->count();
-			if (n < 2)
+			int st = steps();
+			if (n < 2 || !st)
 				return;
 			int cur = f->want >= 0 ? f->want : (f->current ? f->current() : 0);
-			int to = clamp(cur + (d > 0 ? 1 : -1), 0, n - 1);
+			int to = clamp(cur + st, 0, n - 1);
 			m->params[e.param].setValue((float) to / (n - 1));
 			return;
 		}
@@ -773,11 +910,44 @@ struct MapPushWidget : ModuleWidget {
 			return;
 		float lo = pq->getMinValue(), hi = pq->getMaxValue();
 		float v = pq->getValue();
-		if (pq->snapEnabled)
-			v += d > 0 ? 1.f : -1.f;
-		else
-			v += d * (hi - lo) / (shift ? 1000.f : 160.f);
+		if (pq->snapEnabled) {
+			int st = steps();
+			if (!st)
+				return;
+			v = std::round(v) + st;
+		} else
+			v += d * (hi - lo) / (shift ? 4000.f : 400.f);
 		pq->setValue(clamp(v, lo, hi));
+	}
+	/** A switch param one step on (wrapping), or set to a value. */
+	void stepParam(int md, int param, int dir) {
+		Module* m = mod(md);
+		if (!m || param < 0 || param >= (int) m->params.size() || !m->paramQuantities[param])
+			return;
+		engine::ParamQuantity* pq = m->paramQuantities[param];
+		int lo = (int) pq->getMinValue(), hi = (int) pq->getMaxValue();
+		int v = (int) std::round(pq->getValue()) + dir;
+		if (v > hi)
+			v = lo;
+		if (v < lo)
+			v = hi;
+		pq->setValue((float) v);
+	}
+	void setParam(int md, int param, float v) {
+		Module* m = mod(md);
+		if (m && param >= 0 && param < (int) m->params.size())
+			m->params[param].setValue(v);
+	}
+	float getParam(int md, int param) {
+		Module* m = mod(md);
+		return m && param >= 0 && param < (int) m->params.size() ? m->params[param].getValue() : 0.f;
+	}
+	void toggleParam(int md, int param) { setParam(md, param, getParam(md, param) > 0.5f ? 0.f : 1.f); }
+	/** The module of the page with presets (BEBEN, FUNKE, SCHMELZ), as a preset host. */
+	follow::Host* presetHost(int pg) {
+		int md = pg == PG_BEBEN ? M_BEBEN : pg == PG_FUNKE ? M_FUNKE : pg == PG_SCHMELZ ? M_SCHMELZ : -1;
+		Module* m = md >= 0 ? mod(md) : nullptr;
+		return m ? follow::host(m) : nullptr;
 	}
 	void onCc(int cc, int v) {
 		int pg = mp->page.load();
@@ -786,25 +956,42 @@ struct MapPushWidget : ModuleWidget {
 		int d = v < 64 ? v : v - 128;
 		if (cc >= CC_ENC && cc < CC_ENC + 8) {
 			touchEnc = cc - CC_ENC, touchAt = system::getTime();
-			turn(encOf(pg, cc - CC_ENC, mp->layer), d);
+			turn(encOf(pg, cc - CC_ENC, mp->lay), d, cc);
 			return;
 		}
 		if (cc == CC_TEMPO) {
-			turn({M_CHOP, C_BPM, T_KNOB, nullptr}, d);
+			turn({M_CHOP, C_BPM, T_KNOB, nullptr}, d, cc);
 			return;
 		}
 		if (cc == CC_SWING) {
-			turn({M_CHOP, C_SWING, T_KNOB, nullptr}, d);
+			turn({M_CHOP, C_SWING, T_KNOB, nullptr}, d, cc);
 			return;
 		}
-		if (cc == CC_MASTER)
+		if (cc == CC_MASTER) { // BEBEN, FUNKE, SCHMELZ: the preset (loads when the encoder rests, 0.3 s)
+			follow::Host* h = presetHost(pg);
+			int n = h ? h->hostPresetCount() : 0;
+			if (n <= 0)
+				return;
+			int& a = acc[CC_MASTER];
+			if ((a > 0 && d < 0) || (a < 0 && d > 0))
+				a = 0;
+			a += d;
+			int st = a / 6;
+			a -= st * 6;
+			if (!st)
+				return;
+			int cur = presetWant >= 0 ? presetWant : std::max(0, h->hostPresetCurrent());
+			presetWant = clamp(cur + st, 0, n - 1);
+			presetAt = system::getTime();
 			return;
+		}
 		if (cc == CC_SHIFT) {
 			shift = on;
 			return;
 		}
+		bool modPads = mp->padMode.load() == PM_MOD;
 		if (!on) {
-			if (cc >= CC_LOWER && cc < CC_LOWER + 8 && mp->padMode.load() >= 0)
+			if (cc >= CC_LOWER && cc < CC_LOWER + 8 && mp->padMode.load() >= 0 && !modPads)
 				pushbus::bus().push(0xB0, (uint8_t) (91 + cc - CC_LOWER), 0);
 			release(cc);
 			return;
@@ -819,7 +1006,7 @@ struct MapPushWidget : ModuleWidget {
 			case CC_PAGEL: setPage((pg + NUM_PAGES - 1) % NUM_PAGES); return;
 			case CC_PAGER: setPage((pg + 1) % NUM_PAGES); return;
 		}
-		// above the display: the page's buttons (SHIFT: the page)
+		// above the display: the page's buttons (SHIFT: pages 1-8)
 		if (cc >= CC_UPPER && cc < CC_UPPER + 8) {
 			int b = cc - CC_UPPER;
 			if (shift) {
@@ -829,18 +1016,15 @@ struct MapPushWidget : ModuleWidget {
 			Btn x = btnOf(pg, b);
 			switch (x.kind) {
 				case BT_HOLD: press(cc, modId[x.mod], x.param); break;
-				case BT_TOGGLE:
-					if (Module* m = mod(x.mod))
-						if (x.param < (int) m->params.size())
-							m->params[x.param].setValue(m->params[x.param].getValue() > 0.5f ? 0.f : 1.f);
-					break;
+				case BT_TOGGLE: toggleParam(x.mod, x.param); break;
 				case BT_GRID:
 					if (kistegrid::Host* kh = kistegrid::Registry::get().first()) {
 						kh->push(x.param, 127);
 						kh->push(x.param, 0);
 					}
 					break;
-				case BT_LAYER: mp->layer = x.param; break;
+				case BT_LAYER: mp->lay.page[pg] = (int8_t) x.param; break;
+				case BT_CYCLE: cycle(pg, x.param); break;
 				case BT_NEWSET:
 					if (Module* m = mod(x.mod))
 						if (engine::ParamQuantity* pq = m->paramQuantities[x.param])
@@ -850,24 +1034,52 @@ struct MapPushWidget : ModuleWidget {
 			}
 			return;
 		}
-		// under the display: the Mini's top row (a Mini page on the pads)
+		// under the display: the Mini's top row (a Mini page on the pads), or the module page's buttons
 		if (cc >= CC_LOWER && cc < CC_LOWER + 8) {
-			if (mp->padMode.load() >= 0)
-				pushbus::bus().push(0xB0, (uint8_t) (91 + cc - CC_LOWER), 127);
+			int k = cc - CC_LOWER;
+			if (modPads) {
+				int mpg = mp->padModPg.load();
+				if (mpg == PG_SCHLAG) {
+					if (k == 0)
+						press(cc, modId[M_SCHLAG], S_RNDALL);
+					else if (k == 1)
+						press(cc, modId[M_SCHLAG], S_UNDO);
+				} else if (mpg == PG_SPLIT) {
+					if (k == 0) {
+						if (Module* m = mod(M_SPLIT))
+							if (engine::ParamQuantity* pq = m->paramQuantities[P_SET])
+								pq->setValue(std::floor(random::uniform() * pq->getMaxValue()));
+					} else if (k == 1)
+						press(cc, modId[M_SPLIT], P_UNDO);
+					else if (k == 2)
+						toggleParam(M_SPLIT, P_MODE);
+					else if (k == 3)
+						press(cc, modId[M_SPLIT], P_SAVE);
+				}
+			} else if (mp->padMode.load() >= 0)
+				pushbus::bus().push(0xB0, (uint8_t) (91 + k), 127);
 			return;
 		}
-		// the scene column (1/4 top … 1/32t bottom): the pads' page; 17 Dec 2026: the display follows
-		// (START, SPUREN -> MIX; CHOPS -> CHOP; BREAK, KISTE -> theirs; STEPS, SONG: the page stays)
+		// the scene column (1/4 top … 1/32t bottom): the pads' page; the display follows (START, SPUREN -> MIX;
+		// CHOPS -> CHOP; BREAK, KISTE -> theirs; STEPS, SONG: the page stays). SHIFT: pages 9-16 (Bastian 17 Dec 2026)
 		if (cc >= CC_SCENE && cc < CC_SCENE + 8) {
 			int k = cc - CC_SCENE;
+			if (shift) {
+				if (8 + k < NUM_PAGES)
+					setPage(8 + k);
+				return;
+			}
 			if (k < 5)
 				padTo(k);
 			else if (k == 5)
 				mp->padMode = -1;
 			else if (k == 6)
 				padTo(PM_START);
-			else
+			else { // 1/32t: the module page of the encoder page (if it has one)
+				if (hasModPads(pg))
+					modPadsOf(pg);
 				return;
+			}
 			int pm = mp->padMode.load();
 			if (pm == PM_START || pm == PM_SPUREN)
 				mp->page = PG_MIX;
@@ -880,6 +1092,15 @@ struct MapPushWidget : ModuleWidget {
 			return;
 		}
 	}
+	/** SCHLAG / SPLITTER: track t's layer goes on (the button above it, or its pad EBENE). */
+	void cycle(int pg, int t) {
+		if (t < 0 || t > 7)
+			return;
+		if (pg == PG_SCHLAG)
+			mp->lay.drum[t] = (int8_t) ((mp->lay.drum[t] + 1) % SCHLAG_LAYERS);
+		else if (pg == PG_SPLIT)
+			mp->lay.voice[t] = (int8_t) ((mp->lay.voice[t] + 1) % SPLIT_LAYERS);
+	}
 	/** The pads to a Mini page through MAP-X (mode: the steps' mode, 0 DRUMS). */
 	void padTo(int k, int mode = -1) {
 		mp->miniPage = k;
@@ -888,26 +1109,208 @@ struct MapPushWidget : ModuleWidget {
 		if (mode >= 0)
 			pushbus::bus().reqMode = mode;
 	}
-	/** 17 Dec 2026 (Bastian): the pads follow the page (MIX, STIL: START; SCHLAG, SPLITTER: the steps in DRUMS; CHOP:
-	 *  the chops; BREAK, KISTE: theirs; BEBEN: they stay). */
+	void modPadsOf(int pg) {
+		mp->padModPg = pg;
+		mp->padMode = PM_MOD;
+	}
+	/** 17 Dec 2026 (Bastian): the pads follow the page (MIX, STIL: START; CHOP: the chops; BREAK, KISTE: theirs;
+	 *  SCHLAG, SPLITTER, BEBEN, FUNKE, SCHMELZ: their own pad page; HIRN: they stay). */
 	void setPage(int p) {
 		mp->page = p;
+		acc[CC_MASTER] = 0;
+		presetWant = -1;
 		switch (p) {
 			case PG_MIX:
 			case PG_STIL: padTo(PM_START); break;
-			case PG_SCHLAG:
-			case PG_SPLIT: padTo(PM_STEPS, 0); break;
 			case PG_CHOP: mp->padMode = -1; break;
 			case PG_BREAK: padTo(PM_BREAK); break;
 			case PG_KISTE: padTo(PM_KISTE); break;
+			default:
+				if (hasModPads(p))
+					modPadsOf(p);
+				break;
+		}
+	}
+
+	// ---- the module pad pages (17 Dec 2026, sketches Project-2501 entwuerfe/push2/push2_*_padseite.png): r 0 the
+	// bottom row, c the column
+	void onPad(int n, int vel) {
+		int r = n / 8, c = n % 8, pg = mp->padModPg.load();
+		if (!vel)
+			return;
+		switch (pg) {
+			case PG_SCHLAG:
+				if (r == 0) {
+					if (Module* m = mod(M_SCHLAG))
+						pushpeek::schlagHit(m, c, vel / 127.f);
+				} else if (r == 1)
+					toggleParam(M_SCHLAG, S_MUTE + c);
+				else if (r == 2)
+					toggleParam(M_SCHLAG, S_SOLO + c);
+				else if (r == 3 || r == 4) {
+					if (Module* m = mod(M_SCHLAG))
+						pushpeek::schlagSample(m, c, r == 3 ? -1 : 1);
+				} else if (r == 5) {
+					press(-1000 - c, modId[M_SCHLAG], S_BASIC + c);
+					release(-1000 - c);
+				} else if (r == 7)
+					cycle(PG_SCHLAG, c);
+				break;
+			case PG_SPLIT:
+				if (r == 0) {
+					if (Module* m = mod(M_SPLIT))
+						pushpeek::splitterHit(m, c, vel / 127.f);
+				} else if (r == 1)
+					toggleParam(M_SPLIT, P_LOCK + c);
+				else if (r == 2) {
+					if (Module* m = mod(M_SPLIT))
+						pushpeek::splitterNew(m, c);
+				} else if (r == 3 || r == 4) {
+					if (Module* m = mod(M_SPLIT))
+						if (engine::ParamQuantity* pq = m->paramQuantities[P_SEED + c])
+							pq->setValue(clamp(std::round(pq->getValue()) + (r == 3 ? -1.f : 1.f), pq->getMinValue(), pq->getMaxValue()));
+				} else if (r == 7)
+					cycle(PG_SPLIT, c);
+				break;
+			case PG_BEBEN: {
+				using namespace beben;
+				if (r == 7) { // SUB: the models, OKT - +
+					if (c < NUM_SUB)
+						setParam(M_BEBEN, SUB_MODEL, (float) c);
+					else if (c == 6 || c == 7) {
+						if (Module* m = mod(M_BEBEN))
+							if (engine::ParamQuantity* pq = m->paramQuantities[SUB_OCT])
+								pq->setValue(clamp(std::round(pq->getValue()) + (c == 6 ? -1.f : 1.f), pq->getMinValue(), pq->getMaxValue()));
+					}
+				} else if (r == 6) {
+					if (c < NUM_BODY)
+						setParam(M_BEBEN, BODY_MODEL, (float) c);
+					else
+						stepParam(M_BEBEN, BODY_OCT, 1);
+				} else if (r == 5) {
+					if (c < NUM_TOP)
+						setParam(M_BEBEN, TOP_MODEL, (float) c);
+					else if (c == 7)
+						stepParam(M_BEBEN, TOP_OCT, 1);
+				} else if (r == 4)
+					setParam(M_BEBEN, FTYPE, (float) c);
+				else if (r == 3) {
+					if (c < 4)
+						toggleParam(M_BEBEN, FX_ON + c);
+					else
+						stepParam(M_BEBEN, FX_EFFECT + c - 4, 1);
+				} else if (r == 2) {
+					if (c < 3)
+						setParam(M_BEBEN, VMODE, (float) c);
+					else if (c == 4)
+						toggleParam(M_BEBEN, LFO_SYNC);
+					else if (c == 5)
+						stepParam(M_BEBEN, LFO_DEST, 1);
+				}
+				break;
+			}
+			case PG_FUNKE:
+				if (r == 7)
+					setParam(M_FUNKE, F_MODEL, (float) c);
+				else if (r == 6)
+					setParam(M_FUNKE, F_FTYPE, (float) c);
+				else if (r == 5 && c < 3)
+					setParam(M_FUNKE, F_VMODE, (float) c);
+				else if (r == 4 && c < 4)
+					setParam(M_FUNKE, F_EDIV, (float) c);
+				break;
+			case PG_SCHMELZ:
+				if (r == 7)
+					setParam(M_SCHMELZ, W_REG, c / 7.f);
+				else if (r == 6 && c < 5)
+					setParam(M_SCHMELZ, W_SOUND, c / 4.f);
+				else if (r == 5 && c < 3)
+					setParam(M_SCHMELZ, W_OCT, (float) c);
+				else if (r == 4 && c < 4)
+					setParam(M_SCHMELZ, W_ENS, (float) c);
+				else if (r == 3 && c == 0)
+					stepParam(M_SCHMELZ, W_SPLIT, 1);
+				else if (r == 3 && c == 7)
+					toggleParam(M_SCHMELZ, W_HOLD);
+				break;
 			default: break;
 		}
+	}
+	/** A module pad page's light for pad (r, c) (Novation's palette: base bright, base + 2 dim, 0 off). */
+	uint8_t modPadLight(int pg, int r, int c) {
+		auto sel = [](uint8_t base, bool on) { return on ? base : (uint8_t) (base + 2); };
+		static const uint8_t DCOL[8] = {5, 9, 37, 45, 13, 21, 49, 57};
+		auto is = [&](int md, int param, float v) { return std::fabs(getParam(md, param) - v) < 0.01f; };
+		switch (pg) {
+			case PG_SCHLAG:
+				switch (r) {
+					case 0: return DCOL[c];
+					case 1: return sel(5, getParam(M_SCHLAG, S_MUTE + c) > 0.5f);
+					case 2: return sel(45, getParam(M_SCHLAG, S_SOLO + c) > 0.5f);
+					case 3:
+					case 4: return 37 + 2;
+					case 5: return 13 + 2;
+					case 7: return sel(49, mp->lay.drum[c] != 0);
+					default: return 0;
+				}
+			case PG_SPLIT:
+				switch (r) {
+					case 0: return DCOL[c];
+					case 1: return sel(13, getParam(M_SPLIT, P_LOCK + c) > 0.5f);
+					case 2: return 9 + 2;
+					case 3:
+					case 4: return 37 + 2;
+					case 7: return sel(45, mp->lay.voice[c] != 0);
+					default: return 0;
+				}
+			case PG_BEBEN: {
+				using namespace beben;
+				if (r == 7)
+					return c < NUM_SUB ? sel(21, is(M_BEBEN, SUB_MODEL, (float) c)) : (c >= 6 ? 21 + 2 : 0);
+				if (r == 6)
+					return c < NUM_BODY ? sel(37, is(M_BEBEN, BODY_MODEL, (float) c)) : 37 + 2;
+				if (r == 5)
+					return c < NUM_TOP ? sel(41, is(M_BEBEN, TOP_MODEL, (float) c)) : (c == 7 ? 41 + 2 : 0);
+				if (r == 4)
+					return sel(13, is(M_BEBEN, FTYPE, (float) c));
+				if (r == 3)
+					return c < 4 ? sel(9, getParam(M_BEBEN, FX_ON + c) > 0.5f) : 9 + 2;
+				if (r == 2)
+					return c < 3 ? sel(49, is(M_BEBEN, VMODE, (float) c)) : c == 4 ? sel(49, getParam(M_BEBEN, LFO_SYNC) > 0.5f) : c == 5 ? 49 + 2 : 0;
+				return 0;
+			}
+			case PG_FUNKE:
+				if (r == 7)
+					return sel(37, is(M_FUNKE, F_MODEL, (float) c));
+				if (r == 6)
+					return sel(13, is(M_FUNKE, F_FTYPE, (float) c));
+				if (r == 5)
+					return c < 3 ? sel(49, is(M_FUNKE, F_VMODE, (float) c)) : 0;
+				if (r == 4)
+					return c < 4 ? sel(9, is(M_FUNKE, F_EDIV, (float) c)) : 0;
+				return 0;
+			case PG_SCHMELZ:
+				if (r == 7)
+					return sel(57, (int) std::lround(getParam(M_SCHMELZ, W_REG) * 7.f) == c);
+				if (r == 6)
+					return c < 5 ? sel(45, (int) std::lround(getParam(M_SCHMELZ, W_SOUND) * 4.f) == c) : 0;
+				if (r == 5)
+					return c < 3 ? sel(13, is(M_SCHMELZ, W_OCT, (float) c)) : 0;
+				if (r == 4)
+					return c < 4 ? sel(37, is(M_SCHMELZ, W_ENS, (float) c)) : 0;
+				if (r == 3)
+					return c == 0 ? 49 + 2 : c == 7 ? sel(49, getParam(M_SCHMELZ, W_HOLD) > 0.5f) : 0;
+				return 0;
+		}
+		return 0;
 	}
 
 	// ---- lights
 	void lights() {
 		GenraChop* g = dynamic_cast<GenraChop*>(mod(M_CHOP));
 		int pm = mp->padMode.load();
+		bool modPads = pm == PM_MOD;
+		int mpg = mp->padModPg.load();
 		pushbus::Bus& bus = pushbus::bus();
 		// pads
 		const ChopSet* cs = g ? g->uiChops.load() : nullptr;
@@ -916,7 +1319,9 @@ struct MapPushWidget : ModuleWidget {
 		for (int n = 0; n < 64; n++) {
 			int r = n / 8, c = n % 8;
 			uint8_t v;
-			if (pm >= 0)
+			if (modPads)
+				v = modPadLight(mpg, r, c);
+			else if (pm >= 0)
 				v = bus.led[0][11 + 10 * r + c].load();
 			else {
 				int bank = (r < 4 ? 0 : 2) + (c < 4 ? 0 : 1);
@@ -925,22 +1330,38 @@ struct MapPushWidget : ModuleWidget {
 			}
 			led(0, PAD0 + n, v);
 		}
-		// under the display: the Mini's top row
-		for (int k = 0; k < 8; k++)
-			led(1, CC_LOWER + k, pm >= 0 ? bus.led[1][91 + k].load() : 0);
-		// the scene column: the pads' page
+		// under the display: the Mini's top row, or the module page's buttons
 		for (int k = 0; k < 8; k++) {
 			uint8_t v = 0;
-			if (k < 5)
+			if (modPads) {
+				if (mpg == PG_SCHLAG)
+					v = k == 0 ? 49 : k == 1 ? 3 : 0;
+				else if (mpg == PG_SPLIT)
+					v = k == 0 ? 41 : k == 1 ? 3 : k == 2 ? (getParam(M_SPLIT, P_MODE) > 0.5f ? 9 : 11) : k == 3 ? 21 : 0;
+				for (auto& h : held)
+					if (h.first == CC_LOWER + k)
+						v = 3;
+			} else if (pm >= 0)
+				v = bus.led[1][91 + k].load();
+			led(1, CC_LOWER + k, v);
+		}
+		// the scene column: the pads' page (SHIFT: pages 9-16)
+		int pg = mp->page.load();
+		for (int k = 0; k < 8; k++) {
+			uint8_t v = 0;
+			if (shift)
+				v = 8 + k < NUM_PAGES ? (8 + k == pg ? 3 : PAGE_LED[8 + k]) : 0;
+			else if (k < 5)
 				v = pm == k ? 37 : 39;
 			else if (k == 5)
 				v = pm < 0 ? 13 : 15;
 			else if (k == 6)
 				v = pm == PM_START ? 9 : 11;
+			else
+				v = hasModPads(pg) ? (modPads && mpg == pg ? PAGE_LED[pg] : (uint8_t) (PAGE_LED[pg] + 2)) : 0;
 			led(1, CC_SCENE + k, v);
 		}
-		// above the display: the page's buttons
-		int pg = mp->page.load();
+		// above the display: the page's buttons (SHIFT: pages 1-8)
 		for (int b = 0; b < 8; b++) {
 			uint8_t v = 0;
 			if (shift)
@@ -948,7 +1369,9 @@ struct MapPushWidget : ModuleWidget {
 			else {
 				Btn x = btnOf(pg, b);
 				if (x.kind == BT_LAYER)
-					v = mp->layer == x.param ? 49 : 51;
+					v = mp->lay.page[pg] == x.param ? PAGE_LED[pg] : (uint8_t) (PAGE_LED[pg] + 2);
+				else if (x.kind == BT_CYCLE)
+					v = (pg == PG_SCHLAG ? mp->lay.drum[b] : mp->lay.voice[b]) != 0 ? PAGE_LED[pg] : (uint8_t) (PAGE_LED[pg] + 2);
 				else if (x.kind != BT_NONE)
 					v = PAGE_LED[pg] + 2;
 				for (auto& h : held)
@@ -957,11 +1380,15 @@ struct MapPushWidget : ModuleWidget {
 			}
 			led(1, CC_UPPER + b, v);
 		}
-		// white buttons: lit when there is something behind them
+		// the white buttons: 17 Dec 2026 (Bastian) all lit, dim; brighter where they do something
+		static const uint8_t WHITE[] = {3, 9, 28, 30, 31, 35, 44, 45, 46, 47, 48, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
+		                                60, 61, 88, 89, 90, 110, 111, 112, 113, 116, 117, 118}; // (not the ones lit below)
+		for (uint8_t w : WHITE)
+			led(1, w, 8);
 		bool run = g && g->lights.size() > 0 && g->lights[0].getBrightness() > 0.5f;
-		led(1, CC_PLAY, run ? 127 : 20);
-		led(1, CC_STOP, 20);
-		led(1, CC_REC, 20);
+		led(1, CC_PLAY, run ? 127 : 30);
+		led(1, CC_STOP, 30);
+		led(1, CC_REC, 30);
 		led(1, CC_UNDO, 40);
 		led(1, CC_NEW, 40);
 		led(1, CC_PAGEL, 60);
@@ -990,26 +1417,41 @@ struct MapPushWidget : ModuleWidget {
 		std::string u = pq->getUnit();
 		return s + u;
 	}
+	/** A knob's function: its label's last word ("KICK tune" -> TUNE). */
+	std::string labelOf(int md, int param) {
+		Module* m = mod(md);
+		if (!m || param < 0 || param >= (int) m->params.size() || !m->paramQuantities[param])
+			return "";
+		std::string l = m->paramQuantities[param]->getLabel();
+		size_t sp = l.rfind(' ');
+		return string::uppercase(sp != std::string::npos ? l.substr(sp + 1) : l);
+	}
+	/** SCHLAG / SPLITTER: the name of track t's layer. */
+	std::string layerName(int pg, int t) {
+		if (pg == PG_SCHLAG) {
+			int l = mp->lay.drum[t];
+			if (l == 4)
+				return "RANDOM";
+			if (l == 5)
+				return "SAMPLE";
+			std::string n = labelOf(M_SCHLAG, S_K + t * 4 + l);
+			return n.empty() ? string::f("K%d", l + 1) : n;
+		}
+		std::string n = labelOf(M_SPLIT, P_K + t * 4 + mp->lay.voice[t]);
+		return n.empty() ? string::f("K%d", mp->lay.voice[t] + 1) : n;
+	}
 	std::string encName(const Enc& e, int i) {
-		if (e.name && mp->page.load() != PG_SCHLAG && mp->page.load() != PG_SPLIT)
-			return e.name;
 		int pg = mp->page.load();
 		if (pg == PG_MIX)
 			return std::string(TR[i % 4]) + (i < 4 ? " DENS" : " MODE");
+		if (pg == PG_SCHLAG || pg == PG_SPLIT)
+			return layerName(pg, i);
+		if (e.name)
+			return e.name;
 		Module* m = mod(e.mod);
-		if (m && e.param >= 0 && e.param < (int) m->params.size() && m->paramQuantities[e.param]) {
-			if (pg == PG_SCHLAG || pg == PG_SPLIT) {
-				// the knob's function (its label, after the drum's name)
-				std::string l = m->paramQuantities[e.param]->getLabel();
-				size_t sp = l.rfind(' ');
-				if (mp->layer == 1 && pg == PG_SCHLAG)
-					return "RANDOM";
-				if (mp->layer == 2 && pg == PG_SCHLAG)
-					return "SAMPLE";
-				return sp != std::string::npos ? string::uppercase(l.substr(sp + 1)) : string::uppercase(l);
-			}
-		}
-		return e.name ? e.name : "";
+		if (m && e.param >= 0 && e.param < (int) m->params.size() && m->paramQuantities[e.param])
+			return string::uppercase(m->paramQuantities[e.param]->getLabel());
+		return "";
 	}
 	float frac(const Enc& e) {
 		Module* m = mod(e.mod);
@@ -1059,9 +1501,13 @@ struct MapPushWidget : ModuleWidget {
 				Btn x = btnOf(pg, b);
 				if (pg == PG_MIX)
 					s = std::string(TR[b % 4]) + (b < 4 ? " NEW" : " CLEAR");
-				else if (x.name)
+				else if (x.kind == BT_CYCLE) {
+					s = std::string(DRUM[b]) + " · " + layerName(pg, b);
+					act = (pg == PG_SCHLAG ? mp->lay.drum[b] : mp->lay.voice[b]) != 0;
+				} else if (x.name)
 					s = x.name;
-				act = x.kind == BT_LAYER && mp->layer == x.param;
+				if (x.kind == BT_LAYER)
+					act = mp->lay.page[pg] == x.param;
 				for (auto& h : held)
 					if (h.first == CC_UPPER + b)
 						act = true;
@@ -1069,7 +1515,7 @@ struct MapPushWidget : ModuleWidget {
 			if (s.empty())
 				continue;
 			frame(vg, cw * b + 6, 3, cw - 12, 19, act ? C : FRB, 9.5f);
-			txt(vg, cw * b + cw / 2, 16.5f, s, 12, act ? C : (shift ? DIM : TXT));
+			txt(vg, cw * b + cw / 2, 16.5f, s, s.size() > 13 ? 10.5f : 12.f, act ? C : (shift ? DIM : TXT));
 		}
 		// the picture (y 26 .. 96)
 		float py = 26, ph = 66;
@@ -1118,39 +1564,65 @@ struct MapPushWidget : ModuleWidget {
 					fill(vg, 14 + (DW - 28) * p.pos, wy, 2, wh, nvgRGB(0xff, 0xff, 0xff));
 			} else
 				txt(vg, DW / 2, py + ph / 2 + 6, pg == PG_BREAK ? "NO BREAK IN THE RACK" : "NO KISTE IN THE RACK", 18, DIM);
-		} else if (pg == PG_BEBEN) {
+		} else if (pg == PG_BEBEN || pg == PG_FUNKE || pg == PG_SCHMELZ || pg == PG_HIRN) {
+			// 17 Dec 2026 (sketches push2_beben_display_ebenen.png, push2_funke_seite.png, push2_schmelz_seite.png): on the
+			// left the preset (MASTER chooses it) or HIRN's state, on the right the layer's values as bars, an envelope as
+			// its shape
 			frame(vg, 6, 27, DW - 12, 70, FR);
-			Module* m = mod(M_BEBEN);
-			if (m) {
-				static const char* const L[3] = {"SUB", "BODY", "TOP"};
-				static const int P[3] = {beben::SUB_LEVEL, beben::BODY_LEVEL, beben::TOP_LEVEL};
-				for (int k = 0; k < 3; k++) {
-					float y = py + 6 + k * 20;
-					txt(vg, 12, y + 12, L[k], 13, C, NVG_ALIGN_LEFT);
-					fill(vg, 70, y + 2, 230, 12, LINE, 3);
-					fill(vg, 70, y + 2, 230 * clamp(m->params[P[k]].getValue(), 0.f, 1.f), 12, C, 3);
+			Module* m = mod(pg == PG_BEBEN ? M_BEBEN : pg == PG_FUNKE ? M_FUNKE : pg == PG_SCHMELZ ? M_SCHMELZ : M_HIRN);
+			if (!m)
+				txt(vg, DW / 2, 66, std::string("NO ") + PAGE_NAME[pg] + " IN THE RACK", 18, DIM);
+			else {
+				fill(vg, 14, 33, 220, 58, nvgRGB(0x0d, 0x11, 0x14), 5);
+				frame(vg, 14, 33, 220, 58, C, 5);
+				if (pg == PG_HIRN) {
+					txt(vg, 26, 50, "HIRN", 10, DIM, NVG_ALIGN_LEFT);
+					txt(vg, 26, 74, m->params[H_LEARN].getValue() > 0.5f ? "LEARNING" : "LEARN OFF", 18, TXT, NVG_ALIGN_LEFT, 0.3f);
+					txt(vg, 26, 86, "SUGGEST · LIKE · SKIP ABOVE", 9.5f, DIM, NVG_ALIGN_LEFT);
+				} else {
+					follow::Host* h = presetHost(pg);
+					int n = h ? h->hostPresetCount() : 0, cur = h ? h->hostPresetCurrent() : -1;
+					int show = presetWant >= 0 ? presetWant : cur;
+					char nm[64] = "", st[64] = "";
+					if (h && show >= 0 && show < n)
+						h->hostPresetInfo(show, nm, sizeof(nm), st, sizeof(st));
+					txt(vg, 26, 50, presetWant >= 0 ? "PRESET  (LOADS WHEN IT RESTS)" : "PRESET  ◀ MASTER ▶", 10, DIM, NVG_ALIGN_LEFT);
+					txt(vg, 26, 74, fit(string::uppercase(show >= 0 ? string::f("%02d · %s", show + 1, nm) : std::string("—")), 17), 17,
+					    presetWant >= 0 ? C : TXT, NVG_ALIGN_LEFT, 0.3f);
+					txt(vg, 26, 86, fit(string::uppercase(string::f("OF %d%s%s", n, st[0] ? " · " : "", st)), 30), 9.5f, DIM, NVG_ALIGN_LEFT);
 				}
-				// the filter: its curve from CUTOFF and RESO
-				float fx = 330, fw = 620, cut = m->paramQuantities[beben::CUTOFF] ? m->paramQuantities[beben::CUTOFF]->getScaledValue() : 0.5f;
-				float res = m->paramQuantities[beben::RES] ? m->paramQuantities[beben::RES]->getScaledValue() : 0.f;
-				nvgBeginPath(vg);
-				for (int i = 0; i <= 120; i++) {
-					float f = i / 120.f, x = f / std::max(0.05f, cut);
-					float q = 0.5f + 4.f * res;
-					float gn = 1.f / std::sqrt((1 - x * x) * (1 - x * x) + (x / q) * (x / q));
-					gn = std::min(gn, 3.f);
-					float y = py + ph - 4 - (ph - 10) * gn / 3.f;
-					if (i == 0)
-						nvgMoveTo(vg, fx + fw * f, y);
-					else
-						nvgLineTo(vg, fx + fw * f, y);
+				// the layer: an envelope (BEBEN AMP / FLT ENV, FUNKE HÜLLE) as its shape, else the 8 values as bars
+				int lay = mp->lay.page[pg];
+				bool env = (pg == PG_BEBEN && (lay == 2 || lay == 3)) || (pg == PG_FUNKE && lay == 2);
+				float x0 = 256, w0 = DW - 270, y0 = 38, h0 = 50;
+				if (env) {
+					Enc ea = encOf(pg, 0, mp->lay), ed = encOf(pg, 1, mp->lay), es = encOf(pg, 2, mp->lay), er = encOf(pg, 3, mp->lay);
+					float A = 0.05f + 0.2f * frac(ea), D = 0.05f + 0.25f * frac(ed), S = frac(es), R = 0.05f + 0.3f * frac(er);
+					float hold = std::max(0.05f, 1.f - A - D - R);
+					float xs[5] = {x0, x0 + w0 * A, x0 + w0 * (A + D), x0 + w0 * (A + D + hold), x0 + w0 * (A + D + hold + R)};
+					float ys[5] = {y0 + h0, y0, y0 + h0 * (1 - S), y0 + h0 * (1 - S), y0 + h0};
+					nvgBeginPath(vg);
+					nvgMoveTo(vg, xs[0], ys[0]);
+					for (int k = 1; k < 5; k++)
+						nvgLineTo(vg, std::min(xs[k], x0 + w0), ys[k]);
+					nvgClosePath(vg);
+					(nvgFillColor)(vg, nvgRGBAf(C.r, C.g, C.b, 0.15f));
+					nvgFill(vg);
+					(nvgStrokeColor)(vg, C);
+					nvgStrokeWidth(vg, 2.5f);
+					nvgStroke(vg);
+				} else {
+					float bw = w0 / 8.f;
+					for (int i = 0; i < 8; i++) {
+						Enc e = encOf(pg, i, mp->lay);
+						if (e.kind == T_NONE)
+							continue;
+						float v = frac(e), bx = x0 + bw * i + bw * 0.3f, ww = bw * 0.4f;
+						fill(vg, bx, y0, ww, h0, LINE, 3);
+						fill(vg, bx, y0 + h0 * (1 - v), ww, h0 * v, C, 3);
+					}
 				}
-				(nvgStrokeColor)(vg, C);
-				nvgStrokeWidth(vg, 2.5f);
-				nvgStroke(vg);
-				txt(vg, fx + fw / 2, py + ph - 1, "FILTER (CUTOFF · RESO)", 10, DIM);
-			} else
-				txt(vg, DW / 2, py + ph / 2 + 6, "NO BEBEN IN THE RACK", 18, DIM);
+			}
 		} else if (cols) {
 			Module* m = mod(pg == PG_SCHLAG ? M_SCHLAG : M_SPLIT);
 			if (!m)
@@ -1200,10 +1672,10 @@ struct MapPushWidget : ModuleWidget {
 				}
 				frame(vg, x - 2, y - 2, w + 4, h + 4, FR, 4.f);
 			}
-		} else { // MIX, STIL: a frame with a large ring per knob; the fields side by side in one frame
+		} else if (pg == PG_MIX || pg == PG_STIL) { // a frame with a large ring per knob; the fields side by side in one frame
 			int i = 0;
 			while (i < 8) {
-				Enc e = encOf(pg, i, mp->layer);
+				Enc e = encOf(pg, i, mp->lay);
 				if (e.kind == T_KNOB) {
 					frame(vg, cw * i + 8, 28, cw - 16, 67, FR);
 					float v = frac(e);
@@ -1214,8 +1686,8 @@ struct MapPushWidget : ModuleWidget {
 				}
 				int j = i;
 				std::string names;
-				while (j < 8 && encOf(pg, j, mp->layer).kind == T_FIELD) {
-					Enc f = encOf(pg, j, mp->layer);
+				while (j < 8 && encOf(pg, j, mp->lay).kind == T_FIELD) {
+					Enc f = encOf(pg, j, mp->lay);
 					std::string n = pg == PG_MIX ? std::string(TR[j % 4]) : string::uppercase(encName(f, j));
 					names += (names.empty() ? "" : " · ") + n;
 					j++;
@@ -1234,7 +1706,7 @@ struct MapPushWidget : ModuleWidget {
 		bool bigRings = pg == PG_MIX || pg == PG_STIL;
 		bool touched = system::getTime() - touchAt < 1.5;
 		for (int i = 0; i < 8; i++) {
-			Enc e = encOf(pg, i, mp->layer);
+			Enc e = encOf(pg, i, mp->lay);
 			if (e.kind == T_NONE)
 				continue;
 			float x = cw * i + 6, cx = cw * i + cw / 2;
@@ -1256,7 +1728,8 @@ struct MapPushWidget : ModuleWidget {
 		// the foot line: the pages
 		int pm = mp->padMode.load();
 		std::string foot = std::string(PAGE_NAME[pg]) + "  ·  PADS " +
-		                   (pm < 0 ? "CHOP" : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]) + (pg == PG_SCHLAG ? std::string("  ·  EBENE ") + std::to_string(mp->layer + 1) : "");
+		                   (pm < 0 ? "CHOP" : pm == PM_MOD ? PAGE_NAME[mp->padModPg.load()] : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]) +
+		                   (layerCount(pg) ? std::string("  ·  ") + btnOf(pg, mp->lay.page[pg]).name : std::string(""));
 		txt(vg, 10, 157.5f, foot, 9, DIM, NVG_ALIGN_LEFT, 0.8f);
 		GenraChop* g = dynamic_cast<GenraChop*>(mod(M_CHOP));
 		if (g && g->paramQuantities.size() > C_SWING) {
@@ -1323,8 +1796,16 @@ struct MapPushWidget : ModuleWidget {
 			int st = v & 0xff, d1 = (v >> 8) & 0x7f, d2 = (v >> 16) & 0x7f;
 			if ((st >> 4) == 0xb)
 				onCc(d1, d2);
+			else if ((st >> 4) == 0x9 || (st >> 4) == 0x8)
+				onPad(d1, (st >> 4) == 0x9 ? d2 : 0);
 		}
 		releaseStep();
+		if (presetWant >= 0 && now - presetAt > 0.3) {
+			if (follow::Host* h = presetHost(mp->page.load()))
+				if (presetWant < h->hostPresetCount() && presetWant != h->hostPresetCurrent())
+					h->hostPresetLoad(presetWant);
+			presetWant = -1;
+		}
 		if (mp->out.getDeviceId() >= 0)
 			lights();
 		if (now - lastFrame >= 1.0 / 30.0) {
@@ -1369,7 +1850,7 @@ struct MapPushWidget : ModuleWidget {
 			line(2, us == 2 ? "DISPLAY USB  OK" : us < 0 ? "DISPLAY  (WINDOWS ONLY)" : "DISPLAY  LOOKING …", us == 2 ? T : D);
 			line(3, std::string("REGLER  ") + std::to_string(mp->page.load() + 1) + " " + PAGE_NAME[mp->page.load()], T);
 			int pm = mp->padMode.load();
-			line(4, std::string("PADS  ") + (pm < 0 ? "CHOP" : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]), T);
+			line(4, std::string("PADS  ") + (pm < 0 ? "CHOP" : pm == PM_MOD ? PAGE_NAME[mp->padModPg.load()] : PAD_NAME[clamp(pm, 0, NUM_PAD_PAGES - 1)]), T);
 			line(5, modId[M_CHOP] >= 0 ? "GENRA CHOP  OK" : "NO GENRA CHOP", modId[M_CHOP] >= 0 ? T : D);
 			line(6, "ABLETON LIVE: CLOSE IT", D);
 		}

@@ -473,6 +473,7 @@ struct Schlag : Module, follow::Host {
 	std::atomic<int> stepPub{-1};
 	std::atomic<int> lastIdx[NT];       // the sample last played per track (-1 none)
 	std::atomic<float> hitFlash[NT];
+	std::atomic<int> pushVel[NT]; // MAP-PUSH (17 Dec 2026): a pad hit (velocity 1..127; 0: none)
 	uint32_t hitLoop[NT][MAXS];         // loopCount + 1 of the last hit on a step (0 never)
 	std::atomic<uint32_t> rndMask{0};   // RND jack: tracks to roll (UI does it)
 	// RANDOM set by the code (undo, BASIC, RND ALL, a patch, reset): the encoders do not roll on it. Anything else that
@@ -555,6 +556,7 @@ struct Schlag : Module, follow::Host {
 			bank[t] = nullptr;
 			lastIdx[t] = -1;
 			hitFlash[t] = 0.f;
+			pushVel[t] = 0;
 			for (int s = 0; s < MAXS; s++)
 				map[t][s] = -1, hitLoop[t][s] = 0;
 		}
@@ -944,6 +946,9 @@ struct Schlag : Module, follow::Host {
 			float g = inputs[TRIG_INPUT + t].getVoltage();
 			if (trigIn[t].process(g, 0.05f, 0.1f))
 				vel[t] = std::max(vel[t], clamp(g / 10.f, 0.01f, 1.f)), any = true;
+			int pv = pushVel[t].load(std::memory_order_relaxed) ? pushVel[t].exchange(0) : 0;
+			if (pv > 0)
+				vel[t] = std::max(vel[t], clamp(pv / 127.f, 0.01f, 1.f)), any = true;
 		}
 		// GENRA's DRUMS (the order is the tracks' order)
 		if (inputs[DRUMS_INPUT].isConnected()) {
@@ -2449,4 +2454,20 @@ bool pushpeek::schlagTrack(rack::engine::Module* mm, int t, float peaks[64], std
 	if (dot != std::string::npos)
 		name = name.substr(0, dot);
 	return true;
+}
+void pushpeek::schlagHit(rack::engine::Module* mm, int t, float vel) {
+	schlag::Schlag* m = dynamic_cast<schlag::Schlag*>(mm);
+	if (m && t >= 0 && t < schlag::NT)
+		m->pushVel[t] = clamp((int) std::round(vel * 127.f), 1, 127);
+}
+void pushpeek::schlagSample(rack::engine::Module* mm, int t, int dir) {
+	schlag::Schlag* m = dynamic_cast<schlag::Schlag*>(mm);
+	if (!m || t < 0 || t >= schlag::NT)
+		return;
+	schlag::Bank* b = m->bank[t].load();
+	int n = b ? b->count() : 0;
+	if (n < 2)
+		return;
+	int i = clamp(m->baseIndex(t, b) + dir, 0, n - 1);
+	m->params[schlag::Schlag::SAMPLE_PARAM + t].setValue(i / (float) (n - 1));
 }
