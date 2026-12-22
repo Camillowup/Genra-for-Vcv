@@ -1641,10 +1641,53 @@ struct ChopBreak : Module, breakgrid::Host {
 		json_object_set_new(r, "morphSeed", json_integer(morphSeed));
 		json_object_set_new(r, "cutSeed", json_integer(cutSeed));
 		json_object_set_new(r, "midi", midiIn.toJson());
+		const ChopSet* hc = uiChops.load();
+		json_object_set_new(r, "hirn", json_pack("{s:i,s:f,s:s}", "v", 1, "bpm", hc ? (double) (hc->source ? hc->source->bpm : hc->bpm) : 0.0,
+		                                         "root", hhx::sampleFolder().c_str()));
 		return r;
 	}
 	uint32_t mapCode = 0; // bumped by dataFromJson (MIDI-MAP of the buttons and fields)
+	/** CHOP 2.42: HIRN's loop ({"file": "…"}, UI thread): loaded as by hand, then its tempo read as 1/2, 1x or 2x -
+	 *  whichever is nearest to the tempo playing (170 fits at 85) - and WARP on if it is off the tempo. */
+	const ChopSet* hirnFrom = nullptr;
+	bool hirnFit = false;
+	std::string hirnPath;
+	void hirnDo(json_t* h) {
+		const char* f = json_string_value(json_object_get(h, "file"));
+		if (!f || !*f)
+			return;
+		hirnFrom = uiChops.load();
+		hirnFit = true;
+		hirnPath = f;
+		loadPath(f);
+	}
+	/** UI thread, each frame: the loop HIRN asked for has come. */
+	void hirnStep() {
+		if (!hirnFit)
+			return;
+		if (path != hirnPath) { // another loop meanwhile
+			hirnFit = false;
+			return;
+		}
+		const ChopSet* c = uiChops.load();
+		if (!c || c == hirnFrom || loader->busy)
+			return;
+		hirnFit = false;
+		float src = c->source ? c->source->bpm : c->bpm, dst = bpmNow();
+		if (src < 20.f || dst < 20.f)
+			return;
+		float best = 1.f;
+		for (float m : {0.5f, 2.f})
+			if (std::fabs(std::log2(src * m / dst)) < std::fabs(std::log2(src * best / dst)))
+				best = m;
+		warpMul = slotMul[cur] = best;
+		if (std::fabs(src * best / dst - 1.f) > 0.005f && !slotSlice[cur])
+			warpOn = true;
+		rewarp();
+	}
 	void dataFromJson(json_t* r) override {
+		if (json_t* h = json_object_get(r, "hirnDo"))
+			return hirnDo(h);
 		mapCode++;
 		auto geti = [&](const char* k, int d) {
 			json_t* j = json_object_get(r, k);
@@ -3024,6 +3067,7 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				say("PRINT: waits for bar 1");
 			else if (m->printState.load() == 2 && noteTime <= 0.f)
 				say("PRINT: recording...");
+			m->hirnStep();
 			if (m->warpPending && !m->loader->busy)
 				m->rewarp();
 			// WARP follows the tempo: when it rests a moment on a new one, the break is warped again (all slots)

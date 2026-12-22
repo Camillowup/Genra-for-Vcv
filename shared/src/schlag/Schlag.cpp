@@ -535,7 +535,7 @@ struct Schlag : Module, follow::Host {
 		for (int t = 0; t < NT; t++) {
 			std::string n = TRACK_NAMES[t];
 			configParam<SampleQuantity>(SAMPLE_PARAM + t, 0.f, 1.f, 0.f, n + " sample (in the folder)");
-			configParam(RAND_PARAM + t, 0.f, 1.f, 0.f, n + " RANDOM (endless): every step of a turn rolls a sample for every step from the folder; the amount = how far from the base sample, 0 % = the base sample everywhere", " %", 0.f, 100.f);
+			configParam(RAND_PARAM + t, 0.f, 1.f, 0.f, n + " RANDOM (endless): the share of the steps that get another sample from the folder (0 % none, 50 % half, 100 % all); every step of a turn rolls anew", " %", 0.f, 100.f);
 			configButton(BASIC_PARAM + t, n + " BASIC: every step back to the base sample");
 			configSwitch(MUTE_PARAM + t, 0.f, 1.f, 0.f, n + " mute", {"Off", "On"});
 			configSwitch(SOLO_PARAM + t, 0.f, 1.f, 0.f, n + " solo", {"Off", "On"});
@@ -1249,7 +1249,9 @@ struct Schlag : Module, follow::Host {
 	}
 	/** RND ALL: every track its own random amount between 10 and 100 % and rolled with it; each press anew (10 % at
 	 * least: a track at 0 % would stay on its base sample). */
+	int hirnRolls = 0, hirnUndos = 0; // for HIRN: RND ALL pressed, UNDO pressed
 	void rollAll() {
+		hirnRolls++;
 		Snap before;
 		snapshot(before);
 		for (int t = 0; t < NT; t++)
@@ -1297,6 +1299,7 @@ struct Schlag : Module, follow::Host {
 			say("NOTHING TO UNDO");
 			return;
 		}
+		hirnUndos++;
 		Snap before;
 		snapshot(before);
 		restore(undoStack.back());
@@ -1557,10 +1560,32 @@ struct Schlag : Module, follow::Host {
 		json_object_set_new(j, "sendAuto", json_boolean(sendAuto.load()));
 		json_object_set_new(j, "version", json_integer(1));
 		fol.toJson(j);
+		json_object_set_new(j, "hirn", json_pack("{s:i,s:i,s:i,s:s}", "v", 1, "rolls", hirnRolls, "undos", hirnUndos, "root", rootDir().c_str()));
 		return j;
 	}
 	uint32_t mapCode = 0; // bumped by dataFromJson (MIDI-MAP of the kit)
+	/** CHOP 2.42: what HIRN (a plugin of its own) asks for, from its UI thread: {"tracks": [{"t": 0, "file": "…"}]} takes
+	 *  these samples (their folder becomes the track's folder), {"restore": {…}} brings back tracks as dataToJson wrote
+	 *  them (HIRN's UNDO; without "knobs" / "values" the knobs stay). */
+	void hirnDo(json_t* h) {
+		if (json_t* r = json_object_get(h, "restore")) {
+			undoStack.clear();
+			kitFromJson(r, true);
+			return;
+		}
+		json_t* ts = json_object_get(h, "tracks");
+		for (size_t i = 0; i < json_array_size(ts); i++) {
+			json_t* o = json_array_get(ts, i);
+			int t = (int) json_integer_value(json_object_get(o, "t"));
+			const char* f = json_string_value(json_object_get(o, "file"));
+			if (t >= 0 && t < NT && f && *f)
+				chooseSample(t, f);
+		}
+		say("HIRN");
+	}
 	void dataFromJson(json_t* j) override {
+		if (json_t* h = json_object_get(j, "hirnDo"))
+			return hirnDo(h);
 		mapCode++;
 		fol.fromJson(j);
 		if (!json_object_get(j, "followGenra"))

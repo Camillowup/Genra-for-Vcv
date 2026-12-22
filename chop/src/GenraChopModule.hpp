@@ -2020,7 +2020,51 @@ struct GenraChop : Module {
 		patToJson(r, pat);
 		if (song)
 			json_object_set_new(r, "song", songToJson(song)); // the SONG page (Umbau 2026)
+		int lk = 0;
+		for (int t = 0; t < 5; t++)
+			lk |= locked(t) ? 1 << t : 0;
+		json_object_set_new(r, "hirn", json_pack("{s:i,s:i,s:s}", "v", 1, "locks", lk, "root", hhx::sampleFolder().c_str()));
 		return r;
+	}
+	/** 2.42.0: what HIRN (a plugin of its own) asks for, from its UI thread: "pattern" (as patToJson) takes the parts in
+	 *  "mask" (1 drums, 2 bass, 4 melody, 8 pads, 16 chops, 32 the chords); "modes": the tracks' modes, as they were. */
+	void hirnDo(json_t* h) {
+		if (json_t* m = json_object_get(h, "modes")) {
+			set.bassMode = clamp(geti(m, "bassMode", set.bassMode), 0, NUM_BASS_MODES - 1);
+			set.melMode = clamp(geti(m, "melMode", set.melMode), 0, 3);
+			set.padMode = clamp(geti(m, "padMode", set.padMode), 0, NUM_PAD_MODES - 1);
+			set.drumMode = clamp(geti(m, "groove", set.drumMode), 0, NUM_GROOVES - 1);
+			set.chopPat = clamp(geti(m, "chopPat", set.chopPat), 0, NUM_CHOP_PATS - 1);
+		}
+		json_t* pj = json_object_get(h, "pattern");
+		if (!pj)
+			return;
+		int mask = geti(h, "mask", 0);
+		Pattern in, p;
+		patFromJson(pj, in);
+		{
+			std::lock_guard<std::mutex> lk(shareM);
+			p = shared;
+		}
+		auto settings = [&](int t) { p.lenTrack[t] = in.lenTrack[t], p.swTrack[t] = in.swTrack[t], p.edited[t] = in.edited[t]; };
+		if (mask & 1) {
+			for (int v = 0; v < DRUMS; v++) {
+				std::copy(in.drum[v], in.drum[v] + LEN, p.drum[v]);
+				p.lenDrum[v] = in.lenDrum[v], p.swDrum[v] = in.swDrum[v];
+			}
+			settings(T_DRUMS);
+		}
+		if (mask & 2)
+			std::copy(in.bass, in.bass + LEN, p.bass), settings(T_BASS);
+		if (mask & 4)
+			std::copy(in.mel, in.mel + LEN, p.mel), settings(T_MEL);
+		if (mask & 8)
+			std::copy(in.pad, in.pad + LEN, p.pad), settings(T_PAD);
+		if (mask & 16)
+			std::copy(in.chop, in.chop + LEN, p.chop), settings(T_CHOP);
+		if (mask & 32)
+			std::copy(in.bar, in.bar + BARS, p.bar);
+		putFromGrid(p);
 	}
 
 	static int geti(json_t* o, const char* k, int d) {
@@ -2035,6 +2079,8 @@ struct GenraChop : Module {
 
 	uint32_t mapCode = 0; // bumped by dataFromJson (MIDI-MAP of the buttons and fields)
 	void dataFromJson(json_t* r) override {
+		if (json_t* h = json_object_get(r, "hirnDo"))
+			return hirnDo(h);
 		mapCode++;
 		if (song) {
 			if (json_t* sj = json_object_get(r, "song"))

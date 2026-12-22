@@ -176,29 +176,37 @@ int main() {
 	rollMap(map, 5, 20, 0.f, rng);
 	for (int s = 0; s < MAXS; s++)
 		CHECK(map[s] == -1);
-	rollMap(map, 5, 20, 1.f / 19.f, rng); // ±1 around the base
-	int changed = 0;
-	for (int s = 0; s < MAXS; s++) {
-		CHECK(map[s] == -1 || map[s] == 4 || map[s] == 6);
-		changed += map[s] != -1;
-	}
-	CHECK(changed > 50 && changed < 120); // about two thirds
-	rollMap(map, 0, 20, 1.f, rng);
-	int hi = 0;
-	for (int s = 0; s < MAXS; s++) {
-		CHECK(map[s] >= -1 && map[s] < 20 && map[s] != 0);
-		hi = std::max(hi, (int) map[s]);
-	}
-	CHECK(hi > 12);
-	{ // base at the folder's start, full RANDOM: evenly over the folder, not piled up on the base (2.28.1)
-		int hits[8] = {}, N = 0;
-		for (int k = 0; k < 400; k++) {
-			rollMap(map, 0, 8, 1.f, rng);
-			for (int s = 0; s < MAXS; s++, N++)
-				hits[map[s] < 0 ? 0 : map[s]]++;
+	auto changedIn = [&](int a, int b) {
+		int c = 0;
+		for (int s = a; s < b; s++) {
+			CHECK(map[s] >= -1 && map[s] < 20 && map[s] != 5); // never the base sample itself
+			c += map[s] != -1;
 		}
-		for (int i = 0; i < 8; i++)
-			CHECK(std::fabs(hits[i] / (float) N - 0.125f) < 0.02f);
+		return c;
+	};
+	rollMap(map, 5, 20, 0.5f, rng); // half the steps, in every 16 of them
+	for (int b = 0; b < MAXS; b += 16) {
+		int c = changedIn(b, b + 16);
+		CHECK(c == 8);
+	}
+	rollMap(map, 5, 20, 0.1f, rng);
+	{
+		int c = changedIn(0, MAXS);
+		CHECK(c >= 12 && c <= 14);
+	}
+	rollMap(map, 5, 20, 1.f, rng); // all of them
+	CHECK(changedIn(0, MAXS) == MAXS);
+	{ // from the whole folder, evenly, however small the share
+		int hits[8] = {}, N = 0;
+		for (int k = 0; k < 2000; k++) {
+			rollMap(map, 0, 8, 0.25f, rng);
+			for (int s = 0; s < MAXS; s++)
+				if (map[s] >= 0)
+					hits[map[s]]++, N++;
+		}
+		CHECK(hits[0] == 0);
+		for (int i = 1; i < 8; i++)
+			CHECK(std::fabs(hits[i] / (float) N - 1.f / 7.f) < 0.01f);
 	}
 	rollMap(map, 0, 1, 1.f, rng); // one file: nothing to roll
 	for (int s = 0; s < MAXS; s++)

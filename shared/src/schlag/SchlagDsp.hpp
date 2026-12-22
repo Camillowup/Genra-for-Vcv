@@ -556,19 +556,30 @@ struct Rng {
 	int range(int a, int b) { return a + (int) (uni() * (b - a + 1)) % (b - a + 1 > 0 ? b - a + 1 : 1); }
 };
 
-/** RANDOM: a new sample for every step of a track, at most `strength` of the folder away from the base sample.
- * map: MAXS entries, -1 = the base sample. n: files in the folder. */
+/** RANDOM (CHOP 2.42, Bastian 18 Dec 2026): `strength` = the share of the steps that get another sample (0: none, 0.5:
+ * half of them, 1: all), each one from anywhere in the folder; the other steps keep the base sample. The share is kept
+ * in every 16 steps, so a short loop gets it too. map: MAXS entries, -1 = the base sample. n: files in the folder. */
 inline void rollMap(int16_t* map, int base, int n, float strength, Rng& rng) {
-	int R = (int) std::lround(std::max(0.f, std::min(1.f, strength)) * (n - 1));
-	for (int s = 0; s < MAXS; s++) {
-		if (R <= 0 || n < 2) {
-			map[s] = -1;
-			continue;
+	for (int s = 0; s < MAXS; s++)
+		map[s] = -1;
+	strength = std::max(0.f, std::min(1.f, strength));
+	if (n < 2 || strength <= 0.f)
+		return;
+	float carry = rng.uni(); // small shares: now and then a step
+	for (int b = 0; b < MAXS; b += 16) {
+		carry += 16.f * strength;
+		int k = std::min(16, (int) (carry + 1e-4f));
+		carry -= k;
+		int order[16];
+		for (int i = 0; i < 16; i++)
+			order[i] = b + i;
+		if (strength >= 1.f)
+			k = 16;
+		for (int i = 0; i < k; i++) {
+			std::swap(order[i], order[rng.range(i, 15)]);
+			int idx = rng.range(0, n - 2); // any file but the base sample
+			map[order[i]] = (int16_t) (idx >= base ? idx + 1 : idx);
 		}
-		// evenly over the range around the base that lies in the folder (cut at the ends, not piled up there)
-		int lo = std::max(0, base - R), hi = std::min(n - 1, base + R);
-		int idx = rng.range(lo, hi);
-		map[s] = idx == base ? -1 : (int16_t) idx;
 	}
 }
 

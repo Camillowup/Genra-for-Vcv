@@ -475,9 +475,104 @@ struct Kiste : Module, kistegrid::Host {
 			json_object_set_new(r, "source", json_string(m.source.c_str()));
 			json_object_set_new(r, "place", json_integer(placeNow.load()));
 		}
+		json_object_set_new(r, "hirn", json_pack("{s:i,s:f,s:i,s:i,s:i,s:i,s:i,s:i}", "v", 1, "bpm", shownRec ? (double) shownRec->an.bpm : 0.0,
+		                                         "kept", keptCount.load(), "bars", barsWanted(), "run", running.load() ? 1 : 0,
+		                                         "digs", hirnDigs.load(), "find", (int) params[FIND_PARAM].getValue(),
+		                                         "busy", digging.load() || reqNext.load() ? 1 : 0));
 		return r;
 	}
+	// ---- CHOP 2.42: HIRN (a plugin of its own) asks for a loop that fits: the tempo and the readings of it that are fine
+	// (1, 2 = double time, 0.5), songs to try first, a genre if KISTE's own GENRE says ALL. What kind of loop (FIND, BARS,
+	// GENRE, DECADE, SOURCE, the folder) stays KISTE's own choice.
+	struct HirnAsk {
+		bool on = false;
+		float bpm = 0.f;
+		std::vector<float> ratios;
+		std::vector<std::string> files;
+		int genre = 0;
+	} hirnAsk; // under qmx
+	std::atomic<int> hirnGenre{0}; // worker: the genre for this dig only
+	std::atomic<int> hirnDigs{0};  // digs done for HIRN
+	void hirnDo(json_t* h) {
+		if (json_is_true(json_object_get(h, "back"))) {
+			reqBack = 1;
+			wcv.notify_all();
+			return;
+		}
+		HirnAsk a;
+		a.on = true;
+		a.bpm = (float) json_number_value(json_object_get(h, "bpm"));
+		json_t* rs = json_object_get(h, "ratios");
+		for (size_t i = 0; i < json_array_size(rs); i++)
+			a.ratios.push_back((float) json_number_value(json_array_get(rs, i)));
+		json_t* fs = json_object_get(h, "files");
+		for (size_t i = 0; i < json_array_size(fs) && i < 6; i++)
+			if (const char* f = json_string_value(json_array_get(fs, i)))
+				a.files.push_back(f);
+		if (const char* g = json_string_value(json_object_get(h, "genre")))
+			for (int i = 1; i < NUM_GENRES; i++)
+				if (std::string(GENRE_NAMES[i]) == g)
+					a.genre = i;
+		{
+			std::lock_guard<std::mutex> lq(qmx);
+			hirnAsk = a;
+		}
+		reqNext = 1, cancel = false;
+		wcv.notify_all();
+	}
+	/** How far a record is from HIRN's tempo, in octaves, in the nearest reading allowed. */
+	static float hirnOff(const Rec& r, const HirnAsk& a) {
+		float d = 9.f;
+		for (float x : a.ratios)
+			if (r.an.bpm > 1.f && a.bpm * x > 1.f)
+				d = std::min(d, std::fabs(std::log2(r.an.bpm / (a.bpm * x))));
+		return a.ratios.empty() || a.bpm < 1.f ? 0.f : d;
+	}
+	/** Worker: up to 6 songs of HIRN's, then up to 4 digs; the first that fits within 12 %, else the nearest one. */
+	std::shared_ptr<Rec> hirnFetch(const HirnAsk& a) {
+		const float FIT = 0.165f;
+		std::shared_ptr<Rec> best;
+		float bd = 99.f;
+		auto take = [&](const std::shared_ptr<Rec>& r) {
+			if (!r)
+				return false;
+			float d = hirnOff(*r, a);
+			if (d < bd)
+				bd = d, best = r;
+			return d <= FIT;
+		};
+		auto stop = [&]() { return quit.load() || cancel.load() || reqBack.load() > 0; };
+		for (const std::string& f : a.files) {
+			if (stop())
+				return best;
+			if (!system::isFile(f))
+				continue;
+			Meta m;
+			metaFor(f, m);
+			std::string err;
+			setStatus("HIRN: LOOKING FOR A LOOP …");
+			if (take(load(m, 0, err)))
+				return best;
+		}
+		if (best && bd < 0.33f)
+			return best; // (one of his own songs, near enough to stretch)
+		if (!a.genre && preload && hirnOff(*preload, a) <= FIT) {
+			best = preload;
+			preload.reset();
+			return best;
+		}
+		hirnGenre = a.genre;
+		if (a.genre)
+			preJob.reset();
+		for (int i = 0; i < 4 && !stop(); i++)
+			if (take(fetchNow()) || !best)
+				break;
+		hirnGenre = 0;
+		return best;
+	}
 	void dataFromJson(json_t* r) override {
+		if (json_t* h = json_object_get(r, "hirnDo"))
+			return hirnDo(h);
 		followOn = !json_is_false(json_object_get(r, "follow"));
 		json_t* v;
 		if ((v = json_object_get(r, "genraId")))
@@ -544,6 +639,8 @@ struct Kiste : Module, kistegrid::Host {
 	Query query() {
 		Query q;
 		q.genre = (int) params[GENRE_PARAM].getValue();
+		if (!q.genre)
+			q.genre = hirnGenre.load();
 		q.decade = (int) params[DECADE_PARAM].getValue();
 		q.rare = params[RARE_PARAM].getValue();
 		std::lock_guard<std::mutex> lq(qmx);
@@ -1566,11 +1663,16 @@ struct Kiste : Module, kistegrid::Host {
 				digging = true;
 				std::shared_ptr<Rec> r;
 				std::string df;
+				HirnAsk ask;
 				{
 					std::lock_guard<std::mutex> lq(qmx);
 					df.swap(dropFile);
+					std::swap(ask, hirnAsk);
 				}
-				if (!df.empty()) { // 2.35: a song dropped on KISTE
+				if (df.empty() && ask.on) {
+					r = hirnFetch(ask);
+					hirnDigs++;
+				} else if (!df.empty()) { // 2.35: a song dropped on KISTE
 					Meta m;
 					metaFor(df, m);
 					std::string err;

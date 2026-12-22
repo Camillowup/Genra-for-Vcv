@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.42.0 (22 Dec 2026, test build, no release)
+- **SCHLAG: RANDOM is new** (Bastian): the knob is the share of the steps that get another sample (0 % none, 50 % half,
+  100 % all), each one from anywhere in the track's folder; the other steps keep the base sample. Before, it was the
+  distance from the base sample and nearly every step changed. RND ALL: each track its own share (10-100 %). Rolls saved
+  in a patch stay as they are.
+- **HIRN 2.1.0** (GENRA Hirn, the test plugin) can ask KISTE for a loop that fits the tempo, put samples into SCHLAG, load
+  a loop into BREAK and bring back patterns in GENRA CHOP, with UNDO.
+- **MAP-PUSH, page HIRN:** STYLE, PATT, LOOP, KIT, BREAK (BPM and FOLDER went).
+- **MAP-PUSH, page CHOP:** PITCH shows SEMI, no longer SEMITONES over the frame; long values shrink to their field.
+
 ### GENRA CHOP 2.41.0 (17 Dec 2026, test build, no release)
 - **MAP-PUSH works without MAP-X** (Bastian: only MAP-PUSH and the Push): the pad pages SPUREN, SONG and START are
   played by MAP-PUSH itself (MAP-X's map and colours, shared/src/core/MiniPages.hpp), BREAK and KISTE go straight to

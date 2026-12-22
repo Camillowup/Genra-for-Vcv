@@ -84,7 +84,7 @@ enum {
 	W_VEL, W_HOLD, W_BAL, W_ANIM, W_ARATE, W_PHASER, W_PRATE, W_VERB, W_SIZE, W_VOLUME
 };
 // GENRA Hirn (testmodulesvcv genra-hirn/src/Hirn.cpp ParamId)
-enum { H_LEARN, H_LIKE, H_SKIP, H_FORGET, H_TASTE, H_WSTYLE, H_WBPM, H_WFOLDER, H_WPATT, H_UNDO, H_SUGG };
+enum { H_LEARN, H_LIKE, H_SKIP, H_FORGET, H_TASTE, H_WSTYLE, H_WBPM, H_WFOLDER, H_WPATT, H_UNDO, H_SUGG, H_WLOOP, H_WKIT, H_WBREAK }; // (2.42: BPM and FOLDER went)
 
 enum Kind : uint8_t { T_NONE, T_KNOB, T_FIELD };     // an encoder: a knob (its range), a field (GENRA CHOP's lists)
 // BT_CYCLE (SCHLAG, SPLITTER): the track's own layer goes on; BT_LAYER: the page's layer
@@ -230,9 +230,9 @@ static Enc encOf(int pg, int e, const Layers& lay) {
 		}
 		case PG_HIRN: {
 			static const Enc E[8] = {{M_HIRN, H_TASTE, T_KNOB, "TASTE"},   {M_HIRN, H_LEARN, T_KNOB, "LEARN"},
-			                         {M_HIRN, H_WSTYLE, T_KNOB, "STYLE ✓"}, {M_HIRN, H_WBPM, T_KNOB, "BPM ✓"},
-			                         {M_HIRN, H_WFOLDER, T_KNOB, "FOLDER ✓"}, {M_HIRN, H_WPATT, T_KNOB, "PATT ✓"},
-			                         {-1, -1, T_NONE, nullptr}, {-1, -1, T_NONE, nullptr}};
+			                         {M_HIRN, H_WSTYLE, T_KNOB, "STYLE ✓"}, {M_HIRN, H_WPATT, T_KNOB, "PATT ✓"},
+			                         {M_HIRN, H_WLOOP, T_KNOB, "LOOP ✓"},   {M_HIRN, H_WKIT, T_KNOB, "KIT ✓"},
+			                         {M_HIRN, H_WBREAK, T_KNOB, "BREAK ✓"}, {-1, -1, T_NONE, nullptr}};
 			return E[e];
 		}
 	}
@@ -1505,6 +1505,8 @@ struct MapPushWidget : ModuleWidget {
 			return "";
 		std::string s = pq->getDisplayValueString();
 		std::string u = pq->getUnit();
+		if (u == " semitones") // (2.42: too long for its field)
+			u = " semi";
 		return s + u;
 	}
 	/** A knob's function: its label's last word ("KICK tune" -> TUNE). */
@@ -1811,7 +1813,11 @@ struct MapPushWidget : ModuleWidget {
 			std::string v = string::uppercase(valueText(e));
 			if (e.kind == T_KNOB && !bigRings) {
 				ring(vg, x + 24, 126, 12, frac(e), C, LINE, 3.f);
-				txt(vg, cx + 17, 132, fit(v, 9), 17, TXT);
+				{
+					std::string t = fit(v, 9);
+					float w = textW(vg, t, 17), room = cw - 12 - 38 - 5; // (2.42: never over the frame)
+					txt(vg, cx + 17, 132, t, w > room ? 17 * room / w : 17, TXT);
+				}
 			} else
 				txt(vg, cx, 132, fit(v, 12), 18, TXT);
 		}
