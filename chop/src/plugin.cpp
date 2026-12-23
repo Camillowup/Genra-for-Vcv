@@ -10,8 +10,11 @@ void GenraKnob::load(const char* n) {
 	bg->setSvg(Svg::load(asset::plugin(pluginInstance, std::string("res/knob/") + n + "_bg.svg")));
 }
 
+void theoryBoardInit(); // theory/TheoryBoard.cpp
+
 void init(Plugin* p) {
 	pluginInstance = p;
+	theoryBoardInit(); // 23 Dec 2026: the TheoryBoard in MAP-X
 	p->addModel(modelGenraChop);
 	p->addModel(modelChopGrid);
 	p->addModel(modelChopFx);

@@ -88,6 +88,8 @@ GENRA Instruments 2.39.0), FX ohne Kabel, FX-Pegel angeglichen – in Rack teste
 nach Akkordfolge, Schnitt vor dem Anschlag und Fade am Ende, DRUMS-Groove statt KIT/BREAK/BOTH, Break aus GENRA CHOP
 raus, LOOP am Pattern-Ende, ABLAUF LED/LINK – in Rack testen (BREAK mit eigenen Breaks, Hits/Loop/Chop, Replace kit,
 ROLL; PAT-Arten pro Stil; Groove-Modi; LOOP-Umschalten bei laufendem Beat).
+2.43.0 (23.12.2026): BREAK mit zehn Gesten, Art HIRN, Bass/Melodie live + REC, TheoryBoard in MAP-X – in Rack testen (Gesten
+am Push mit Druck; TheoryBoard: Lichter, Display, Verzögerung beim Spielen, Aufnahme DAZU/ERSETZEN, STEPS mit und ohne SCHLAG DRAW).
 Offen (Details in `README.md`):
 - **Idee (01.12.2026): Behringer BCR32 in MAP-X** – fertige Belegung für GENRA CHOP und GENRA TECHNO, sobald Bastian
   ihn hat (32 Drückregler mit LED-Ringen, 20 Tasten): Ringe zeigen die Werte (Rückmeldung über MAP-X wie die

@@ -57,6 +57,8 @@ jobs:
           cd chop
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/hh_test.cpp src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp src/hh/Motiv.cpp -o hht.exe
           ./hht.exe
+          g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -Isrc test/hirn_test.cpp src/hh/Core.cpp src/hh/Styles.cpp src/hh/Chop.cpp src/hh/Song.cpp src/hh/Break.cpp src/hh/Motiv.cpp -o hirnt.exe
+          ./hirnt.exe
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/fx_test.cpp ../shared/src/fxx/FxEngine.cpp -o fxt.exe
           ./fxt.exe
           g++ -std=c++11 -O2 -D_USE_MATH_DEFINES -I../shared/src test/beben_click_test.cpp -o beben_click_test.exe

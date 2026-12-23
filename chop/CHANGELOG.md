@@ -3,6 +3,16 @@
 Was in welcher Version dazukam (neueste zuerst). Bis 2.4.0 lag GENRA CHOP im Repo von GENRA Test
 (`Camillowup/testmodulesvcv`, Ordner `genra-chop/`, davor als GENRA HipHop).
 
+### GENRA CHOP 2.43.0 (23 Dec 2026, test build, no release)
+- **BREAK: ten gestures** (sketch break-gesten 4): REPEAT and REARRANGE with eight patterns each, TAPE STOP and LOOP with a
+  length, REVERSE, HALFTIME, GATE, LP, HP, TUNE; pressure (Push 2, grid) sets how far. DRILL, THROW, CRUSH and the row FREE went.
+  The grid's row 2 is REPEAT's patterns, the GEST jack goes to 10 V in the order above.
+- **Track kind HIRN** on drums, bass, melody, pads and chops: what GENRA Hirn 2.2.0 learned for the style.
+- **Bass and melody live:** MAP-X's TheoryBoard plays them on GENRA CHOP's outputs, REC writes the notes into the pattern (add
+  or replace, 16ths, one UNDO).
+- **MAP-X: TheoryBoard** with the pages STEPS, SPUREN, SONG, BREAK, KISTE, SPIELEN, lights and display (needs the firmware
+  TBOSS + GENRA mode; plain MIDI messages, no SysEx).
+
 ### GENRA CHOP 2.42.0 (22 Dec 2026, test build, no release)
 - **SCHLAG: RANDOM is new** (Bastian): the knob is the share of the steps that get another sample (0 % none, 50 % half,
   100 % all), each one from anywhere in the track's folder; the other steps keep the base sample. Before, it was the

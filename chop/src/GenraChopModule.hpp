@@ -910,6 +910,8 @@ struct GenraChop : Module {
 		undo.resize(8);
 		for (auto& t : trash)
 			t = nullptr;
+		for (auto& q : liveQ)
+			q = 0;
 		for (auto& q : padQ)
 			q = -1;
 		for (auto& t : takenNotes)
@@ -1302,6 +1304,9 @@ struct GenraChop : Module {
 			case 1:
 			case 2: {
 				const Note& n = (p.kind == 1 ? ren.bass : ren.mel)[s];
+				const Live& lv0 = live[p.kind - 1];
+				if (lv0.note >= 0 || lv0.skip == s || n.pitch < 0)
+					break; // 2.43.0: a note played live holds the track
 				Gate& g = p.kind == 1 ? bassGate : melGate;
 				// 2.26.0: PITCH moves bass and melody with the chops (the music stays in tune with them)
 				float v = (n.pitch + (int) params[PITCH_PARAM].getValue() - 60) / 12.f;
@@ -1661,7 +1666,8 @@ struct GenraChop : Module {
 		}
 		if (wasRunning && !run) {
 			// stopped: the gates go, back to bar 1 (PLAY starts there)
-			bassGate.left = melGate.left = 0;
+			bassGate.left = live[0].note >= 0 ? bassGate.left : 0;
+			melGate.left = live[1].note >= 0 ? melGate.left : 0;
 			for (Gate& g : padGate)
 				g.left = 0;
 			for (Gate& g : drumGate)
@@ -1710,6 +1716,11 @@ struct GenraChop : Module {
 					shareDirty = true;
 				}
 			}
+			liveTick(s);
+			{
+				Chord c = chordAt(pat, info(), pads, s);
+				chordPub = c.valid() ? (((c.root % 12) + 12) % 12) * 16 + c.quality : -1;
+			}
 			queueStep(s);
 			publishLanes(s, true);
 			loopTick(sr);
@@ -1723,6 +1734,7 @@ struct GenraChop : Module {
 			if ((tick & 31) == 0)
 				posPub = pp;
 		}
+		liveStep(sr); // 2.43.0
 		// ---- what is due
 		for (int i = 0; i < nPend;) {
 			if (--pend[i].delay <= 0) {
@@ -1945,6 +1957,131 @@ struct GenraChop : Module {
 			e.len = std::max(1.f, std::min(8.f, chops->info.chop[pad].seconds / (stepPeriod / sr)));
 			pat.chop[s] = e;
 			dirty = true;
+		}
+	}
+
+	// ---------------------------------------------------------------- 2.43.0: bass and melody played live (TheoryBoard)
+	// While a note is held the track's own notes rest. With REC (and running) it goes into the pattern on the nearest
+	// step; the track becomes fixed notes, as with GRID's REC. Off (add): the old notes stay; on (replace): each step's
+	// old note goes once as the play head comes by, from the first note played on.
+	std::atomic<bool> liveReplace{false};
+	std::atomic<uint32_t> liveQ[64];
+	std::atomic<uint32_t> liveW{0};
+	uint32_t liveR = 0;
+	std::atomic<int> chordPub{-1}; // the chord playing: root * 16 + quality (-1: none)
+	struct Live {
+		int note = -1, start = -1, skip = -1; // held; the step it was recorded on (-1: not); that step rests once
+		float vel = 0.f;
+		bool rec = false;          // played into this recording (REC on)
+		uint64_t cleared = 0;      // replace: the steps already emptied
+	} live[2]; // bass, melody
+	/** Any thread: track T_BASS / T_MEL, a MIDI note, velocity 0 = let go. */
+	void queueLive(int track, int pitch, int vel) {
+		if ((track != T_BASS && track != T_MEL) || pitch < 0 || pitch > 127)
+			return;
+		uint32_t w = liveW.fetch_add(1);
+		liveQ[w % 64] = 0x80000000u | (uint32_t) (track << 16) | (uint32_t) (pitch << 8) | (uint32_t) (vel & 0x7f);
+	}
+	Note* lineOf(int track) { return track == T_BASS ? pat.bass : pat.mel; }
+	/** The track's notes as heard (DENS) become its fixed ones (as GRID's first change). */
+	void fixTrack(int t) {
+		if (pat.edited[t])
+			return;
+		const Note* r = t == T_BASS ? ren.bass : ren.mel;
+		Note* n = lineOf(t);
+		for (int s = 0; s < LEN; s++)
+			if (r[s].pitch < 0)
+				n[s] = Note();
+		pat.edited[t] = true;
+	}
+	void livePlay(int t, int pitch, float vel, float sr) {
+		Gate& g = t == T_BASS ? bassGate : melGate;
+		float v = (pitch + (int) params[PITCH_PARAM].getValue() - 60) / 12.f;
+		(t == T_BASS ? bassV : melV) = (t == T_BASS ? bassTarget : melTarget) = v;
+		(t == T_BASS ? bassVel : melVel) = 10.f * vel;
+		(t == T_BASS ? bassAcc : melAcc) = (t == T_BASS ? bassSlide : melSlide) = false;
+		g.left = 1 << 30;
+		g.v = 10.f;
+	}
+	void liveEnd(int t) {
+		Live& l = live[t - T_BASS];
+		(t == T_BASS ? bassGate : melGate).left = 0;
+		if (l.start >= 0) { // its length
+			int now = step.load();
+			Note& n = lineOf(t)[l.start];
+			if (now >= 0 && n.pitch == l.note) {
+				float len = (float) (((now - l.start) % LEN + LEN) % LEN) + std::min(1.f, sinceTick / std::max(1.f, stepPeriod));
+				n.len = clamp(std::round(len * 2.f) / 2.f, 0.5f, 32.f);
+				if (len > 48.f) // let go before the step it was put on came
+					n.len = 0.5f;
+				dirty = true;
+				markEdit(pat, (1u << t) | EDIT_RAW);
+			}
+		}
+		l.note = l.start = -1;
+	}
+	void liveStep(float sr) {
+		bool run = step.load() >= 0;
+		if (!rec)
+			live[0].rec = live[1].rec = false;
+		while (true) {
+			uint32_t q = liveQ[liveR % 64].exchange(0);
+			if (!(q & 0x80000000u))
+				break;
+			liveR++;
+			int t = (q >> 16) & 7, pitch = (q >> 8) & 0x7f;
+			float vel = (q & 0x7f) / 127.f;
+			Live& l = live[t - T_BASS];
+			if (vel <= 0.f) {
+				if (l.note == pitch)
+					liveEnd(t);
+				continue;
+			}
+			if (l.note >= 0)
+				liveEnd(t); // the last one counts
+			l.note = pitch, l.vel = vel;
+			livePlay(t, pitch, vel, sr);
+			if (!rec || !run)
+				continue;
+			if (!recUndone) {
+				pushUndo(); // one undo step per recording
+				recUndone = true;
+			}
+			fixTrack(t);
+			if (!l.rec)
+				l.rec = true, l.cleared = 0;
+			int s = step.load();
+			if (sinceTick > stepPeriod * 0.5f) {
+				s = (s + 1) % LEN;
+				l.skip = s; // (it sounds already)
+			}
+			int L = pat.lenTrack[t] ? pat.lenTrack[t] : LEN;
+			Note n;
+			n.pitch = (int8_t) pitch, n.vel = std::max(0.1f, vel), n.len = 1.f;
+			lineOf(t)[s % L] = n;
+			l.start = s % L;
+			l.cleared |= 1ull << (s % L);
+			dirty = true;
+			markEdit(pat, (1u << t) | EDIT_RAW);
+		}
+	}
+	/** A new step: replace empties it once. */
+	void liveTick(int s) {
+		for (int t = T_BASS; t <= T_MEL; t++) {
+			Live& l = live[t - T_BASS];
+			if (l.skip >= 0 && l.skip != s)
+				l.skip = -1;
+			if (!rec || !l.rec || !liveReplace)
+				continue;
+			int L = pat.lenTrack[t] ? pat.lenTrack[t] : LEN, k = s % L;
+			if (l.cleared >> k & 1)
+				continue;
+			l.cleared |= 1ull << k;
+			if (lineOf(t)[k].pitch >= 0) {
+				lineOf(t)[k] = Note();
+				(t == T_BASS ? ren.bass : ren.mel)[k] = Note();
+				dirty = true;
+			}
 		}
 	}
 

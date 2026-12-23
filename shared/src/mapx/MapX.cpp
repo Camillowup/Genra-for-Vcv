@@ -41,6 +41,7 @@
 #include "../core/MiniPages.hpp"
 #include "../core/BreakGrid.hpp"
 #include "../core/PushBus.hpp"
+#include "../core/TheoryBoard.hpp"
 #include <osdialog.h>
 #include <algorithm>
 #include <atomic>
@@ -65,13 +66,13 @@ static const int MAXA = 240;  // active mappings
 enum Kind : int8_t { K_NONE, K_NOTE, K_CC, K_PC, K_SYSEX };
 enum Mode : int8_t { M_ONCE, M_TOGGLE, M_HOLD, M_STEP, M_DIRECT };
 static const char* const MODE_NAME[5] = {"ONCE", "ON/OFF", "HOLD", "STEP", ""};
-enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX, D_MPK, D_APC, D_LPM }; // (D_LPX appended: 2.3.0; D_MPK, D_APC: 5 Dec 2026; D_LPM: Launchpad Mini mk3, 10 Dec 2026)
+enum DevType { D_MIX, D_MPD, D_OTHER, D_LPX, D_MPK, D_APC, D_LPM, D_THB }; // (D_LPX appended: 2.3.0; D_MPK, D_APC: 5 Dec 2026; D_LPM: Launchpad Mini mk3, 10 Dec 2026; D_THB: TheoryBoard with TBOSS + GENRA mode, 23 Dec 2026)
 // MAP of a place: AUTO (by the device's name), FREE, or a ready-made map (only ever append: saved in patches)
-enum Profile { PF_AUTO, PF_FREE, PF_MIX, PF_LPX, PF_MPK, PF_APC, PF_LPM, NUM_PROFILES }; // (only ever append: saved)
-static const char* const PROFILE_NAME[NUM_PROFILES] = {"AUTO", "FREE", "MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI"};
-static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D_MPK, D_APC, D_LPM};
-static const char* const TYPE_NAME[7] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI"};
-static const char* const TYPE_SHORT[7] = {"MIX", "MPD", "", "LPX", "MPK", "APC", "LPM"};
+enum Profile { PF_AUTO, PF_FREE, PF_MIX, PF_LPX, PF_MPK, PF_APC, PF_LPM, PF_THB, NUM_PROFILES }; // (only ever append: saved)
+static const char* const PROFILE_NAME[NUM_PROFILES] = {"AUTO", "FREE", "MIDI MIX", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI", "THEORYBOARD"};
+static const int PROFILE_TYPE[NUM_PROFILES] = {D_OTHER, D_OTHER, D_MIX, D_LPX, D_MPK, D_APC, D_LPM, D_THB};
+static const char* const TYPE_NAME[8] = {"MIDI MIX", "MPD 218", "FREE", "LAUNCHPAD X", "MPK MINI", "APC MINI", "LP MINI", "THEORYBOARD"};
+static const char* const TYPE_SHORT[8] = {"MIX", "MPD", "", "LPX", "MPK", "APC", "LPM", "THB"};
 static const int STEP_CH = 3; // Launchpad X Custom 4 ("Genra Steps", channel 4): the step grid of SCHLAG DRAW
 // 9 Dec 2026 (sketch Project-2501 entwuerfe/launchpad/launchpad-break-custom3.png): GENRA CHOP BREAK's PERFORM grid on
 // the Launchpad X's Custom 3 and on the APC mini mk2's page 2 (its top scene button switches). Custom 3: pads on channel 1,
@@ -839,6 +840,10 @@ static int devTypeOfName(const std::string& name) {
 		return D_APC;
 	if (n.find("LPMINI") != std::string::npos || n.find("LAUNCHPADMINI") != std::string::npos)
 		return D_LPM;
+	// the TheoryBoard's playing port, not TBOSS's second one for the editor
+	if (n.find("THEORYBOARD") != std::string::npos && n.find("EDITOR") == std::string::npos && n.find("MIDIIN2") == std::string::npos &&
+	    n.find("MIDIOUT2") == std::string::npos && n.find("PORT2") == std::string::npos)
+		return D_THB;
 	return D_OTHER;
 }
 
@@ -883,6 +888,11 @@ struct MapX : Module {
 	std::atomic<int> apcPg[NDEV]; // its page: 0 the map, 1 BREAK's grid, 2 SCHLAG DRAW's steps (2.27.0)
 	// the Launchpad Minis (10 Dec 2026): what their pads and buttons did (audio thread -> UI thread)
 	std::atomic<bool> isLpm[NDEV];
+	// the TheoryBoard (23 Dec 2026): what it does is the main plugin's (core/TheoryBoard.hpp); its place (-1: none)
+	std::unique_ptr<theoryboard::Board> theory;
+	std::atomic<int> theoryD{-1};
+	bool theoryLight = true;
+	int64_t theoryFrame = 0;
 	struct MiniEv {
 		uint8_t d, cc, num, on;
 	};
@@ -982,6 +992,8 @@ struct MapX : Module {
 			apcPg[d].store(0);
 			midicycle::add(&midiIn[d]);
 		}
+		if (theoryboard::maker())
+			theory.reset(theoryboard::maker()());
 		std::memset(ledSent, 0xff, sizeof(ledSent));
 		for (int k = 0; k < 5; k++) {
 			presetKey[k].store(-1);
@@ -1090,6 +1102,10 @@ struct MapX : Module {
 		if (msg.bytes.empty())
 			return;
 		uint8_t st = msg.bytes[0];
+		if (theory && d == theoryD.load(std::memory_order_relaxed)) {
+			lastDev.store(d);
+			return theory->midi(msg);
+		}
 		Src s;
 		s.dev = d;
 		float v01 = 0.f;
@@ -2132,6 +2148,28 @@ struct MapX : Module {
 				ledsMix(d, g, full);
 		}
 	}
+	/** UI thread, each frame: the TheoryBoard's pages, lights and display. */
+	void theoryStep() {
+		int d = theoryD.load();
+		if (!theory || d < 0)
+			return;
+		bool light = lightOn[d];
+		if (light && !theoryLight)
+			theory->resend();
+		theoryLight = light;
+		bool out = midiIn[d].getDeviceId() >= 0 && outFor(d) && light;
+		Module* g = genraId >= 0 ? APP->engine->getModule(genraId) : nullptr;
+		theoryFrame = std::max(theoryFrame, APP->engine->getFrame());
+		theory->frame(g, drawModule(), [&](uint8_t a, uint8_t b, uint8_t c) {
+			if (!out)
+				return;
+			midi::Message msg;
+			msg.setSize(3);
+			msg.bytes[0] = a, msg.bytes[1] = b, msg.bytes[2] = c;
+			msg.setFrame(++theoryFrame); // (Rack's MIDI thread sends it, in this order)
+			outs[d].sendMessage(msg);
+		});
+	}
 	uint8_t stateCol(Module* g, const Led& e) {
 		if (!g || e.light < 0 || e.light >= (int) g->lights.size())
 			return e.off;
@@ -2251,6 +2289,7 @@ struct MapX : Module {
 			isApc[d].store(devType[d] == D_APC);
 			isLpm[d].store(devType[d] == D_LPM);
 		}
+		theoryD.store(devOfType(D_THB));
 		// the main module (Umbau 2026): the package's own first (GENRA CHOP in MAP-X CHOP, GENRA TECHNO in MAP-X TECHNO),
 		// else the other one, each with its own ready-made map
 		int64_t gc = engineSel == E_TECHNO ? -1 : findModule(genraId, isChop);
@@ -2539,7 +2578,42 @@ struct MapX : Module {
 				}
 		}
 		pickMinis();
+		pickTheory();
 		dirty = true;
+	}
+
+	/** The TheoryBoard's playing port onto a free place, else the MPK mini's or one with a device twice (once per patch, if it has none yet). */
+	bool theoryPicked = false;
+	void pickTheory() {
+		theoryPicked = true;
+		if (!theory)
+			return;
+		int place = -1;
+		for (int d = NDEV - 1; d >= 0; d--) {
+			int id = midiIn[d].getDeviceId();
+			if (id >= 0 && devTypeOfName(deviceName(d)) == D_THB)
+				return;
+			bool twice = false; // the same device on two places: one is spare
+			for (int k = 0; k < d && id >= 0; k++)
+				twice |= midiIn[k].getDriverId() == midiIn[d].getDriverId() && midiIn[k].getDeviceId() == id;
+			if ((id < 0 && d != virtD.load()) || (place < 0 && id >= 0 && (twice || devTypeOfName(deviceName(d)) == D_MPK)))
+				place = d;
+		}
+		if (place < 0)
+			return;
+		for (int driverId : midi::getDriverIds())
+			if (midi::Driver* drv = midi::getDriver(driverId))
+				for (int id : drv->getInputDeviceIds())
+					if (devTypeOfName(drv->getInputDeviceName(id)) == D_THB) {
+						midiIn[place].setDriverId(driverId);
+						midiIn[place].setDeviceId(id);
+						midiIn[place].setChannel(-1);
+						profile[place] = PF_AUTO;
+						outs[place].setDeviceId(-1);
+						outName[place].clear();
+						dirty = true;
+						return;
+					}
 	}
 
 	/** The Launchpad Minis (up to two) onto places: their MIDI ports (Windows: MIDIIN2 …, Mac: … MIDI), not the DAW
@@ -2608,6 +2682,8 @@ struct MapX : Module {
 			outs[d].setDeviceId(-1);
 			outName[d].clear();
 		}
+		if (theory)
+			theory->resend();
 		dirty = true;
 	}
 
@@ -2776,6 +2852,8 @@ struct MapX : Module {
 		for (int k = 0; k < NDEV; k++)
 			json_array_append_new(mp, json_integer(lpmPg[k].load()));
 		json_object_set_new(root, "miniPages", mp);
+		if (theory)
+			json_object_set_new(root, "theory", theory->toJson());
 		json_t* arr = json_array();
 		for (const UserMap& u : users) {
 			json_t* o = json_object();
@@ -2832,6 +2910,9 @@ struct MapX : Module {
 		if (json_t* mp = json_object_get(root, "miniPages"))
 			for (int k = 0; k < NDEV && k < (int) json_array_size(mp); k++)
 				lpmPg[k].store(clamp((int) json_integer_value(json_array_get(mp, k)), 0, NUM_MINI_PAGES - 1));
+		if (json_t* tj = json_object_get(root, "theory"))
+			if (theory)
+				theory->fromJson(tj);
 		bool lo = json_is_true(json_object_get(root, "link"));
 		users.clear();
 		if (json_t* arr = json_object_get(root, "maps")) {
@@ -3128,6 +3209,9 @@ std::string MapXDisplay::headLine() {
 	if (system::getTime() - m->noDrawTime < 3.0)
 		return "NO SCHLAG DRAW (SAME PACKAGE AS MAP-X)";
 	int d = m->lastDev.load();
+	int td = m->theory ? m->theoryD.load() : -1;
+	if (td >= 0 && (d < 0 || d == td))
+		return m->theory->ready() ? "THEORYBOARD · PAGE " + m->theory->page() : "THEORYBOARD: HOLD 5 + 12 FOR GENRA";
 	if (d < 0)
 		return m->genraFound ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
 	std::string dn = d < NDEV && m->devType[d] != D_OTHER ? TYPE_SHORT[m->devType[d]] : string::f("PLACE %d", d + 1);
@@ -3291,7 +3375,7 @@ struct MapXWidget : ModuleWidget {
 				if (!module)
 					return true;
 				int t = module->devType[d];
-				return t == D_LPX || t == D_APC || t == D_MIX || t == D_LPM;
+				return t == D_LPX || t == D_APC || t == D_MIX || t == D_LPM || t == D_THB;
 			};
 			lf->text = [=]() -> std::string {
 				if (!hasLight())
@@ -3423,6 +3507,8 @@ struct MapXWidget : ModuleWidget {
 			else
 				m->pickMinis();
 		}
+		if (!m->theoryPicked)
+			m->pickTheory();
 		if (m->linkWanted) {
 			m->linkWanted = false;
 			m->rebuild();
@@ -3446,6 +3532,7 @@ struct MapXWidget : ModuleWidget {
 		}
 		m->miniStep();
 		m->ledStep();
+		m->theoryStep();
 
 		// the buttons (here, on the UI thread: they change the own mappings)
 		bool btn[3];

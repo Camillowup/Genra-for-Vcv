@@ -19,6 +19,7 @@ SOURCES += $(wildcard src/kiste/*.cpp)
 SOURCES += $(wildcard dep/demucs/*.cpp)
 # MAP-PUSH (17 Dec 2026): the Ableton Push 2; its display through WinUSB (Windows for now)
 SOURCES += $(wildcard src/mappush/*.cpp)
+SOURCES += $(wildcard src/theory/*.cpp)
 EIGEN_DIR ?= /mingw64/include/eigen3
 
 include $(RACK_DIR)/arch.mk

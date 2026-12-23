@@ -195,6 +195,8 @@ track, the chords stay; NEW or NEW ALL fills it again.
   into the next chord and 16th ghosts are added. Root notes ring until just before the next one (East Coast stays
   short and punchy).
 - **MELODY:** STAB, LEAD, ARP, RIFF; **CHOP** = MIDI chop. Where a chop comes in, the melody steps back.
+- **HIRN** (a kind of its own on all five tracks, the chops too): plays what GENRA Hirn learned for this style (patterns you kept);
+  without a HIRN in the rack, or before it knows any, as the style plays.
 - **PADS:** SUSTAIN, STAB, SWELL (MOD output rises), PULSE (pumping 8ths), OFFBEAT (short chords on the "and"), STRUM
   (the tones one after another), GATE (a held chord cut in 16ths), LONG (one soft chord every two bars); **CHOP** =
   MIDI chop.
@@ -480,12 +482,12 @@ than one slot in use, all of them are warped to the tempo (x2 and /2 per slot). 
 slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is slower).
 
 **PERFORM:**
-- **Gestures** (hold): **REPEAT** (repeats the bit since the key, in ROLL's RATE), **DRILL** (the hit stays, the bit after
-  it repeats fast; harder = shorter), **REVERSE** (every beat the beat before it, backwards), **TAPE STOP** (harder =
-  faster), **HALFTIME** (every half bar its first half, half as fast), **GATE** (a gate in ROLL's RATE), **THROW** (the hits
-  cut short and thrown into a big room; let go: the room rings out), **CRUSH** (bits and rate; harder = rougher). They
-  start on the next 16th (right-click › *Gestures at once*); several held chain in the order pressed. Their rate is
-  ROLL's RATE, or CC 1 at the module's own MIDI input.
+- **Gestures** (hold; since 2.43.0 ten): **REPEAT** and **REARRANGE** each play one of eight patterns (their field picks it:
+  REPEAT straight, triplet, faster, slower, fade, up, down, pan; REARRANGE mirror, bounce, halves, threes, snares, kicks, skip, scatter), **TAPE STOP** (its field: how
+  long until it stands, 1/2 BEAT … 2 BARS), **LOOP** (the last bit once more and again, its length in its field), **REVERSE**
+  (every beat the beat before it, backwards), **HALFTIME** (half as fast), **GATE** (in ROLL's RATE), **LP** and **HP** (the lows
+  or the highs stay), **TUNE** (the pitch falls, down to an octave). LP, HP and TUNE follow the finger's pressure; without pressure they go all the way in a bar.
+  They start on the next 16th (right-click › *Gestures at once*); several held chain in the order pressed.
 - **MORPH:** left: only the break shown; right: every step can come from any slot (the slot per step stays until NEW).
 - **AUTO-CUT:** a layer over the pattern that cuts in on some steps (jumps, stutters, reverses, repeats); 0 = off.
 - **PUNCH:** every hit shorter, with a short fade. **SNARE VARY:** stutters and rolls of a snare (or clap) take other snares
@@ -494,14 +496,14 @@ slot): SLICE is not stretched, only its hits are moved (gaps when the tempo is s
   loads them into a free slot (all used: the one after the shown one). Press again to cancel.
 - **The grid** (right-click › *MIDI input*, or MAP-X CHOP's Launchpad X Custom 3 / APC mini page 2), from the bottom
   left, 8 per row (own MIDI input): notes 36–43 the voices KICK, SNARE, RIM, CLAP, CH, OH, TOM, PERC (each plays its
-  chop, velocity), 44–51 FREE 1–8 (a chop each: right-click a pad › FREE; at first chops 1–8), 52–59 the gestures (held, velocity = how hard), 60–67 slots A–D,
+  chop, velocity), 44–51 REPEAT's eight patterns (held), 52–59 REVERSE, HALFTIME, GATE, LOOP, TAPE STOP, LP, HP, TUNE (held, velocity and polyphonic aftertouch = how far), 60–67 slots A–D,
   PRINT, SNARE VARY, NEW, LOCK, 68–75 ROLL (held), UNDO, WARP, x2, /2, STRETCH/SLICE, LOOP FIX, REVERSE, 76–82 ROLL's
   RATE, 84–91 AUTO-CUT 0–7, 92–99 MORPH 1–8.
 
 **Jacks:** CLK (16ths), RST; eight trigger inputs (voltage = velocity; without a cable GENRA CHOP's drums); PITCH
 (V/OCT), STUT (gate), ROLL (gate), NEW (trigger). Eight outputs, one voice per jack (mono), and MIX L/R. For GENRA
 CHOP FX without cables: "Sound at IN from GENRA CHOP › CHOP + BREAK" takes the break along. PERFORM: **MORPH**, **CUT**
-(CV, ±5 V = ± half the knob), **GEST** (1 V REPEAT … 8 V CRUSH, held while the voltage stays).
+(CV, ±5 V = ± half the knob), **GEST** (held while the voltage stays: 1 V REPEAT, 2 REARRANGE, 3 REVERSE, 4 TAPE STOP, 5 HALFTIME, 6 GATE, 7 LOOP, 8 LP, 9 HP, 10 TUNE).
 
 ## SCHLAG, SPLITTER, BEBEN, GENRA MONO, FUNKE, SCHMELZ: the instruments
 
@@ -532,7 +534,7 @@ look: drums blue-violet, bass green, melody turquoise, pads pink.
 
 ![MAP-X](../docs/readme/chop/mapx.jpg)
 
-MIDI mapper for up to **four controllers at once** (16 HP). Each place has DEVICE (any MIDI input), MAP (AUTO from the
+MIDI mapper for up to **five controllers at once** (16 HP). Each place has DEVICE (any MIDI input), MAP (AUTO from the
 device's name, FREE, or a ready-made map) and LIGHT (sends the states back to the pads; its menu shows the output, or choose one). Ready-made maps for GENRA CHOP
 and GENRA TECHNO (it finds both, its own package first):
 - **Akai MIDImix** (factory settings).
@@ -550,6 +552,17 @@ and GENRA TECHNO (it finds both, its own package first):
   second one page 3: SCHLAG DRAW's steps** (as on the Launchpad's Custom 4: KICK at the top … PERC, the half of the bar
   that plays; a pad sets or clears a hit). Pressing the lit button again: page 1. The 9 faders, the 8 buttons below and
   the other 6 on the right are free for LEARN.
+
+- **TheoryBoard** (Irijule THY333) with the firmware **TBOSS + GENRA mode** (fork, folder `genra-theoryboard` in
+  Camillowup/testmodulesvcv). Hold **5 + 12** at the board: GENRA mode on, again: TBOSS as usual. MAP-X takes the board's playing
+  port by itself. The pads' four outer columns are the same on every page: left NEW, MUTE, LOCK, CLEAR of drums, bass, melody, pads;
+  right INTRO VERSE HOOK BRIDGE · BREAK OUTRO PATT ◀ ▶ · HIRN SUGGEST UNDO LIKE SKIP · NEW ALL, LOCK ALL, MAIN/SONG, REC. The
+  root buttons pick the page: **C STEPS** (four drums × 16 steps, SCHLAG DRAW's or without it GENRA CHOP's own; at the right the
+  drums, BAR 1–4, DRUMS UP/DOWN, FOLLOW, LEN; M1–M7 COPY, PASTE, GRAB, CLEAR ALL, ADD/ONLY, MUTE ROW, CLEAR ROW), **C# SPUREN**
+  (chop track, WARP, FX, the chops 1–32), **D SONG**, **D# BREAK**, **E KISTE**, **F SPIELEN** (left the bass, right the melody,
+  only the key's notes, a row an octave; REC records them into the pattern; M1–M4 octaves, M5 add / replace, M6 SAVE TO PATT).
+  U1–U3 PLAY, STOP, UNDO. The middle: ▲ ▼ BPM, ◀ ▶ what the display shows, NEW/MUTE/LOCK CHOP, LOCK CHORDS, WARP /2 · WARP · x2,
+  seven FX (held). The display names what a button did.
 
 Any other controller works on a FREE place: **LEARN**, move a control, click a parameter (or the other way round).
 CLEAR, UNDO and the four MODE lamps (ONCE, TOGGLE, HOLD, STEP) as before. **MAPS › SAVE / LOAD** keeps your own

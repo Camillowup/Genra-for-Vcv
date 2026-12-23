@@ -172,7 +172,7 @@ int main() {
 			for (int i = 0; i < 20; i++)
 				seen[autoChopPat(st, (i + 0.5f) / 20.f)]++;
 		for (int k = 1; k < NUM_CHOP_PATS; k++)
-			CHECK(seen[k] > 0, "AUTO never picks %s", CHOP_PAT_NAMES[k]);
+			CHECK((seen[k] > 0) == (k != CP_HIRN), "AUTO %s %s", k == CP_HIRN ? "picks" : "never picks", CHOP_PAT_NAMES[k]); // HIRN: only by choice
 		CHECK(seen[0] == 0, "AUTO picks AUTO");
 	}
 	// 2.7.0: the grooves: half-time puts the snare on the 3, minimal leaves only kick, snare, hat
