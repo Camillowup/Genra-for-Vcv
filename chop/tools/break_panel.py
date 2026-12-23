@@ -5,7 +5,7 @@ own trigger inputs), as it is or mangled; in GENRA CHOP's look.
 Header: TUNE, DRIVE, LEVEL. LCD, PLAY (Hits / Loop / Chop) and MIX (layer / replace the kit). The waveform with the chops
 in the colours of their drum voices, the row for loading and cutting under it. Pads and voices in one section (2 x 8
 pads, a voice button and level under every column), PATTERN (LOCK, UNDO, CLEAR, COPY, PASTE, SAVE, ROLL with RATE),
-MANGLE (PITCH, DECAY, STUTTER, SHUFFLE, NEW, REVERSE), PERFORM (8 gestures, MORPH, AUTO-CUT, PUNCH, SNARE VARY,
+MANGLE (PITCH, DECAY, STUTTER, SHUFFLE, NEW, REVERSE), PERFORM (10 gestures, MORPH, AUTO-CUT, PUNCH, SNARE VARY,
 PRINT). Jacks: clock, reset, eight triggers, CV; eight voices, the mix; MORPH, CUT, GEST.
 
 Writes res/ChopBreak.svg (all text as paths, Inter) and src/ChopBreakLayout.hpp (positions in Rack pixels). The LCD,
@@ -184,8 +184,13 @@ rect(PX1, 51.4, PW, 5.0, GRAPH, 1.0)
 rect(PX1, 54.2, PW, 2.2, GRAPH, 0)
 text(PX1 + PW / 2, 55.0, "PERFORM", 1.8, CREAM, 700, sp=0.35)
 GW = (PW - 3.2 - 3 * 0.8) / 4
-for i in range(8):
-    comp(f"GEST{i}", PX1 + 1.6 + (i % 4) * (GW + 0.8), 58.4 + (i // 4) * 7.2, GW, 6.2)
+# 2.43.0 (23 Dec 2026, sketch Project-2501 entwuerfe/break-gesten): ten gestures, four of them with a field
+for r, row in enumerate((("GEST0", "REPF", "GEST1", "REAF"), ("GEST3", "TAPF", "GEST6", "LOOF"))):
+    for i, n in enumerate(row):
+        comp(n, PX1 + 1.6 + i * (GW + 0.8), 57.5 + r * 5.55, GW, 4.9)
+GW6 = (PW - 3.2 - 5 * 0.7) / 6
+for i, n in enumerate(("GEST2", "GEST4", "GEST5", "GEST7", "GEST8", "GEST9")):
+    comp(n, PX1 + 1.6 + i * (GW6 + 0.7), 68.6, GW6, 4.9)
 for i, (n, lab) in enumerate((("PMORPH", "MORPH"), ("PCUT", "AUTO-CUT"), ("PPUNCH", "PUNCH"))):
     kx = PX1 + PW * (0.17 + 0.33 * i)
     comp(n, kx, 78.6)
@@ -333,12 +338,13 @@ if "--preview" in sys.argv:
             text(x + w / 2, y + h / 2 + 0.6, "1/16T", 1.6, "#9fd3ff", 700, check=False)
         elif k.startswith("GEST"):
             i = int(k[4:])
-            labs = ["REPEAT", "DRILL", "REVERSE", "TAPE STOP", "HALFTIME", "GATE", "THROW", "CRUSH"]
+            labs = ["REPEAT", "REARRANGE", "REVERSE", "TAPE STOP", "HALF", "GATE", "LOOP", "LP", "HP", "TUNE"]
             on = i == 1
             rect(x, y, w, h, RED if on else "#55534f", 0.6)
-            rect(x, y + h - 0.6, w, 0.6, "#9fd3ff", 0.2)
-            text(x + w / 2, y + h / 2 + 0.2, labs[i], 1.25, CREAM, 700, check=False)
-            text(x + w / 2, y + h / 2 + 2.4, ["C2", "C#2", "D2", "D#2", "E2", "F2", "F#2", "G2"][i], 1.0, "#cfc8b6", 700, check=False)
+            text(x + w / 2, y + h / 2 + 0.6, labs[i], 1.25, CREAM, 700, check=False)
+        elif k in ("REPF", "REAF", "TAPF", "LOOF"):
+            rect(x, y, w, h, "#1a1a1a", 0.5, "#6e6c68", 0.3)
+            text(x + w / 2, y + h / 2 + 0.6, {"REPF": "STRAIGHT", "REAF": "MIRROR", "TAPF": "1 BAR", "LOOF": "1 BEAT"}[k], 1.3, "#9fd3ff", 700, check=False)
         elif k in ("PSNR", "PPRINT"):
             rect(x, y, w, h, "#55534f" if k == "PSNR" else YELLOW, 0.6)
             text(x + w / 2, y + h / 2 + 0.6, {"PSNR": "SNARE VARY", "PPRINT": "PRINT"}[k], 1.4, CREAM if k == "PSNR" else "#2a2416", 700, check=False)

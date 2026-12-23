@@ -51,14 +51,20 @@ static const MapCtl FIX_BTNS[] = {{cbl::LOOPFIX, "LOOP FIX"}};
 static const MapCtl FIX_FLDS[] = {{cbl::LBARS, "LOOP FIX BARS"}};
 // 2.24.0 PERFORM (9 Dec 2026): the slots, the gestures, SNARE VARY, PRINT; the STRETCH / SLICE field
 static const MapCtl PERF_BTNS[] = {{cbl::SLOT0, "BREAK A"}, {cbl::SLOT1, "BREAK B"}, {cbl::SLOT2, "BREAK C"}, {cbl::SLOT3, "BREAK D"},
-                                   {cbl::GEST0, "REPEAT"},  {cbl::GEST1, "DRILL"},   {cbl::GEST2, "REVERSE"}, {cbl::GEST3, "TAPE STOP"},
-                                   {cbl::GEST4, "HALFTIME"}, {cbl::GEST5, "GATE"},   {cbl::GEST6, "THROW"},   {cbl::GEST7, "CRUSH"},
+                                   {cbl::GEST0, "REPEAT"},  {cbl::GEST1, "REARRANGE"},   {cbl::GEST2, "REVERSE"}, {cbl::GEST3, "TAPE STOP"},
+                                   {cbl::GEST4, "HALFTIME"}, {cbl::GEST5, "GATE"},   {cbl::GEST6, "LOOP"},   {cbl::GEST7, "LOW PASS"},
                                    {cbl::PSNR, "SNARE VARY"}, {cbl::PPRINT, "PRINT"}};
 static const int NUM_PERF_BTNS = 14;
 static const MapCtl PERF_FLDS[] = {{cbl::WSTR, "WARP: OFF / STRETCH / SLICE"}};
 // 2.31.0 (14 Dec 2026): eight breaks A-H (params after the others: SLOT2_BTN_PARAM)
 static const MapCtl SLOT2_BTNS[] = {{cbl::SLOT4, "BREAK E"}, {cbl::SLOT5, "BREAK F"}, {cbl::SLOT6, "BREAK G"}, {cbl::SLOT7, "BREAK H"}};
 static const int SLOTS = 8;
+// 2.43.0 (23 Dec 2026): two more gestures and the fields of REPEAT, REARRANGE, TAPE STOP, LOOP (GEST2_BTN_PARAM)
+static const MapCtl GEST2_BTNS[] = {{cbl::GEST8, "HIGH PASS"}, {cbl::GEST9, "TUNE (gesture)"}};
+static const MapCtl GEST2_FLDS[] = {{cbl::REPF, "REPEAT pattern"}, {cbl::REAF, "REARRANGE pattern"}, {cbl::TAPF, "TAPE STOP length"},
+                                    {cbl::LOOF, "LOOP length"}};
+// the grid's gesture row
+static const int GRID_GEST[8] = {G_REVERSE, G_HALFTIME, G_GATE, G_LOOP, G_TAPESTOP, G_LOWPASS, G_HIGHPASS, G_TUNE};
 
 // the voices on the panel: GENRA CHOP's order of the drum jacks (DRUM_AT), their colours
 static const char* const VNAME[DRUMS] = {"KICK", "SNR", "CH", "OH", "CLAP", "RIM", "TOM", "PERC"};
@@ -127,7 +133,9 @@ struct ChopBreak : Module, breakgrid::Host {
 		PERF_BTN_PARAM,
 		PERF_FLD_PARAM = PERF_BTN_PARAM + NUM_PERF_BTNS,
 		SLOT2_BTN_PARAM, // 2.31.0 BREAK E-H (MIDI-MAP)
-		ALL_PARAMS = SLOT2_BTN_PARAM + 4
+		GEST2_BTN_PARAM = SLOT2_BTN_PARAM + 4, // 2.43.0 HIGH PASS, TUNE, the four fields (MIDI-MAP)
+		GEST2_FLD_PARAM = GEST2_BTN_PARAM + 2,
+		ALL_PARAMS = GEST2_FLD_PARAM + 4
 	};
 	enum InputId {
 		CLK_INPUT,
@@ -152,8 +160,7 @@ struct ChopBreak : Module, breakgrid::Host {
 	bool fixOn = false; // 2.22.0 LOOP FIX
 	int fixBars = 2;    // 1, 2, 4, 8
 	int voicePad[DRUMS] = {-1, -1, -1, -1, -1, -1, -1, -1}; // by DrumVoice
-	// 2.27.0: the grid's second row (Launchpad Custom 3 / APC page 2 / MIDI input): FREE 1-8, a chop each (right-click
-	// a pad › FREE); the first row plays the voices in SCHLAG's order
+	// 2.27.0: the grid's second row was FREE 1-8, a chop each; since 2.43.0 it plays REPEAT (kept in the patch only)
 	int freePad[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 	uint32_t muteMask = 0;            // bit per DrumVoice
 	std::atomic<bool> lock{false}, reverseOn{false};
@@ -177,6 +184,10 @@ struct ChopBreak : Module, breakgrid::Host {
 	std::atomic<bool> instantGest{false};   // right-click: the gestures at once (else on the next 16th)
 	uint32_t morphSeed = 0x1234567u, cutSeed = 0x89abcdu;
 	BreakFx fx;
+	// 2.43.0: the patterns and lengths of the gestures (BreakFx.hpp), any thread
+	std::atomic<int> repeatPat{RP_STRAIGHT}, rearrPat{RA_MIRROR}, tapeLen{3}, loopLen{1};
+	std::atomic<int> orderPub[16];          // REARRANGE's order, for the Push's display
+	int patCell[2] = {-1, -1};              // the pattern pad that holds REPEAT / REARRANGE
 	std::atomic<uint32_t> gestHeld{0};      // for the panel
 	int gestCv = 0;                         // the GEST jack's gesture (0: none)
 	int rollTimes = 0;                      // SNARE VARY: the how-manieth repeat
@@ -324,14 +335,17 @@ struct ChopBreak : Module, breakgrid::Host {
 		configParam(PUNCH_PARAM, 0.f, 1.f, 0.f, "Punch (every hit shorter, with a short fade)", "%", 0.f, 100.f);
 		configMapCtls(this, PERF_BTN_PARAM, NUM_PERF_BTNS, PERF_FLD_PARAM, 1);
 		configMapCtls(this, SLOT2_BTN_PARAM, 4, 0, 0);
+		configMapCtls(this, GEST2_BTN_PARAM, 2, GEST2_FLD_PARAM, 4);
 		configInput(MORPH_INPUT, "Morph (CV, ±5 V = ± half the range)");
 		configInput(CUT_INPUT, "Auto-cut (CV, ±5 V = ± half the range)");
-		configInput(GEST_INPUT, "Gesture (1 V REPEAT … 8 V CRUSH, held while the voltage stays; 0 V: none)");
+		configInput(GEST_INPUT, "Gesture (1 V REPEAT, 2 REARRANGE, 3 REVERSE, 4 TAPE STOP, 5 HALFTIME, 6 GATE, 7 LOOP, 8 LOW PASS, 9 HIGH PASS, 10 TUNE; held while the voltage stays)");
 		undo.resize(16);
 		for (auto& t : trash)
 			t = nullptr;
 		for (auto& q : padQ)
 			q = -1;
+		for (int i = 0; i < 16; i++)
+			orderPub[i] = i;
 		wantPath = pathHash("");
 		loaders[0] = loader;
 		for (int i = 0; i < SLOTS; i++) {
@@ -610,7 +624,12 @@ struct ChopBreak : Module, breakgrid::Host {
 		return o;
 	}
 	/** A shot now, and its stutter: `rat` hits spread over the step. */
+	uint32_t drumAt[2] = {0xffff0000u, 0xffff0000u}; // 2.43.0: when the last kick / snare played (REARRANGE's KICKS, SNARES)
 	void shoot(const Shot& s, int rat, bool loop, float sr) {
+		if (s.voice == KICK || s.voice == SNARE) {
+			drumAt[s.voice == SNARE] = tick;
+			fx.drum(s.voice == SNARE);
+		}
 		if (loop)
 			fireLoop(s, sr);
 		else
@@ -721,6 +740,8 @@ struct ChopBreak : Module, breakgrid::Host {
 		bool onTime = cur0.active && cur0.cs == cs && std::fabs(cur0.pos - src * fps) < 0.25 * fps;
 		if (plain && prevPlain && onTime && slot == prevSlot && src == (prevSrc + 1) % total && !muted(voice)) {
 			cur0.inc = inc; // runs on (no click, no restart); only the tempo
+			if ((voice == KICK || voice == SNARE) && pad >= 0 && std::fabs((double) cs->cutStart[pad] - src * fps) < 0.6 * fps)
+				fx.drum(voice == SNARE);
 			lvVoice[(lvNext + 1) % 2] = voice;
 			prevSrc = src;
 			return;
@@ -752,7 +773,10 @@ struct ChopBreak : Module, breakgrid::Host {
 		step = s;
 		stepPub = s;
 		sinceTick = 0.f;
-		fx.tick(); // the held gestures start on the 16th
+		fx.tick(s % STEPS); // the held gestures start on the 16th
+		for (int v : {(int) KICK, (int) SNARE}) // hits just before the clock's step count too
+			if (tick - drumAt[v == SNARE] < 48)
+				fx.drum(v == SNARE);
 		// PRINT: starts on a bar's first step
 		if (printState.load() == 1 && s % STEPS == 0) {
 			recN = 0;
@@ -772,8 +796,34 @@ struct ChopBreak : Module, breakgrid::Host {
 	std::atomic<uint32_t> uiReq{0};
 	std::atomic<int> uiSlotReq{-1};
 	std::atomic<int> uiClearSlot{-1};
+	/** REPEAT (0) or REARRANGE (1) with pattern p: held it plays; the last one pressed counts. */
+	void patternPad(int which, int p, int vel) {
+		int g = which ? G_REARRANGE : G_REPEAT;
+		if (vel > 0) {
+			(which ? rearrPat : repeatPat) = p;
+			fx.repeatPat = repeatPat;
+			fx.rearrPat = rearrPat;
+			patCell[which] = p;
+			if (!which || !fx.want[g]) // a new REPEAT starts anew, REARRANGE goes on with the new order
+				fx.hold(g, vel / 127.f);
+		}
+		else if (patCell[which] == p) {
+			patCell[which] = -1;
+			fx.hold(g, 0.f);
+		}
+	}
+	/** A held pad's pressure (Push 2, Launchpad X, TheoryBoard): LOW PASS, HIGH PASS, TUNE, GATE. */
+	void gridTouch(int cell, int p) {
+		int g = cell >= 64 ? cell - 64 : cell / 8 == 3 ? GRID_GEST[cell % 8] : -1;
+		if (g == G_LOWPASS || g == G_HIGHPASS || g == G_TUNE || g == G_GATE)
+			fx.pressure(g, p / 127.f);
+	}
 	/** A pad of the grid pressed (vel > 0) or let go: the layout of the sketch launchpad-break-perform.png. */
 	void gridEvent(int cell, int vel, float sr) {
+		if (cell >= 64) { // the panel's gestures
+			fx.hold(cell - 64, vel / 127.f);
+			return;
+		}
 		int r = cell / 8, c = cell % 8;
 		bool press = vel > 0;
 		float v = vel / 127.f;
@@ -788,25 +838,16 @@ struct ChopBreak : Module, breakgrid::Host {
 				}
 				break;
 			}
-			case 1: { // FREE 1-8: the chop each was given
-				int pad = freePad[c];
-				if (press && chops && pad >= 0 && pad < countNow()) {
-					Shot sh = padShot(pad, std::max(0.1f, v), semisNow(), false, params[DECAY_PARAM].getValue(), sr);
-					shoot(sh, 1, false, sr);
-				}
-				break;
-			}
+			case 1: patternPad(0, c, vel); break; // 2.43.0 REPEAT, a pattern each: held it plays (and stays chosen)
 			// 2.31.0 (14 Dec 2026, sketch Project-2501 entwuerfe/break-perform/break_neu_mini.png): row 3 the breaks A-H,
-			// 4 the gestures, 5 CUT, 6 MORPH, 7 LOOP FIX / ROLL / SNARE VARY / REVERSE / - / - / UNDO / LOCK, 8 RATE + NEW
+			// 4 the gestures, 5 REARRANGE (2.43.0; was CUT), 6 MORPH, 7 LOOP FIX / ROLL / SNARE VARY / REVERSE / CUT - / CUT + /
+			// UNDO / LOCK, 8 RATE + NEW
 			case 2:
 				if (press && c < SLOTS)
 					uiSlotReq = c;
 				break;
-			case 3: fx.hold(c, press ? v : 0.f); break; // the gestures, held
-			case 4:
-				if (press)
-					params[CUT_PARAM].setValue(c / 7.f);
-				break;
+			case 3: fx.hold(GRID_GEST[c], press ? v : 0.f); break; // the gestures, held
+			case 4: patternPad(1, c, vel); break;
 			case 5:
 				if (press)
 					params[MORPH_PARAM].setValue(c / 7.f);
@@ -824,6 +865,8 @@ struct ChopBreak : Module, breakgrid::Host {
 					snareVary = !snareVary;
 				else if (c == 3)
 					reverseOn = !reverseOn;
+				else if (c == 4 || c == 5) // AUTO-CUT, an eighth less / more
+					params[CUT_PARAM].setValue(clamp((std::round(params[CUT_PARAM].getValue() * 8.f) + (c == 4 ? -1.f : 1.f)) / 8.f, 0.f, 1.f));
 				else if (c == 6)
 					reqUndo = true;
 				else if (c == 7)
@@ -862,15 +905,32 @@ struct ChopBreak : Module, breakgrid::Host {
 		if (cs->bpm > 0.f)
 			p.title += string::f(" · %.0f BPM", cs->bpm);
 		p.title += string::f(" · %d CHOPS", n);
+		uint32_t gh = gestHeld.load();
+		for (int g = 0; g < NUM_GESTURES; g++)
+			if (gh >> g & 1) {
+				p.gesture = GESTURE_NAMES[g];
+				if (g == G_REPEAT)
+					p.gesture += std::string(" · ") + REPEAT_NAMES[repeatPat];
+				else if (g == G_REARRANGE)
+					p.gesture += std::string(" · ") + REARRANGE_NAMES[rearrPat];
+				else if (g == G_TAPESTOP || g == G_LOOP)
+					p.gesture += std::string(" · ") + GEST_LEN_NAMES[g == G_LOOP ? loopLen : tapeLen];
+				if (g == G_REARRANGE) {
+					for (auto& x : orderPub)
+						p.order.push_back(x.load());
+					p.orderPos = stepPub.load() >= 0 ? stepPub.load() % STEPS : -1;
+				}
+			}
 		return true;
 	}
+	bool patOn(int g, int now, int c) { return now == c && (gestHeld.load() >> g) & 1; }
 	/** The grid's colours (UI thread): what is on lights up, the rest dim. */
 	uint8_t colour(int cell) override {
 		int r = cell / 8, c = cell % 8;
 		switch (r) {
-			case 0:
-			case 1: {
-				int pad = r == 0 ? voicePad[GRID_VOICE[c]] : freePad[c];
+			case 1: return patOn(G_REPEAT, repeatPat, c) ? breakgrid::C_WHITE : c == repeatPat ? breakgrid::C_CYAN : breakgrid::C_CYAN_D;
+			case 0: {
+				int pad = voicePad[GRID_VOICE[c]];
 				const ChopSet* cs = uiChops.load();
 				if (!cs || pad < 0 || pad >= std::min(cs->info.count, BRK_PADS))
 					return breakgrid::C_OFF;
@@ -880,8 +940,11 @@ struct ChopBreak : Module, breakgrid::Host {
 				if (c >= SLOTS)
 					return breakgrid::C_OFF;
 				return c == cur ? breakgrid::C_GREEN : slotUsed[c] ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
-			case 3: return (gestHeld.load() >> c) & 1 ? breakgrid::C_CYAN : breakgrid::C_CYAN_D;
-			case 4: return (int) std::round(params[CUT_PARAM].getValue() * 7.f) >= c && (c > 0 || params[CUT_PARAM].getValue() < 0.01f) ? breakgrid::C_GOLD : breakgrid::C_GOLD_D;
+			case 3: {
+				bool on = (gestHeld.load() >> GRID_GEST[c]) & 1;
+				return c < 5 ? (on ? breakgrid::C_RED : breakgrid::C_RED_D) : on ? breakgrid::C_ORANGE : breakgrid::C_ORANGE_D;
+			}
+			case 4: return patOn(G_REARRANGE, rearrPat, c) ? breakgrid::C_WHITE : c == rearrPat ? breakgrid::C_GREEN : breakgrid::C_GREEN_D;
 			case 5: return (int) std::round(params[MORPH_PARAM].getValue() * 7.f) >= c ? breakgrid::C_PINK : breakgrid::C_PINK_D;
 			case 6:
 				switch (c) {
@@ -889,6 +952,8 @@ struct ChopBreak : Module, breakgrid::Host {
 					case 1: return rollHeld.load() ? breakgrid::C_RED : breakgrid::C_RED_D;
 					case 2: return snareVary ? breakgrid::C_GREEN : breakgrid::C_GREY;
 					case 3: return reverseOn.load() ? breakgrid::C_ORANGE : breakgrid::C_ORANGE_D;
+					case 4: return breakgrid::C_GOLD_D;
+					case 5: return params[CUT_PARAM].getValue() > 0.01f ? breakgrid::C_GOLD : breakgrid::C_GOLD_D;
 					case 6: return breakgrid::C_UNDO_D;
 					case 7: return lock ? breakgrid::C_BLUE : breakgrid::C_BLUE_D;
 					default: return breakgrid::C_OFF;
@@ -901,6 +966,7 @@ struct ChopBreak : Module, breakgrid::Host {
 	}
 
 	void stopAll(float sr) {
+		fx.lost();
 		for (SVoice& x : lv)
 			if (x.active)
 				x.release(sr);
@@ -1138,13 +1204,24 @@ struct ChopBreak : Module, breakgrid::Host {
 				int st = msg.getStatus();
 				if ((st == 0x9 || st == 0x8) && msg.getNote() >= 36 && msg.getNote() < 100)
 					push(msg.getNote() - 36, st == 0x9 ? msg.getValue() : 0);
+				else if (st == 0xa && msg.getNote() >= 36 && msg.getNote() < 100)
+					touch(msg.getNote() - 36, msg.getValue());
 				else if (st == 0xb && msg.getNote() == 1)
 					modRate = msg.getValue() / 127.f;
 			}
 			int cell, vel;
-			while (pop(cell, vel))
-				gridEvent(cell, vel, sr);
+			bool at = false;
+			fx.repeatPat = repeatPat;
+			fx.rearrPat = rearrPat;
+			fx.tapeLen = tapeLen;
+			fx.loopLen = loopLen;
 			fx.instant = instantGest.load();
+			while (pop(cell, vel, &at)) {
+				if (at)
+					gridTouch(cell, vel);
+				else
+					gridEvent(cell, vel, sr);
+			}
 			int gc = inputs[GEST_INPUT].isConnected() ? clamp((int) std::round(inputs[GEST_INPUT].getVoltage()), 0, NUM_GESTURES) : 0;
 			if (gc != gestCv) {
 				if (gestCv > 0)
@@ -1239,7 +1316,10 @@ struct ChopBreak : Module, breakgrid::Host {
 				if (fx.on[g] || fx.want[g])
 					gh |= 1u << g;
 			gestHeld = gh;
-			if (gh || fx.any()) {
+			if ((gh >> G_REARRANGE & 1) && (tick & 511) == 0)
+				for (int i = 0; i < 16; i++)
+					orderPub[i] = fx.mapped(i, fx.steps - fx.barStep - 16);
+			{ // always: it keeps the last bars for REARRANGE and LOOP
 				int ri = modRate >= 0.f ? clamp((int) std::round(modRate * (NUM_RATES - 1)), 0, NUM_RATES - 1)
 				                        : clamp((int) std::round(params[RATE_PARAM].getValue()), 0, NUM_RATES - 1);
 				fx.process(L, R, std::max(16.f, stepPeriod), RATE_STEPS[ri]);
@@ -1638,11 +1718,14 @@ struct ChopBreak : Module, breakgrid::Host {
 			json_array_append_new(fp, json_integer(freePad[k]));
 		json_object_set_new(r, "freePads", fp);
 		json_object_set_new(r, "instantGestures", json_boolean(instantGest));
+		json_object_set_new(r, "gestures", json_pack("{s:i,s:i,s:i,s:i}", "repeat", repeatPat.load(), "rearrange", rearrPat.load(), "tape",
+		                                             tapeLen.load(), "loop", loopLen.load()));
 		json_object_set_new(r, "morphSeed", json_integer(morphSeed));
 		json_object_set_new(r, "cutSeed", json_integer(cutSeed));
 		json_object_set_new(r, "midi", midiIn.toJson());
 		const ChopSet* hc = uiChops.load();
-		json_object_set_new(r, "hirn", json_pack("{s:i,s:f,s:s}", "v", 1, "bpm", hc ? (double) (hc->source ? hc->source->bpm : hc->bpm) : 0.0,
+		json_object_set_new(r, "hirn", json_pack("{s:i,s:f,s:f,s:i,s:s}", "v", 2, "bpm", hc ? (double) (hc->source ? hc->source->bpm : hc->bpm) : 0.0,
+		                                         "mul", (double) warpMul, "warp", warpEff(cur) ? 1 : 0,
 		                                         "root", hhx::sampleFolder().c_str()));
 		return r;
 	}
@@ -1650,7 +1733,8 @@ struct ChopBreak : Module, breakgrid::Host {
 	/** CHOP 2.42: HIRN's loop ({"file": "…"}, UI thread): loaded as by hand, then its tempo read as 1/2, 1x or 2x -
 	 *  whichever is nearest to the tempo playing (170 fits at 85) - and WARP on if it is off the tempo. */
 	const ChopSet* hirnFrom = nullptr;
-	bool hirnFit = false;
+	bool hirnFit = false, hirnDouble = false; // (hirnDouble, 2.43.0: he plays double time in this style)
+	float hirnReal = 0.f;                     // the loop's tempo as its name says it (0: not known)
 	std::string hirnPath;
 	void hirnDo(json_t* h) {
 		const char* f = json_string_value(json_object_get(h, "file"));
@@ -1658,6 +1742,8 @@ struct ChopBreak : Module, breakgrid::Host {
 			return;
 		hirnFrom = uiChops.load();
 		hirnFit = true;
+		hirnDouble = json_is_true(json_object_get(h, "double")) || json_number_value(json_object_get(h, "double")) > 0.0;
+		hirnReal = (float) json_number_value(json_object_get(h, "real"));
 		hirnPath = f;
 		loadPath(f);
 	}
@@ -1680,6 +1766,13 @@ struct ChopBreak : Module, breakgrid::Host {
 		for (float m : {0.5f, 2.f})
 			if (std::fabs(std::log2(src * m / dst)) < std::fabs(std::log2(src * best / dst)))
 				best = m;
+		// 2.43.0: double time wanted, the loop is a slow one (its name says so: BREAK itself reads 170 as 85): /2, so
+		// that it runs twice as fast
+		if (hirnDouble && hirnReal > 20.f && !slotSlice[cur] && std::fabs(std::log2(hirnReal / dst)) < 0.25f &&
+		    std::fabs(std::log2(hirnReal / src)) < 0.1f) {
+			best *= 0.5f;
+			warpOn = true;
+		}
 		warpMul = slotMul[cur] = best;
 		if (std::fabs(src * best / dst - 1.f) > 0.005f && !slotSlice[cur])
 			warpOn = true;
@@ -1742,6 +1835,16 @@ struct ChopBreak : Module, breakgrid::Host {
 			for (int k = 0; k < 8 && k < (int) json_array_size(fp); k++)
 				freePad[k] = clamp((int) json_integer_value(json_array_get(fp, k)), -1, BRK_PADS - 1);
 		instantGest = json_is_true(json_object_get(r, "instantGestures"));
+		if (json_t* g = json_object_get(r, "gestures")) { // 2.43.0
+			auto gn = [&](const char* k, int d, int n) {
+				json_t* j = json_object_get(g, k);
+				return j ? clamp((int) json_integer_value(j), 0, n - 1) : d;
+			};
+			repeatPat = gn("repeat", 0, NUM_REPEATS);
+			rearrPat = gn("rearrange", 0, NUM_REARRANGES);
+			tapeLen = gn("tape", 3, NUM_GEST_LENS);
+			loopLen = gn("loop", 1, NUM_GEST_LENS);
+		}
 		if (json_t* j = json_object_get(r, "morphSeed"))
 			morphSeed = (uint32_t) json_integer_value(j);
 		if (json_t* j = json_object_get(r, "cutSeed"))
@@ -1851,7 +1954,9 @@ struct BrkLcd : widget::Widget {
 				l2 += string::f("  MORPH %d%%", (int) std::round(mo * 100.f));
 			for (int g = 0; g < NUM_GESTURES; g++)
 				if (gh & (1u << g))
-					l2 += std::string("  ") + GESTURE_NAMES[g];
+					l2 += std::string("  ") + GESTURE_NAMES[g] +
+					      (g == G_REPEAT ? std::string(" ") + REPEAT_NAMES[m->repeatPat] :
+					       g == G_REARRANGE ? std::string(" ") + REARRANGE_NAMES[m->rearrPat] : "");
 			if (!gh && mo <= 0.01f)
 			for (int col : {0, 1, 2, 3}) {
 				int v = DRUM_AT[col];
@@ -2468,11 +2573,6 @@ struct BrkPad : widget::OpaqueWidget {
 					if (mm->voicePad[v] == pad)
 						mm->voicePad[v] = -1;
 			}));
-			menu->addChild(new ui::MenuSeparator);
-			menu->addChild(createMenuLabel("On the grid's FREE row (Launchpad / APC)"));
-			for (int k = 0; k < 8; k++)
-				menu->addChild(createCheckMenuItem(string::f("FREE %d", k + 1), "", [=]() { return mm->freePad[k] == pad; },
-				                                   [=]() { mm->freePad[k] = pad; }));
 		}
 	}
 };
@@ -2547,6 +2647,30 @@ struct FitField : HHField {
 	}
 };
 
+/** 2.43.0: a gesture's pattern or length, a small dark display (as RATE's). */
+struct GestField : HHField {
+	void draw(const DrawArgs& args) override {
+		NVGcontext* vg = args.vg;
+		nvgBeginPath(vg);
+		nvgRoundedRect(vg, 0.4f, 0.4f, box.size.x - 0.8f, box.size.y - 0.8f, 1.5f);
+		nvgFillColor(vg, nvgRGB(0x14, 0x14, 0x13));
+		nvgFill(vg);
+		nvgStrokeColor(vg, nvgRGB(0x6e, 0x6c, 0x68));
+		nvgStrokeWidth(vg, 0.8f);
+		nvgStroke(vg);
+		labelFit(vg, uiBold(), 3.f, box.size.y / 2 + 0.5f, value ? value() : "", 7.5f, box.size.x - 11.f, nvgRGB(0x9f, 0xd3, 0xff),
+		         NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+		float x = box.size.x - 4.8f, y = box.size.y / 2;
+		nvgBeginPath(vg);
+		nvgMoveTo(vg, x - 2.2f, y - 1.2f);
+		nvgLineTo(vg, x + 2.2f, y - 1.2f);
+		nvgLineTo(vg, x, y + 1.6f);
+		nvgClosePath(vg);
+		nvgFillColor(vg, C_RED);
+		nvgFill(vg);
+	}
+};
+
 struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 	ml::Learner learn;
 	ml::Learner* learner() override { return &learn; }
@@ -2567,6 +2691,14 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 			if (HHField* y = dynamic_cast<HHField*>(w))
 				if (y->box.pos.equals(rectOf(FIX_FLDS[0].rect).pos) && y->box.size.equals(rectOf(FIX_FLDS[0].rect).size))
 					addTarget(FIX_FLDS[0].name, nullptr, y);
+			for (const MapCtl& c : GEST2_BTNS) // 2.43.0
+				if (HHButton* x = dynamic_cast<HHButton*>(w))
+					if (x->box.pos.equals(rectOf(c.rect).pos) && x->box.size.equals(rectOf(c.rect).size))
+						addTarget(c.name, x, nullptr);
+			for (const MapCtl& c : GEST2_FLDS)
+				if (HHField* y = dynamic_cast<HHField*>(w))
+					if (y->box.pos.equals(rectOf(c.rect).pos) && y->box.size.equals(rectOf(c.rect).size))
+						addTarget(c.name, nullptr, y);
 			for (const MapCtl& c : SLOT2_BTNS) // 2.31.0 BREAK E-H
 				if (HHButton* x = dynamic_cast<HHButton*>(w))
 					if (x->box.pos.equals(rectOf(c.rect).pos) && x->box.size.equals(rectOf(c.rect).size))
@@ -2914,20 +3046,36 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 		});
 		rev->colOf = [=]() { return m && m->reverseOn ? C_RED : GREY; };
 		// 2.24.0 PERFORM: the gestures (hold), MORPH, AUTO-CUT, PUNCH, SNARE VARY, PRINT
-		const float* GS[NUM_GESTURES] = {cbl::GEST0, cbl::GEST1, cbl::GEST2, cbl::GEST3, cbl::GEST4, cbl::GEST5, cbl::GEST6, cbl::GEST7};
+		const float* GS[NUM_GESTURES] = {cbl::GEST0, cbl::GEST1, cbl::GEST2, cbl::GEST3, cbl::GEST4, cbl::GEST5, cbl::GEST6, cbl::GEST7, cbl::GEST8, cbl::GEST9};
+		static const char* const GN[NUM_GESTURES] = {"REPEAT", "REARRANGE", "REVERSE", "TAPE STOP", "HALF", "GATE", "LOOP", "LP", "HP", "TUNE"};
 		for (int g = 0; g < NUM_GESTURES; g++) {
-			HHButton* b = button(GS[g], GESTURE_NAMES[g], GREY, [=]() {
+			HHButton* b = button(GS[g], GN[g], GREY, [=]() {
 				if (m)
-					m->push(16 + g, 100);
+					m->push(64 + g, 100);
 			});
 			b->release = [=]() {
 				if (m)
-					m->push(16 + g, 0);
+					m->push(64 + g, 0);
 			};
 			b->fontSize = 7.5f;
 			b->colOf = [=]() { return m && (m->gestHeld.load() >> g) & 1 ? C_RED : GREY; };
 			b->lit = [=]() { return m && (m->gestHeld.load() >> g) & 1; };
 		}
+		auto gestField = [&](const float* rc, std::atomic<int> M::*what, const char* const* names, int n) {
+			HHField* f = at<GestField>(rc);
+			f->value = [=]() { return std::string(names[m ? (m->*what).load() : (what == &M::tapeLen ? 3 : what == &M::loopLen ? 1 : 0)]); };
+			f->count = [=]() { return n; };
+			f->current = [=]() { return m ? (m->*what).load() : 0; };
+			f->item = [=](int i) { return std::string(names[i]); };
+			f->choose = [=](int i) {
+				if (m)
+					(m->*what) = i;
+			};
+		};
+		gestField(cbl::REPF, &M::repeatPat, REPEAT_NAMES, NUM_REPEATS);
+		gestField(cbl::REAF, &M::rearrPat, REARRANGE_NAMES, NUM_REARRANGES);
+		gestField(cbl::TAPF, &M::tapeLen, GEST_LEN_NAMES, NUM_GEST_LENS);
+		gestField(cbl::LOOF, &M::loopLen, GEST_LEN_NAMES, NUM_GEST_LENS);
 		knobB(cbl::PMORPH, M::MORPH_PARAM);
 		knobB(cbl::PCUT, M::CUT_PARAM);
 		knobB(cbl::PPUNCH, M::PUNCH_PARAM);
@@ -3035,6 +3183,8 @@ struct ChopBreakWidget : ModuleWidget, ml::LearnHost {
 				mapCtls(this, mm, ChopBreak::PERF_BTN_PARAM, PERF_BTNS, NUM_PERF_BTNS, ChopBreak::PERF_FLD_PARAM, PERF_FLDS, 1, &mm->mapCode);
 			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
 				mapCtls(this, mm, ChopBreak::SLOT2_BTN_PARAM, SLOT2_BTNS, 4, 0, nullptr, 0, &mm->mapCode);
+			if (ChopBreak* mm = dynamic_cast<ChopBreak*>(module))
+				mapCtls(this, mm, ChopBreak::GEST2_BTN_PARAM, GEST2_BTNS, 2, ChopBreak::GEST2_FLD_PARAM, GEST2_FLDS, 4, &mm->mapCode);
 			if (module)
 				learnCtls();
 			mapDone = true;

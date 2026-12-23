@@ -1142,6 +1142,11 @@ struct MapX : Module {
 			return;
 		}
 		bool lpx = isLpx[d].load(std::memory_order_relaxed);
+		if (lpx && ch == BREAK_CH && st >> 4 == 0xa && msg.bytes.size() >= 3 && lpxCell(msg.bytes[1]) >= 0) { // 2.43.0 its pressure
+			if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+				bh->touch(lpxCell(msg.bytes[1]), msg.bytes[2]);
+			return;
+		}
 		int chOff = lpx ? lpxPageOf(ch) * 128 : 0; // Launchpad: the Custom page (Custom 1 on channel 6)
 		switch (st >> 4) {
 			case 0x9:

@@ -962,9 +962,13 @@ struct GenraChop : Module {
 	/** The track modes a style starts with. */
 	void applyStyleDefaults() {
 		const Style& st = style();
-		set.bassMode = st.bass == BM_808 ? 3 : (st.bass == BM_WALK ? 2 : 0);
-		set.melMode = st.mel == MM_STAB ? 0 : st.mel == MM_LEAD ? 1 : st.mel == MM_BELL ? 2 : 3;
-		set.padMode = st.pad;
+		// (2.43.0: a track set to HIRN stays with it)
+		if (set.bassMode != BASS_HIRN)
+			set.bassMode = st.bass == BM_808 ? 3 : (st.bass == BM_WALK ? 2 : 0);
+		if (set.melMode != MEL_HIRN)
+			set.melMode = st.mel == MM_STAB ? 0 : st.mel == MM_LEAD ? 1 : st.mel == MM_BELL ? 2 : 3;
+		if (set.padMode != PAD_HIRN)
+			set.padMode = st.pad;
 	}
 
 	/** A chop went or came (hand edit of the cut): the pattern's pad numbers, the pads' settings and MOVE follow. */
@@ -1413,6 +1417,7 @@ struct GenraChop : Module {
 					m = 0.f;
 			applyMove();
 			moveSel = -2;
+			set.sample = sampleHash(c->data.path.c_str()); // 2.43.0 (the kind HIRN)
 			if (set.keyAuto)
 				set.key = c->info.key;
 			if (!loader->keepPattern) {
@@ -1481,7 +1486,7 @@ struct GenraChop : Module {
 			                                                : (uint32_t) (rq & 0x1f);
 			markEdit(pat, mk);
 		}
-		if (reqMotivTurn.exchange(false) && !locked(T_MEL) && !(rq & ((1 << 5) | (1 << T_MEL)))) {
+		if (reqMotivTurn.exchange(false) && set.melMode != MEL_HIRN && !locked(T_MEL) && !(rq & ((1 << 5) | (1 << T_MEL)))) {
 			// VARY / RANGE / OCT turned: the same motif (seed) made again with the knobs
 			pushUndo();
 			syncMotiv();
@@ -2023,18 +2028,53 @@ struct GenraChop : Module {
 		int lk = 0;
 		for (int t = 0; t < 5; t++)
 			lk |= locked(t) ? 1 << t : 0;
-		json_object_set_new(r, "hirn", json_pack("{s:i,s:i,s:s}", "v", 1, "locks", lk, "root", hhx::sampleFolder().c_str()));
+		json_object_set_new(r, "hirn", json_pack("{s:i,s:i,s:s}", "v", 2, "locks", lk, "root", hhx::sampleFolder().c_str()));
 		return r;
 	}
 	/** 2.42.0: what HIRN (a plugin of its own) asks for, from its UI thread: "pattern" (as patToJson) takes the parts in
 	 *  "mask" (1 drums, 2 bass, 4 melody, 8 pads, 16 chops, 32 the chords); "modes": the tracks' modes, as they were. */
+	std::vector<std::unique_ptr<HirnLib>> hirnLibs;
 	void hirnDo(json_t* h) {
 		if (json_t* m = json_object_get(h, "modes")) {
+			int was[5] = {set.drumMode, set.bassMode, set.melMode == MEL_HIRN ? 1000 : set.motivGroup, set.padMode, set.chopPat};
 			set.bassMode = clamp(geti(m, "bassMode", set.bassMode), 0, NUM_BASS_MODES - 1);
-			set.melMode = clamp(geti(m, "melMode", set.melMode), 0, 3);
+			set.melMode = clamp(geti(m, "melMode", set.melMode), 0, (int) MEL_HIRN);
+			set.motivGroup = clamp(geti(m, "motivSel", set.motivGroup), -1, motivGroupCount() - 1);
 			set.padMode = clamp(geti(m, "padMode", set.padMode), 0, NUM_PAD_MODES - 1);
 			set.drumMode = clamp(geti(m, "groove", set.drumMode), 0, NUM_GROOVES - 1);
 			set.chopPat = clamp(geti(m, "chopPat", set.chopPat), 0, NUM_CHOP_PATS - 1);
+			// 2.43.0, "roll": the tracks whose kind changed play it at once (the locked ones stay)
+			if (geti(h, "roll", 0)) {
+				int now[5] = {set.drumMode, set.bassMode, set.melMode == MEL_HIRN ? 1000 : set.motivGroup, set.padMode, set.chopPat}, mk = 0;
+				for (int t = 0; t < 5; t++)
+					if (now[t] != was[t] && !locked(t))
+						mk |= 1 << t;
+				reqNew.fetch_or(mk);
+			}
+		}
+		if (json_t* a = json_object_get(h, "lines")) { // 2.43.0: what the kind HIRN builds from
+			std::unique_ptr<HirnLib> lib(new HirnLib);
+			lib->style = geti(h, "style", -1);
+			size_t i;
+			json_t* o;
+			json_array_foreach(a, i, o) {
+				if (i >= 32)
+					break;
+				lib->items.emplace_back();
+				HirnLib::Item& it = lib->items.back();
+				patFromJson(json_object_get(o, "p"), it.p);
+				it.kind = clamp(geti(o, "kind", 0), 0, 2);
+				it.key.root = clamp(geti(o, "root", 5), 0, 11);
+				it.key.minor = getb(o, "minor", true);
+				if (json_t* w = json_object_get(o, "w"))
+					it.w = (float) json_number_value(w);
+				if (const char* f = json_string_value(json_object_get(o, "sample")))
+					it.sample = sampleHash(f);
+			}
+			set.hirn = lib.get();
+			hirnLibs.push_back(std::move(lib));
+			if (hirnLibs.size() > 6) // (the audio thread is long done with the oldest)
+				hirnLibs.erase(hirnLibs.begin());
 		}
 		json_t* pj = json_object_get(h, "pattern");
 		if (!pj)
@@ -2092,7 +2132,7 @@ struct GenraChop : Module {
 		set.key.minor = getb(r, "keyMinor", true);
 		followKiste = clamp(geti(r, "followKiste", 0), 0, 2);
 		set.bassMode = clamp(geti(r, "bassMode", 0), 0, NUM_BASS_MODES - 1);
-		set.melMode = clamp(geti(r, "melMode", 0), 0, 3);
+		set.melMode = clamp(geti(r, "melMode", 0), 0, (int) MEL_HIRN);
 		set.padMode = clamp(geti(r, "padMode", 0), 0, NUM_PAD_MODES - 1);
 		// 2.7.0: the drums' field is the GROOVE (KIT / BREAK / BOTH went with the break: STYLE)
 		set.drumMode = clamp(geti(r, "groove", G_STYLE), 0, NUM_GROOVES - 1);

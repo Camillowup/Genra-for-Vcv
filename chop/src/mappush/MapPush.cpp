@@ -256,7 +256,9 @@ static Btn btnOf(int pg, int b) {
 		case PG_SCHLAG: return {M_SCHLAG, (int16_t) b, BT_CYCLE, nullptr};
 		case PG_SPLIT: return {M_SPLIT, (int16_t) b, BT_CYCLE, nullptr};
 		case PG_BREAK: {
-			static const char* const G[8] = {"REPEAT", "DRILL", "REVERSE", "TAPE STOP", "HALFTIME", "GATE", "THROW", "CRUSH"};
+			static const char* const G[8] = {"REPEAT", "REARRANGE", "REVERSE", "TAPE STOP", "HALFTIME", "GATE", "LOOP", nullptr};
+			if (b == 7)
+				return {-1, -1, BT_NONE, nullptr};
 			return {M_BREAK, (int16_t) (B_GEST + b), BT_HOLD, G[b]};
 		}
 		case PG_KISTE: {
@@ -531,6 +533,8 @@ struct MapPush : Module {
 	void process(const ProcessArgs& args) override {
 		midi::Message msg;
 		while (in.tryPop(&msg, args.frame)) {
+			if (msg.bytes.size() == 2 && msg.bytes[0] >> 4 == 0xd)
+				msg.bytes.push_back(0); // channel pressure
 			if (msg.bytes.size() < 3)
 				continue;
 			uint8_t st = msg.bytes[0], d1 = msg.bytes[1] & 0x7f, d2 = msg.bytes[2] & 0x7f;
@@ -563,6 +567,17 @@ struct MapPush : Module {
 						padHit = pad;
 					}
 				}
+				continue;
+			}
+			if (hi == 0xa && d1 >= PAD0 && d1 < PAD0 + 64 && padMode.load() == PM_BREAK) { // 2.43.0: LOW PASS, HIGH PASS, TUNE
+				if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+					bh->touch(d1 - PAD0, d2);
+				continue;
+			}
+			if (hi == 0xd && padMode.load() == PM_BREAK) { // channel pressure: the gesture pads held
+				if (breakgrid::Host* bh = breakgrid::Registry::get().first())
+					for (int c = 24; c < 32; c++)
+						bh->touch(c, d1);
 				continue;
 			}
 			if (hi == 0xa || hi == 0xd || hi == 0x9 || hi == 0x8)
@@ -858,6 +873,7 @@ struct MapPushWidget : ModuleWidget {
 		if (mp->out.getDeviceId() >= 0 && !userSent) {
 			userSent = true;
 			sysex({0x0A, 0x01}); // MIDI mode: User
+			sysex({0x1E, 0x01}); // 2.43.0 the pads' pressure each on its own (BREAK: LOW PASS, HIGH PASS, TUNE)
 			sentDisp = sentLed = -1;
 			setPalette();
 			lastPal = system::getTime();
@@ -1641,6 +1657,24 @@ struct MapPushWidget : ModuleWidget {
 			if (h && h->picture(p)) {
 				txt(vg, 16, 41, string::uppercase(fit(p.title, 90)), 11, C, NVG_ALIGN_LEFT, 0.6f);
 				float wy = 45, wh = 48;
+				if (!p.gesture.empty())
+					txt(vg, DW - 16, 41, p.gesture, 11, nvgRGB(0x4f, 0xd0, 0x5a), NVG_ALIGN_RIGHT, 0.6f);
+				if (p.order.size() == 16 && p.peaks.size() >= 32) { // REARRANGE: the break's 16 parts in the order heard
+					float sw = (DW - 28) / 16.f;
+					size_t np = p.peaks.size() / 16;
+					for (int i = 0; i < 16; i++) {
+						int o = clamp(p.order[i], 0, 15);
+						bool now = i == p.orderPos;
+						std::vector<float> part(p.peaks.begin() + o * np, p.peaks.begin() + (o + 1) * np);
+						drawWave(vg, part, 14 + sw * i + 2, wy, sw - 4, wh - 12, now ? C : WAVE);
+						txt(vg, 14 + sw * (i + 0.5f), wy + wh - 1, std::to_string(o + 1), 11, now ? nvgRGB(0x4f, 0xd0, 0x5a) : DIM);
+						if (now)
+							frame(vg, 14 + sw * i, wy - 1, sw, wh + 1, nvgRGB(0x4f, 0xd0, 0x5a), 2);
+					}
+					p.marks.clear();
+					p.pos = -1.f;
+				}
+				else
 				drawWave(vg, p.peaks, 14, wy, DW - 28, wh, WAVE, p.selA, p.selB, C);
 				static const NVGcolor KC[5] = {nvgRGB(0xe0, 0x44, 0x3a), nvgRGB(0xe8, 0xc5, 0x47), nvgRGB(0x5f, 0xb7, 0xff),
 				                               nvgRGB(0xff, 0x6f, 0xb1), nvgRGB(0x6c, 0xc4, 0x6c)};

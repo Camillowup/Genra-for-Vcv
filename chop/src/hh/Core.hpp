@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cmath>
+#include <vector>
 
 namespace hh {
 
@@ -172,7 +173,25 @@ struct PadSet {
 	int8_t chordRoot = -1, chordQ = -1; // -1: the detected chord
 };
 
+/** 2.43.0: what HIRN hands over for a track's kind HIRN: patterns kept in the style playing. A line is built from two of
+ *  them (the rhythm of one, the run of notes of another), a little changed, on the chords and in the key of now. */
+struct HirnLib {
+	enum Kind { HARMONY, DRUMSET, CHOPS }; // bass + melody + pads with their chords / the drums / the chop track
+	struct Item {
+		Pattern p;
+		Key key;
+		float w = 1.f;
+		int kind = HARMONY;
+		uint32_t sample = 0; // CHOPS: the sample it was made with (sampleHash)
+	};
+	int style = -1;
+	std::vector<Item> items;
+};
+uint32_t sampleHash(const char* path);
+
 struct Settings {
+	const HirnLib* hirn = nullptr; // (UI thread's; the last ones are kept while the audio thread may read)
+	uint32_t sample = 0;           // the sample loaded now
 	int style = 5;
 	Key key;
 	bool keyAuto = true;
@@ -199,17 +218,18 @@ const char* motivGroupShort(int g);     // "HIP-HOP", for the field
 int motivGroupAuto(int style);          // the group AUTO takes for a style
 /** The melody of p as a motif (seeded: the same seed and settings give the same motif). */
 void genMotiv(Pattern& p, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, uint32_t seed);
-static const int NUM_BASS_MODES = 9; // 2.17.0: 4 -> 9
+static const int NUM_BASS_MODES = 10; // 2.17.0: 4 -> 9; 2.43.0: HIRN
+static const int BASS_HIRN = 9, MEL_HIRN = 4, PAD_HIRN = 8;
 extern const char* const BASS_MODES[NUM_BASS_MODES];
 extern const char* const MEL_MODES[4];
-static const int NUM_PAD_MODES = 8; // 2.17.0: 3 -> 8
+static const int NUM_PAD_MODES = 9; // 2.17.0: 3 -> 8; 2.43.0: HIRN
 extern const char* const PAD_MODES[NUM_PAD_MODES];
 // the drums' groove (2.7.0): the style as it is, or turned half-time, double-time, laid back, drunk, minimal
-enum Groove { G_STYLE, G_HALF, G_DOUBLE, G_LAID, G_DRUNK, G_MINIMAL, G_BOUNCE, G_ROLLS, G_BREAK, G_BUSY, G_FOUR, NUM_GROOVES }; // BOUNCE..: 2.17.0
+enum Groove { G_STYLE, G_HALF, G_DOUBLE, G_LAID, G_DRUNK, G_MINIMAL, G_BOUNCE, G_ROLLS, G_BREAK, G_BUSY, G_FOUR, G_HIRN, NUM_GROOVES }; // BOUNCE..: 2.17.0
 extern const char* const GROOVE_NAMES[NUM_GROOVES]; // short, for the field
 extern const char* const GROOVE_TEXT[NUM_GROOVES];  // for the list
 // the kind of chop pattern (2.7.0): AUTO lets the style choose
-enum ChopPat { CP_AUTO, CP_ORDER, CP_STABS, CP_CALL, CP_HOLD, CP_MELODY, CP_HALF, CP_SPARSE, NUM_CHOP_PATS };
+enum ChopPat { CP_AUTO, CP_ORDER, CP_STABS, CP_CALL, CP_HOLD, CP_MELODY, CP_HALF, CP_SPARSE, CP_HIRN, NUM_CHOP_PATS };
 extern const char* const CHOP_PAT_NAMES[NUM_CHOP_PATS]; // short, for the field
 extern const char* const CHOP_PAT_TEXT[NUM_CHOP_PATS];  // for the list
 /** The kind AUTO picks for a style (from its weights; `r` 0..1). */

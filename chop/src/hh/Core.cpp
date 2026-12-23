@@ -12,9 +12,9 @@ const int QUALITY_TONES[NUM_QUALITIES][5] = {
 	{0, 3, 7, 10, -1}, {0, 3, 7, 10, 14}, {0, 3, 6, -1, -1}, {0, 5, 7, -1, -1},
 };
 const char* const NOTE_NAMES[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
-const char* const BASS_MODES[NUM_BASS_MODES] = {"FOLLOW", "ROOT+5", "WALK", "808", "FUNK", "ROLLING", "DRILL", "SUB", "OCTAVE"};
+const char* const BASS_MODES[NUM_BASS_MODES] = {"FOLLOW", "ROOT+5", "WALK", "808", "FUNK", "ROLLING", "DRILL", "SUB", "OCTAVE", "HIRN"};
 const char* const MEL_MODES[4] = {"STAB", "LEAD", "ARP", "RIFF"};
-const char* const PAD_MODES[NUM_PAD_MODES] = {"SUSTAIN", "STAB", "SWELL", "PULSE", "OFFBEAT", "STRUM", "GATE", "LONG"};
+const char* const PAD_MODES[NUM_PAD_MODES] = {"SUSTAIN", "STAB", "SWELL", "PULSE", "OFFBEAT", "STRUM", "GATE", "LONG", "HIRN"};
 
 static const int SCALES[NUM_SCALES][7] = {
 	{0, 2, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 9, 10}, {0, 2, 4, 5, 7, 9, 11}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 3, 5, 7, 8, 11},
@@ -897,7 +897,7 @@ static void genPad(Pattern& p, const Style& st, const Settings& set, const Sampl
 }
 
 // ---------------------------------------------------------------- the chops (2.7.0: kinds of pattern, rhythms by style)
-const char* const CHOP_PAT_NAMES[NUM_CHOP_PATS] = {"AUTO", "ORDER", "STABS", "CALL+RESP", "HOLD", "MELODY", "HALF ORIG", "SPARSE"};
+const char* const CHOP_PAT_NAMES[NUM_CHOP_PATS] = {"AUTO", "ORDER", "STABS", "CALL+RESP", "HOLD", "MELODY", "HALF ORIG", "SPARSE", "HIRN"};
 const char* const CHOP_PAT_TEXT[NUM_CHOP_PATS] = {
 	"AUTO (the style chooses)",
 	"ORDER (the chops as in the sample)",
@@ -907,6 +907,7 @@ const char* const CHOP_PAT_TEXT[NUM_CHOP_PATS] = {
 	"MELODY (one chop played up and down the key)",
 	"HALF ORIG (one bar as in the sample, one turned round)",
 	"SPARSE (one or two chops a bar, room for the voice)",
+	"HIRN (from the chop tracks HIRN learned from you; needs HIRN in the patch)",
 };
 
 // the styles by family: their own chop rhythms and which kinds AUTO likes
@@ -938,7 +939,7 @@ static const char* const RHYTHMS[NUM_FAMILIES][5] = {
 	{"x..x..x...x..x..", "x.....x..x....x.", "..x..x..x.....x.", "x..x....x..x..x.", "x..x..x.....x..."}, // drill: 3-3-2
 };
 // how much AUTO likes each kind (ORDER .. SPARSE); ORDER also grows with the style's own chopLoop
-static const float KIND_W[NUM_FAMILIES][NUM_CHOP_PATS - 1] = {
+static const float KIND_W[NUM_FAMILIES][CP_HIRN - 1] = {
 	{1.f, 4.f, 3.f, 1.f, 1.f, 2.f, 1.f}, // boom bap
 	{2.f, 2.f, 2.f, 3.f, 1.f, 2.f, 1.f}, // jazz
 	{1.f, 4.f, 3.f, .5f, 3.f, 2.f, .5f}, // soul chop
@@ -953,13 +954,13 @@ static const float KIND_W[NUM_FAMILIES][NUM_CHOP_PATS - 1] = {
 int autoChopPat(int style, float r) {
 	int f = familyOf(style);
 	const Style& st = STYLES[std::max(0, std::min(NUM_STYLES - 1, style))];
-	float w[NUM_CHOP_PATS - 1], sum = 0.f;
-	for (int k = 0; k < NUM_CHOP_PATS - 1; k++) {
+	float w[CP_HIRN - 1], sum = 0.f;
+	for (int k = 0; k < CP_HIRN - 1; k++) {
 		w[k] = KIND_W[f][k] + (k == 0 ? 3.f * st.chopLoop : 0.f);
 		sum += w[k];
 	}
 	float x = r * sum;
-	for (int k = 0; k < NUM_CHOP_PATS - 1; k++) {
+	for (int k = 0; k < CP_HIRN - 1; k++) {
 		if (x < w[k])
 			return k + 1;
 		x -= w[k];
@@ -1319,7 +1320,7 @@ static void genChop(Pattern& p, const Style& st, const Settings& set, const Samp
 
 // ---------------------------------------------------------------- the drums' groove (2.7.0)
 const char* const GROOVE_NAMES[NUM_GROOVES] = {"STYLE", "HALF", "DOUBLE", "LAID BACK", "DRUNK", "MINIMAL",
-                                              "BOUNCE", "ROLLS", "BREAK", "BUSY", "4/4"};
+                                              "BOUNCE", "ROLLS", "BREAK", "BUSY", "4/4", "HIRN"};
 const char* const GROOVE_TEXT[NUM_GROOVES] = {
 	"STYLE (as the style plays)",
 	"HALF-TIME (snare on the 3, heavier)",
@@ -1332,6 +1333,7 @@ const char* const GROOVE_TEXT[NUM_GROOVES] = {
 	"BREAK (breakbeat: ghost snares, a busy kick)",
 	"BUSY (more of everything: ghost kicks, percs, 16th hats)",
 	"4/4 (four on the floor, snare on 2 and 4)",
+	"HIRN (from the drums HIRN learned from you; needs HIRN in the patch)",
 };
 
 static Hit hit(float vel, float prio, float off = 0.f) {
@@ -1506,9 +1508,239 @@ static void applyGroove(Pattern& p, int groove, Rng& rng) {
 	}
 }
 
-void generate(Pattern& p, int track, const Settings& set, const SampleInfo& si, const PadSet* pads, uint32_t seed,
+// ---------------------------------------------------------------- the kind HIRN (2.43.0)
+uint32_t sampleHash(const char* path) {
+	uint32_t x = 2166136261u;
+	for (; path && *path; path++)
+		x = (x ^ (uint8_t) (*path == '\\' ? '/' : *path)) * 16777619u;
+	return x ? x : 1u;
+}
+/** One of the patterns kept of a kind by weight; `not_`: another than this one if there is one. nullptr: none. */
+static const HirnLib::Item* hirnPick(const Settings& set, int kind, Rng& rng, const HirnLib::Item* not_ = nullptr) {
+	if (!set.hirn || set.hirn->style != set.style)
+		return nullptr;
+	float sum = 0.f;
+	const HirnLib::Item* only = nullptr;
+	for (const HirnLib::Item& i : set.hirn->items)
+		if (i.kind == kind && i.w > 0.f) {
+			only = &i;
+			if (&i != not_)
+				sum += std::sqrt(i.w);
+		}
+	if (sum <= 0.f)
+		return only;
+	float r = rng.uni() * sum;
+	const HirnLib::Item* last = nullptr;
+	for (const HirnLib::Item& i : set.hirn->items)
+		if (i.kind == kind && i.w > 0.f && &i != not_) {
+			last = &i;
+			if ((r -= std::sqrt(i.w)) <= 0.f)
+				break;
+		}
+	return last;
+}
+static bool hirnDrums(Pattern& p, const Settings& set, Rng& rng) {
+	// kick, snare (with clap and rim), hats, the rest: each from a pattern kept
+	static const int GROUP[DRUMS] = {0, 1, 1, 1, 2, 2, 3, 3};
+	const HirnLib::Item* from[4];
+	const HirnLib::Item* prev = nullptr;
+	for (int g = 0; g < 4; g++) {
+		if (g && !from[0])
+			return false;
+		prev = from[g] = g == 0 || rng.chance(0.7f) ? hirnPick(set, HirnLib::DRUMSET, rng, prev) : prev;
+	}
+	if (!from[0])
+		return false;
+	for (int v = 0; v < DRUMS; v++) {
+		std::copy(from[GROUP[v]]->p.drum[v], from[GROUP[v]]->p.drum[v] + LEN, p.drum[v]);
+		p.lenDrum[v] = from[GROUP[v]]->p.lenDrum[v];
+		p.swDrum[v] = from[GROUP[v]]->p.swDrum[v];
+		// a little changed: a soft hit goes or moves by a step; never the loud ones on the beat
+		for (int s = 0; s < LEN; s++) {
+			Hit& h = p.drum[v][s];
+			if (h.vel <= 0.f || (s % 4 == 0 && h.vel > 0.6f) || !rng.chance(0.08f))
+				continue;
+			int n = s + (rng.chance(0.5f) ? 1 : -1);
+			if (h.vel < 0.75f && n >= 0 && n < LEN && n / STEPS == s / STEPS && p.drum[v][n].vel <= 0.f)
+				p.drum[v][n] = h;
+			h = Hit();
+		}
+	}
+	return true;
+}
+/** Bass (T_BASS) or melody (T_MEL). */
+static bool hirnLine(Pattern& p, int track, const Style& st, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng) {
+	auto lineOf = [&](const Pattern& q) { return track == T_BASS ? q.bass : q.mel; };
+	auto has = [&](const HirnLib::Item* i) {
+		if (i)
+			for (int s = 0; s < LEN; s++)
+				if (lineOf(i->p)[s].pitch >= 0)
+					return true;
+		return false;
+	};
+	const HirnLib::Item* A = nullptr; // the rhythm
+	for (int k = 0; k < 6 && !has(A); k++)
+		A = hirnPick(set, HirnLib::HARMONY, rng, A);
+	if (!has(A))
+		return false;
+	const HirnLib::Item* B = A; // the run of notes
+	if (rng.chance(0.75f)) {
+		B = hirnPick(set, HirnLib::HARMONY, rng, A);
+		if (!has(B))
+			B = A;
+	}
+	const Note* ra = lineOf(A->p);
+	const Note* rb = lineOf(B->p);
+	int scale = scaleFor(st, set.key);
+	Note* out = track == T_BASS ? p.bass : p.mel;
+	for (int s = 0; s < LEN; s++)
+		out[s] = Note();
+	int from[LEN], nFrom = 0;
+	bool calm = B == A; // the same pattern for both: a bit more is changed
+	for (int b = 0; b < BARS; b++) {
+		int n = 0, tmp[STEPS];
+		for (int s = b * STEPS; s < (b + 1) * STEPS; s++)
+			if (rb[s].pitch >= 0)
+				tmp[n++] = s;
+		if (n) { // (a bar without notes: those of the bar before)
+			nFrom = n;
+			std::copy(tmp, tmp + n, from);
+		}
+		else if (!nFrom) {
+			for (int s = 0; s < LEN && nFrom < STEPS; s++)
+				if (rb[s].pitch >= 0)
+					from[nFrom++] = s;
+		}
+		int i = 0;
+		for (int s = b * STEPS; s < (b + 1) * STEPS; s++) {
+			if (ra[s].pitch < 0)
+				continue;
+			Note e = ra[s];
+			int src = from[i++ % nFrom];
+			const Chord& was = B->p.bar[src / STEPS];
+			int root0 = was.valid() ? was.root : B->key.root;
+			Chord now = chordAt(p, si, pads, s);
+			if (!now.valid())
+				now = p.bar[b];
+			int root1 = now.valid() ? now.root : set.key.root;
+			int d = pcOf(root1 - root0);
+			if (d > 6)
+				d -= 12;
+			int pitch = rb[src].pitch + d;
+			bool root = pcOf(rb[src].pitch) == pcOf(root0);
+			// a chord tone stays one (the third of a minor chord becomes the major one's), the rest goes along the scale
+			int tones[5], nt = now.valid() ? chordTones(now, tones) : 0, t0[5], n0 = was.valid() ? chordTones(was, t0) : 0;
+			bool done = root;
+			for (int k = 0; k < std::min(n0, nt) && !done; k++)
+				if (pcOf(t0[k]) == pcOf(rb[src].pitch)) {
+					pitch = nearest(pcOf(tones[k]), pitch);
+					done = true;
+				}
+			if (!done)
+				pitch = snapScale(pitch, scale, set.key.root);
+			// a little changed
+			float off = calm ? 0.16f : 0.08f;
+			if (s % 4 != 0 && rng.chance(off * 0.6f))
+				continue; // left out
+			if (s % STEPS != 0 && rng.chance(off))
+				pitch = snapScale(pitch + (rng.chance(0.5f) ? 2 : -2), scale, set.key.root);
+			int lo = track == T_BASS ? 24 : 48, hi = track == T_BASS ? 60 : 96;
+			while (pitch < lo)
+				pitch += 12;
+			while (pitch > hi)
+				pitch -= 12;
+			e.pitch = (int8_t) pitch;
+			out[s] = e;
+		}
+	}
+	return true;
+}
+static bool hirnPads(Pattern& p, const Settings& set, const SampleInfo& si, const PadSet* pads, Rng& rng) {
+	const HirnLib::Item* A = nullptr;
+	bool ok = false;
+	for (int k = 0; k < 6 && !ok; k++) {
+		A = hirnPick(set, HirnLib::HARMONY, rng, A);
+		for (int s = 0; A && s < LEN; s++)
+			ok = ok || A->p.pad[s].pitch[0] >= 0;
+	}
+	if (!ok)
+		return false;
+	// the register: as high as the one kept
+	int sum = 0, n = 0;
+	for (int s = 0; s < LEN; s++)
+		for (int k = 0; k < PAD_VOICES; k++)
+			if (A->p.pad[s].pitch[k] >= 0)
+				sum += A->p.pad[s].pitch[k], n++;
+	for (int s = 0; s < LEN; s++) {
+		p.pad[s] = PadEv();
+		const PadEv& a = A->p.pad[s];
+		if (a.pitch[0] < 0 || (s % STEPS != 0 && rng.chance(0.07f)))
+			continue;
+		PadEv e = a;
+		Chord c = chordAt(p, si, pads, s);
+		voicing(c.valid() ? c : p.bar[s / STEPS], e.pitch);
+		if (e.pitch[0] < 0)
+			continue;
+		int mid = (e.pitch[0] + e.pitch[PAD_VOICES - 1]) / 2, up = 0;
+		while (n && mid + up < sum / n - 7)
+			up += 12;
+		while (n && mid + up > sum / n + 7)
+			up -= 12;
+		for (int k = 0; k < PAD_VOICES; k++)
+			e.pitch[k] = a.pitch[k] < 0 ? (int8_t) -1 : (int8_t) std::max(0, std::min(127, e.pitch[k] + up)); // (STRUM's build-up stays)
+		p.pad[s] = e;
+	}
+	return true;
+}
+static bool hirnChops(Pattern& p, const Settings& set, const SampleInfo& si, Rng& rng) {
+	if (si.count < 1)
+		return false;
+	// the same sample: one of its own first
+	const HirnLib::Item* A = nullptr;
+	for (int k = 0; k < 8; k++) {
+		const HirnLib::Item* x = hirnPick(set, HirnLib::CHOPS, rng, A);
+		if (!x)
+			return false;
+		if (!A || x->sample == set.sample)
+			A = x;
+		if (A->sample == set.sample)
+			break;
+	}
+	bool same = A->sample == set.sample;
+	for (int s = 0; s < LEN; s++) {
+		ChopEv e = A->p.chop[s];
+		if (e.pad >= 0) {
+			if (!same) { // only the rhythm and the order of the chops
+				e.pad = (int8_t) (e.pad % si.count);
+				e.pitch = 0;
+			}
+			else if (e.pad >= si.count)
+				e.pad = (int8_t) (e.pad % si.count);
+			if (s % 4 != 0 && rng.chance(0.06f))
+				e = ChopEv();
+		}
+		p.chop[s] = e;
+	}
+	return true;
+}
+
+void generate(Pattern& p, int track, const Settings& set0, const SampleInfo& si, const PadSet* pads, uint32_t seed,
               bool lockChords, float bpm) {
-	const Style& st = STYLES[std::max(0, std::min(NUM_STYLES - 1, set.style))];
+	const Style& st = STYLES[std::max(0, std::min(NUM_STYLES - 1, set0.style))];
+	// the kind HIRN: without anything learned the style's own
+	Settings set = set0;
+	bool hd = set.drumMode == G_HIRN, hb = set.bassMode == BASS_HIRN, hm = set.melMode == MEL_HIRN, hp = set.padMode == PAD_HIRN,
+	     hc = set.chopPat == CP_HIRN;
+	if (hd)
+		set.drumMode = G_STYLE;
+	if (hb)
+		set.bassMode = st.bass == BM_808 ? 3 : (st.bass == BM_WALK ? 2 : 0);
+	if (hm)
+		set.melMode = st.mel == MM_STAB ? 0 : st.mel == MM_LEAD ? 1 : st.mel == MM_BELL ? 2 : 3;
+	if (hp)
+		set.padMode = st.pad;
+	if (hc)
+		set.chopPat = CP_AUTO;
 	Rng rng;
 	rng.seed(seed * 2654435761u + (uint32_t) (track + 7) * 40503u);
 	bool all = track < 0;
@@ -1519,20 +1751,26 @@ void generate(Pattern& p, int track, const Settings& set, const SampleInfo& si, 
 	for (int b = 0; b < BARS; b++)
 		before[b] = p.bar[b];
 	if (track == T_DRUMS || (all && may(T_DRUMS))) {
-		genDrums(p, st, rng);
-		applyGroove(p, set.drumMode, rng);
+		if (!hd || !hirnDrums(p, set, rng)) {
+			genDrums(p, st, rng);
+			applyGroove(p, set.drumMode, rng);
+		}
 	}
 	if ((all || track == T_CHOP) && may(T_CHOP))
-		genChop(p, st, set, si, pads, rng, bpm);
+		if (!hc || !hirnChops(p, set, si, rng))
+			genChop(p, st, set, si, pads, rng, bpm);
 	if ((all || harmony || track == T_CHOP) && !lockChords)
 		genChords(p, st, set, si, pads, rng);
 	// the bass leans on the kicks and the chops' chords; the pads on the chords
 	if ((all || harmony || track == T_BASS || track == T_CHOP || track == T_DRUMS) && may(T_BASS))
-		genBass(p, st, set, si, pads, rng);
+		if (!hb || !hirnLine(p, T_BASS, st, set, si, pads, rng))
+			genBass(p, st, set, si, pads, rng);
 	if ((all || harmony || track == T_MEL) && may(T_MEL))
-		genMotiv(p, st, set, si, pads, set.motivSeed ? set.motivSeed : rng.next()); // 2.11.0: MOTIV (genMel: the old modes)
+		if (!hm || !hirnLine(p, T_MEL, st, set, si, pads, rng))
+			genMotiv(p, st, set, si, pads, set.motivSeed ? set.motivSeed : rng.next()); // 2.11.0: MOTIV (genMel: the old modes)
 	if ((all || harmony || track == T_PAD || track == T_CHOP) && may(T_PAD))
-		genPad(p, st, set, si, pads, rng);
+		if (!hp || !hirnPads(p, set, si, pads, rng))
+			genPad(p, st, set, si, pads, rng);
 	if (track >= 0 && track < NUM_TRACKS) {
 		p.edited[track] = false; // generated again: follows the loop, DENS works again
 		p.lenTrack[track] = 0;

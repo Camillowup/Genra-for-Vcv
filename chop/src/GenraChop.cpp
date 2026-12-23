@@ -1094,21 +1094,28 @@ struct GenraChopWidget : ModuleWidget, ml::LearnHost {
 			HHField* f = at<HHField>(TM[t]);
 			f->light = true; // dark mode: light grey (STYLE, FOLLOW, MOTIV, SUSTAIN; 14 Dec 2026)
 			if (t == T_MEL) { // 2.11.0: MOTIV - the field picks the group the motifs come from; NEW rolls a motif
-				f->count = []() { return motivGroupCount() + 1; };
+				f->count = []() { return motivGroupCount() + 2; };
 				f->item = [](int i) {
+					if (i == motivGroupCount() + 1)
+						return std::string("HIRN (from the melodies HIRN learned from you; needs HIRN in the patch)");
 					return i == 0 ? std::string("AUTO (") + motivGroupName(motivGroupAuto(0)) + ")" : std::string(motivGroupName(i - 1));
 				};
-				f->current = [=]() { return m ? m->set.motivGroup + 1 : 0; };
+				f->current = [=]() { return !m ? 0 : m->set.melMode == MEL_HIRN ? motivGroupCount() + 1 : m->set.motivGroup + 1; };
 				f->value = [=]() {
 					if (!m)
 						return std::string("HIP-HOP · 01");
+					if (m->set.melMode == MEL_HIRN)
+						return std::string("HIRN");
 					int g = m->set.motivGroup >= 0 ? m->set.motivGroup : motivGroupAuto(m->set.style);
 					return string::f("%s · %02d", motivGroupShort(g), m->motivNo);
 				};
 				f->choose = [=](int i) {
-					if (!m || m->set.motivGroup == i - 1)
+					if (!m || f->current() == i)
 						return;
-					m->set.motivGroup = i - 1;
+					bool hirn = i == motivGroupCount() + 1;
+					m->set.melMode = hirn ? MEL_HIRN : 0; // (0-3: not used since 2.11.0)
+					if (!hirn)
+						m->set.motivGroup = i - 1;
 					if (m->locked(T_MEL))
 						say("MOTIV IS LOCKED: THE GROUP COMES WITH ITS NEW");
 					else

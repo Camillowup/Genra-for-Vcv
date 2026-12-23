@@ -12,7 +12,7 @@
 
 namespace breakgrid {
 
-/** A module that plays the grid. push() may be called from any thread (a lock-free ring the host reads in its own
+/** A module that plays the grid. push() and touch() may be called from any thread (a lock-free ring the host reads in its own
  *  process()); colour() from the UI thread. */
 struct Host {
 	static const int Q = 128;
@@ -24,21 +24,30 @@ struct Host {
 			x = 0;
 	}
 	virtual ~Host() {}
-	/** cell 0..63, velocity 1..127 (0: released). */
+	/** cell 0..63 (BREAK 2.43: 64 + n = its gesture n, the panel's buttons), velocity 1..127 (0: released). */
 	void push(int cell, int vel) {
-		if (cell < 0 || cell > 63)
+		if (cell < 0 || cell > 127)
 			return;
 		uint32_t w = qw.fetch_add(1);
 		q[w % Q].store(0x80000000u | ((uint32_t) (vel & 0x7f) << 8) | (uint32_t) cell);
 	}
-	/** The host's audio thread: the next press (false: none). */
-	bool pop(int& cell, int& vel) {
+	/** The pressure of a held cell, 0..127 (2.43: Push 2, Launchpad X, TheoryBoard). Any thread. */
+	void touch(int cell, int pressure) {
+		if (cell < 0 || cell > 127)
+			return;
+		uint32_t w = qw.fetch_add(1);
+		q[w % Q].store(0xc0000000u | ((uint32_t) (pressure & 0x7f) << 8) | (uint32_t) cell);
+	}
+	/** The host's audio thread: the next press (false: none); `pressure`: it was touch(). */
+	bool pop(int& cell, int& vel, bool* pressure = nullptr) {
 		uint32_t v = q[qr % Q].exchange(0);
 		if (!(v & 0x80000000u))
 			return false;
 		qr++;
-		cell = (int) (v & 0x3f);
+		cell = (int) (v & 0x7f);
 		vel = (int) ((v >> 8) & 0x7f);
+		if (pressure)
+			*pressure = v & 0x40000000u;
 		return true;
 	}
 	/** The colour of a cell (Launchpad / APC mk2 palette index; 0: off). */
@@ -51,6 +60,9 @@ struct Host {
 		float selA = -1.f, selB = -1.f; // a part shown (the loop playing), 0..1
 		float pos = -1.f;              // the play head, 0..1 (-1: none)
 		std::string title;
+		std::string gesture;           // 2.43: the gesture held with its pattern (REARRANGE · MIRROR)
+		std::vector<int> order;        // REARRANGE held: which 16th of the bar plays at each place (0..15)
+		int orderPos = -1;             // the place playing now
 	};
 	virtual bool picture(Picture& p) { return false; }
 };
