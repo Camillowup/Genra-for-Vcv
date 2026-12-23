@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The TheoryBoard as GENRA CHOP's controller (23 Dec 2026, sketches Project-2501 entwuerfe/theoryboard/). The board runs
-// TBOSS with a GENRA mode (hold 5 + 12): 96 pads (channel 1, note 24 * row + column, row 0 at the bottom), 43 buttons
+// TBOSS with a GENRA mode (hold C + 5): 96 pads (channel 1, note 24 * row + column, row 0 at the bottom), 43 buttons
 // (channel 2: 0-4 navigation, 5-18 the middle, 19-30 C..B, 31-42 5 12 M1-M7 U1-U3); it shows the colours (channel 1),
 // the lights of the middle (channel 2) and four lines of text (channels 3-6) sent here. No SysEx.
 //   the four outer columns left: NEW MUTE LOCK CLEAR of DRUMS BASS MELODY PADS, right: the song's parts, PATT, HIRN, NEW

@@ -19,7 +19,7 @@ struct Board {
 	/** Each frame (UI thread): what was pressed is done, the lights and the display follow. send: a message to the board
 	 *  (three bytes); draw: SCHLAG DRAW in the rack (nullptr: none). */
 	virtual void frame(rack::engine::Module* main, schlagdraw::SchlagDraw* draw, const std::function<void(uint8_t, uint8_t, uint8_t)>& send) = 0;
-	/** GENRA mode is on at the board (else: hold 5 + 12). */
+	/** GENRA mode is on at the board (else: hold C + 5). */
 	virtual bool ready() = 0;
 	/** The page shown, for MAP-X's display. */
 	virtual std::string page() = 0;

@@ -3211,7 +3211,7 @@ std::string MapXDisplay::headLine() {
 	int d = m->lastDev.load();
 	int td = m->theory ? m->theoryD.load() : -1;
 	if (td >= 0 && (d < 0 || d == td))
-		return m->theory->ready() ? "THEORYBOARD · PAGE " + m->theory->page() : "THEORYBOARD: HOLD 5 + 12 FOR GENRA";
+		return m->theory->ready() ? "THEORYBOARD · PAGE " + m->theory->page() : "THEORYBOARD: HOLD C + 5 FOR GENRA";
 	if (d < 0)
 		return m->genraFound ? "WAITING FOR MIDI" : "NO GENRA CHOP / TECHNO IN THE RACK";
 	std::string dn = d < NDEV && m->devType[d] != D_OTHER ? TYPE_SHORT[m->devType[d]] : string::f("PLACE %d", d + 1);

@@ -554,7 +554,7 @@ and GENRA TECHNO (it finds both, its own package first):
   the other 6 on the right are free for LEARN.
 
 - **TheoryBoard** (Irijule THY333) with the firmware **TBOSS + GENRA mode** (fork, folder `genra-theoryboard` in
-  Camillowup/testmodulesvcv). Hold **5 + 12** at the board: GENRA mode on, again: TBOSS as usual. MAP-X takes the board's playing
+  Camillowup/testmodulesvcv). Hold **C + 5** (the first root button and the first mode button) at the board: GENRA mode on, again: TBOSS as usual. MAP-X takes the board's playing
   port by itself. The pads' four outer columns are the same on every page: left NEW, MUTE, LOCK, CLEAR of drums, bass, melody, pads;
   right INTRO VERSE HOOK BRIDGE · BREAK OUTRO PATT ◀ ▶ · HIRN SUGGEST UNDO LIKE SKIP · NEW ALL, LOCK ALL, MAIN/SONG, REC. The
   root buttons pick the page: **C STEPS** (four drums × 16 steps, SCHLAG DRAW's or without it GENRA CHOP's own; at the right the
